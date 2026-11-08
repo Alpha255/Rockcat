@@ -4,6 +4,7 @@
 #include "Paths.h"
 
 #include <cmath>
+#include <cstdio>
 
 const std::map<std::string, ImGuiFont>* ImGuiScopedFont::AllFonts = nullptr;
 
@@ -47,7 +48,9 @@ void ImGuiConfiguration::LoadDefaultFonts()
 					ImGuiFontConfigs(),
 					IO.Fonts->AddFontFromFileTTF(FontPath.string().c_str(), DefaultFontSize)
 				})).first->second.Configs;
-			strcpy_s(FontConfig.Name, FontName.c_str());
+			/// ImFontConfig::Name is a fixed size char array. snprintf truncates and always
+			/// terminates, which is what the MSVC-only strcpy_s was being used for here.
+			std::snprintf(FontConfig.Name, sizeof(FontConfig.Name), "%s", FontName.c_str());
 			MergeWithIconFont = FontConfig.MergeIconFont;
 		}
 		else

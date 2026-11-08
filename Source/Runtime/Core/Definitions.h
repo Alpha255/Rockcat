@@ -45,15 +45,37 @@
 	#if !defined(PLATFORM_ANDROID)
 		#define PLATFORM_ANDROID 1
 	#endif
+#elif defined(__linux__)
+	#if !defined(PLATFORM_LINUX)
+		#define PLATFORM_LINUX 1
+	#endif
 #endif
 
 #define NAMESPACE_START(Name) namespace Name {
 #define NAMESPACE_END(Name) }
 
-#if defined(DYNAMIC_LIBRARY)
-	#define EXPORT_API __declspec(dllexport)
+#if defined(PLATFORM_WINDOWS)
+	#if defined(DYNAMIC_LIBRARY)
+		#define EXPORT_API __declspec(dllexport)
+	#else
+		#define EXPORT_API __declspec(dllimport)
+	#endif
 #else
-	#define EXPORT_API __declspec(dllimport)
+	/// Symbols are visible by default and every import is resolved by the linker, so there is no
+	/// import side to declare - only an export one, and only when the default visibility is hidden.
+	#if defined(DYNAMIC_LIBRARY)
+		#define EXPORT_API __attribute__((visibility("default")))
+	#else
+		#define EXPORT_API
+	#endif
+#endif
+
+#if !defined(PLATFORM_WINDOWS)
+	/// The POSIX names behind MSVC's case insensitive comparisons. Defining MSVC's spellings keeps
+	/// the call sites as they are rather than routing every one of them through a wrapper.
+	#include <strings.h>
+	#define _strnicmp strncasecmp
+	#define _stricmp  strcasecmp
 #endif
 
 #define VERIFY(Condition) \

@@ -1,4 +1,4 @@
-#include "Misc/PlatformMisc.h"
+#include "Application/PlatformMisc.h"
 #include "Core/SpdLogging.h"
 
 #if PLATFORM_LINUX
