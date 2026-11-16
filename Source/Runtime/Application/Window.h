@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Core/Definitions.h"
+#include "Core/String.h"
 
 #define MINIMAL_WINDOW_SIZE 64u
 
@@ -14,12 +14,12 @@ enum class EWindowMode
 class Window
 {
 public:
-	Window(uint32_t Width, uint32_t Height, const char* Title = nullptr)
+	Window(uint32_t Width, uint32_t Height, EWindowMode WindowMode, const char* Title = nullptr)
 		: m_Width(Width)
 		, m_Height(Height)
-		, m_Mode(EWindowMode::Windowed)
+		, m_Mode(WindowMode)
 		, m_Handle(nullptr)
-		, m_Title(Title)
+		, m_Title(Title ? Title : "")
 	{
 	}
 
@@ -35,13 +35,13 @@ public:
 
 	virtual void OnResize(uint32_t Width, uint32_t Height) = 0;
 
-	virtual void SetTitle(const char* Title) = 0;
+	virtual void SetTitle(const char* Title) { m_Title = Title; }
 	std::string_view GetTitle() const { return m_Title; }
 protected:
 	uint32_t m_Width;
 	uint32_t m_Height;
 	EWindowMode m_Mode;
 	void* m_Handle;
-	std::string_view m_Title;
+	string m_Title;
 };
 

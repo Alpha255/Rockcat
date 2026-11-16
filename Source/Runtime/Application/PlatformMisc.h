@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/Math/Vector2.h"
+#include "Core/String.h"
 #include "Async/TaskEvent.h"
 
 namespace PlatformMisc

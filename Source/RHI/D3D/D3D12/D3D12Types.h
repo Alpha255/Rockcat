@@ -1,8 +1,8 @@
 #pragma once
 
-#include "RHI/RHIBuffer.h"
-#include "RHI/RHIShader.h"
-#include "RHI/RHIRenderStates.h"
+#include "Rendering/RHI/RHIBuffer.h"
+#include "Rendering/RHI/RHIShader.h"
+#include "Rendering/RHI/RHIRenderStates.h"
 #include "RHI/D3D/DXGIInterface.h"
 #include <d3d12.h>
 

@@ -6,6 +6,8 @@
 
 int32_t WINAPI WinMain(_In_ HINSTANCE /*hInstance*/, _In_opt_ HINSTANCE /*hPrevInstance*/, _In_ LPSTR /*Commandline*/, _In_ int32_t /*ShowCmd*/)
 {
+	Application::Get().Loop();
+
 	return 0;
 }
 

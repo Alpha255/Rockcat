@@ -3,6 +3,7 @@
 #include "Profile/CpuTimer.h"
 #include "Async/TaskExecutorManager.h"
 #include "Asset/AssetDatabase.h"
+#include "Application/ApplicationSettings.h"
 #include "Application/PlatformMisc.h"
 
 void Application::Loop()
@@ -13,11 +14,12 @@ void Application::Loop()
 	{
 		PumpMessages();
 
-#if WITH_EDITOR
-		//m_Editor->Tick(0.0f);
-#else
-		//m_GameInstance->Tick(0.0f);
-#endif
+		if (!IsActive())
+		{
+			continue;
+		}
+
+		Tick(m_Timer->GetElapsedSeconds());
 	}
 
 	Finalize();
@@ -31,7 +33,12 @@ void Application::Initialize()
 
 	// Initialize Renderbackend
 
-	AssetDatabase::Get().Initialize();
+	// AssetDatabase::Get().Initialize();
+
+	auto Settings = ApplicationSettings::Load("ApplicationSettings.json");
+	m_MainWindow = MakeWindow(Settings->WindowWidth, Settings->WindowHeight, Settings->WindowMode, nullptr);
+
+	m_Timer->Start();
 }
 
 void Application::Finalize()
@@ -43,6 +50,11 @@ void Application::Finalize()
 
 void Application::Tick(float ElapsedSeconds)
 {
+#if WITH_EDITOR
+	//m_Editor->Tick(ElapsedSeconds);
+#else
+	//m_GameInstance->Tick(ElapsedSeconds);
+#endif
 }
 
 void Application::AddMessageHandler(MessageHandler* Handler)
@@ -156,8 +168,10 @@ void Application::DispatchMainWindowResizedMessage(uint32_t Width, uint32_t Heig
 	});
 }
 
-void Application::DispatchAppActiveChangedMessage()
+void Application::DispatchAppActiveMessage()
 {
+	m_Timer->Start();
+
 	std::for_each(m_MessageHandlers.begin(), m_MessageHandlers.end(), [](auto Handler) {
 		if (Handler)
 		{
@@ -166,8 +180,10 @@ void Application::DispatchAppActiveChangedMessage()
 	});
 }
 
-void Application::DispatchAppInactiveChangedMessage()
+void Application::DispatchAppInactiveMessage()
 {
+	m_Timer->Pause();
+
 	std::for_each(m_MessageHandlers.begin(), m_MessageHandlers.end(), [](auto Handler) {
 		if (Handler)
 		{
@@ -219,9 +235,10 @@ Application& Application::Get()
 Application::Application()
 {
 	m_Handle = PlatformMisc::GetApplicationHandle();
+	m_Timer = std::make_shared<CpuTimer>(1.0f, false);
 }
 
-string GetSystemErrorMessage(uint32_t ErrorCode)
+string Application::GetSystemErrorMessage(uint32_t ErrorCode)
 {
 	return PlatformMisc::GetSystemErrorMessage(ErrorCode);
 }

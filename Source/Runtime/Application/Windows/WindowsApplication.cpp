@@ -94,9 +94,9 @@ void WindowsApplication::PumpMessages()
 	}
 }
 
-std::shared_ptr<Window> WindowsApplication::MakeWindow(uint32_t Width, uint32_t Height, const char* Title)
+std::shared_ptr<Window> WindowsApplication::MakeWindow(uint32_t Width, uint32_t Height, EWindowMode WindowMode, const char* Title)
 {
-	return std::make_shared<WindowsWindow>(reinterpret_cast<HINSTANCE>(GetHandle()), Width, Height, Title);
+	return std::make_shared<WindowsWindow>(reinterpret_cast<HINSTANCE>(GetHandle()), Width, Height, WindowMode, Title);
 }
 
 LRESULT WindowsApplication::ApplicationMessageProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
@@ -130,6 +130,20 @@ LRESULT WindowsApplication::MessageProc(HWND hWnd, UINT Msg, WPARAM wParam, LPAR
 	switch (Msg)
 	{
 	case WM_ACTIVATE:
+		if (LOWORD(wParam) == WA_ACTIVE || LOWORD(wParam) == WA_CLICKACTIVE)
+		{
+			if (!IsActive())
+			{
+				DispatchAppActiveMessage();
+			}
+		}
+		else if (LOWORD(wParam) == WA_INACTIVE)
+		{
+			if (IsActive())
+			{
+				DispatchAppInactiveMessage();
+			}
+		}
 		break;
 	case WM_SIZE:
 	{

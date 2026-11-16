@@ -8,8 +8,8 @@
 
 const std::wstring_view WindowsWindow::WindowClassName(L"RockCatWindow");
 
-WindowsWindow::WindowsWindow(HINSTANCE HInstance, uint32_t Width, uint32_t Height, const char* Title)
-	: Window(Width, Height, Title)
+WindowsWindow::WindowsWindow(HINSTANCE HInstance, uint32_t Width, uint32_t Height, EWindowMode WindowMode, const char* Title)
+	: Window(Width, Height, WindowMode, Title)
 {
 	assert(HInstance);
 
@@ -22,7 +22,7 @@ WindowsWindow::WindowsWindow(HINSTANCE HInstance, uint32_t Width, uint32_t Heigh
 	};
 	VERIFY_WITH_SYSTEM_MESSAGE(::AdjustWindowRect(&Rect, WS_OVERLAPPEDWINDOW, false) != 0);
 
-	std::wstring WindowTitle = string(Title).to_wide();
+	std::wstring WindowTitle = Title ? string(Title).to_wide() : WindowClassName.data();
 
 	uint32_t ExtraWindowStyle = 0u;
 	::HWND Handle = ::CreateWindowExW(
@@ -45,15 +45,20 @@ WindowsWindow::WindowsWindow(HINSTANCE HInstance, uint32_t Width, uint32_t Heigh
 
 	m_Handle = reinterpret_cast<void*>(Handle);
 
+	Window::SetTitle(string::from_wide(WindowTitle).c_str());
 	SetMode(m_Mode);
 }
 
 void WindowsWindow::SetTitle(const char* Title)
 {
-	std::wstring WindowTile = string(Title).to_wide();
-	if (!WindowTile.empty())
+	if (Title)
 	{
-		VERIFY_WITH_SYSTEM_MESSAGE(::SetWindowTextW(reinterpret_cast<::HWND>(m_Handle), WindowTile.c_str()));
+		std::wstring WindowTitle = string(Title).to_wide();
+		if (!WindowTitle.empty())
+		{
+			VERIFY_WITH_SYSTEM_MESSAGE(::SetWindowTextW(reinterpret_cast<::HWND>(m_Handle), WindowTitle.c_str()));
+			Window::SetTitle(Title);
+		}
 	}
 }
 

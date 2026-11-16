@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Core/String.h"
+#include "Application/Window.h"
 #include "Async/TaskEvent.h"
 #include "Misc/MessageHandler.h"
 
@@ -21,7 +21,7 @@ public:
 
 	inline void* GetHandle() const { return m_Handle; }
 
-	virtual std::shared_ptr<class Window> MakeWindow(uint32_t Width, uint32_t Height, const char* Title) = 0;
+	virtual std::shared_ptr<Window> MakeWindow(uint32_t Width, uint32_t Height, EWindowMode WindowMode, const char* Title = nullptr) = 0;
 
 	void AddMessageHandler(MessageHandler* Handler);
 	void RemoveMessageHandler(MessageHandler* Handler);
@@ -54,7 +54,7 @@ protected:
 
 	inline void SetStatus(EStatus Status) { m_Status = Status; }
 
-	inline std::shared_ptr<class Window> GetMainWindow() { return m_MainWindow; }
+	inline std::shared_ptr<Window> GetMainWindow() { return m_MainWindow; }
 
 	void Initialize();
 	void Finalize();
@@ -72,8 +72,8 @@ protected:
 	void DispatchMouseWheelMessage(float WheelDelta, const Math::Vector2& CursorPos);
 
 	void DispatchMainWindowResizedMessage(uint32_t Width, uint32_t Height);
-	void DispatchAppActiveChangedMessage();
-	void DispatchAppInactiveChangedMessage();
+	void DispatchAppActiveMessage();
+	void DispatchAppInactiveMessage();
 	void DispatchAppQuitMessage();
 
 	virtual EKeyboardKey DecodeKeyboardKey(uint64_t KeyCode, int64_t Mask, KeyModifiers& Modifiers) = 0;
@@ -87,6 +87,7 @@ private:
 	//std::unique_ptr<class Editor> m_Editor;
 #endif
 	void* m_Handle = nullptr;
-	std::shared_ptr<class Window> m_MainWindow;
+	std::shared_ptr<Window> m_MainWindow;
+	std::shared_ptr<class CpuTimer> m_Timer;
 	std::vector<MessageHandler*> m_MessageHandlers;
 };

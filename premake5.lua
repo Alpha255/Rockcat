@@ -466,11 +466,10 @@ workspace "Rockcat"
 			-- The D3D backends only exist on Windows
 			filter { "system:windows" }
 				files { "./Source/Runtime/Application/Windows/Resource.rc" }
-				links { "D3D12RHI", "D3D11RHI" }
+				-- links { "D3D12RHI", "D3D11RHI" }
 			filter {}
 			vpaths {
 				["Resource"] = {
-				},
 				[""] = {
 					"./Source/Applications/RenderTest/**",
 				}

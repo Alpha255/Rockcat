@@ -25,7 +25,7 @@
 class WindowsWindow : public Window
 {
 public:
-	WindowsWindow(HINSTANCE HInstance, uint32_t Width, uint32_t Height, const char* Title = nullptr);
+	WindowsWindow(HINSTANCE HInstance, uint32_t Width, uint32_t Height, EWindowMode WindowMode, const char* Title = nullptr);
 
 	virtual void SetMode(EWindowMode Mode);
 

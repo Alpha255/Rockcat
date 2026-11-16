@@ -15,7 +15,7 @@ public:
 
 	inline float GetElapsedMilliseconds()
 	{
-		if (m_State == EState::Tick)
+		if (!IsPaused())
 		{
 			auto CurrentTime = std::chrono::high_resolution_clock::now();
 			auto Elapsed = std::chrono::duration_cast<Milliseconds>(CurrentTime - m_LastTime).count();
@@ -28,7 +28,7 @@ public:
 
 	inline float GetElapsedSeconds()
 	{
-		if (m_State == EState::Tick)
+		if (!IsPaused())
 		{
 			auto CurrentTime = std::chrono::high_resolution_clock::now();
 			auto Elapsed = std::chrono::duration_cast<Seconds>(CurrentTime - m_LastTime).count();
@@ -41,7 +41,7 @@ public:
 
 	inline void Start()
 	{
-		if (m_State == EState::Paused)
+		if (IsPaused())
 		{
 			auto CurrentTime = std::chrono::high_resolution_clock::now();
 			m_PausedTime = std::chrono::duration_cast<Seconds>(CurrentTime - m_LastTime).count();
@@ -53,7 +53,7 @@ public:
 	
 	inline void Pause()
 	{
-		if (m_State == EState::Tick)
+		if (!IsPaused())
 		{
 			m_State = EState::Paused;
 			m_LastTime = std::chrono::high_resolution_clock::now();
