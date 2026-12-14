@@ -23,7 +23,7 @@ class LinuxWindow;
 ///
 /// XCB delivers events per connection, and every window owns its own connection, so the message
 /// pump walks the windows that are still alive instead of a single global queue like Win32 does.
-class LinuxApplication final : public Application
+class LinuxApplication : public Application
 {
 public:
 	LinuxApplication();
@@ -31,7 +31,7 @@ public:
 
 	virtual void PumpMessages() override final;
 
-	virtual std::shared_ptr<Window> MakeWindow(uint32_t Width, uint32_t Height, const char* Title) override final;
+	virtual std::shared_ptr<Window> MakeWindow(uint32_t Width, uint32_t Height, EWindowMode WindowMode, const char* Title) override final;
 
 protected:
 	virtual EKeyboardKey DecodeKeyboardKey(uint64_t KeyCode, int64_t Mask, KeyModifiers& Modifiers) override final;

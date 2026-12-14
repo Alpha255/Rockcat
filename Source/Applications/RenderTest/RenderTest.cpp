@@ -7,6 +7,8 @@
 #include "Rendering/RHI/RHISwapchain.h"
 #include "Rendering/RHI/RHICommandListContext.h"
 #include "RHI/Vulkan/VulkanSwapchain.h"
+#include "RHI/Vulkan/VulkanDevice.h"
+#include "Rendering/GraphicsSettings.h"
 #include <imgui/imgui.h>
 #include "Core/SpdLogging.h"
 
@@ -22,8 +24,6 @@
 //#include "Asset/ShaderPermutation.h"
 #include "Core/Name.h"
 #include "Async/Task.h"
-#include "Scene/Components/CameraComponent.h"
-#include "Scene/Components/StaticMeshComponent.h"
 #include "Application/ApplicationSettings.h"
 
 //class TestPemutation1 : public ShaderDefineInt32<0, 1, 2, 3>
@@ -38,7 +38,6 @@
 //{
 //};
 
-#if 0
 namespace
 {
 	/// Validation hook: a single-monitor dev machine cannot change the OS scaling between runs, so
@@ -130,8 +129,25 @@ namespace
 	}
 }
 
+RenderTest::~RenderTest() = default;
+
+RHIDevice& RenderTest::GetRenderDevice() const
+{
+	assert(m_RenderDevice);
+	return *m_RenderDevice;
+}
+
 void RenderTest::Initialize()
 {
+	Application::Initialize();
+
+	m_Window = GetMainWindow();
+	if (!m_Window)
+	{
+		LOG_ERROR(LogDefault, "RenderTest: failed to create the main window, rendering stays disabled.");
+		return;
+	}
+
 	auto TaskA = std::make_shared<TFTask>("TaskA", []() {
 		LOG_INFO(LogDefault, "TaskA");
 	});
@@ -166,19 +182,6 @@ void RenderTest::Initialize()
 
 	TaskD->Wait();
 
-	//size_t NumVariants = Permutation::Num;
-
-	auto Comp = new CameraComponent();
-	const auto IsACamera = Comp->IsA<CameraComponent>();
-	const auto IsABase = Comp->IsA<ComponentBase>();
-	const auto IsATransform = Comp->IsA<TransformComponent>();
-
-	auto StaticMesh = new StaticMeshComponent();
-	const auto IsAStaticMesh = StaticMesh->IsA<StaticMeshComponent>();
-	const auto IsAPrimitive = StaticMesh->IsA<PrimitiveComponent>();
-	const auto IsATrans = StaticMesh->IsA<TransformComponent>();
-	const auto IsACam = StaticMesh->IsA<CameraComponent>();
-
 	//m_Scene = Scene::Load(Paths::ScenePath() / "RenderTest.json");
 
 	//m_Scene->AddEntity(EntityID::NullIndex, "entity0");
@@ -202,6 +205,9 @@ void RenderTest::Initialize()
 	//m_View->SetScissorRect(RHIScissorRect(m_Window->GetWidth(), m_Window->GetHeight()));
 
 	//m_RenderGraph = RenderGraph::Create(GetRenderSettings(), *m_View);
+
+	m_RenderDevice = std::make_unique<VulkanDevice>();
+	m_ViewportClient = std::make_unique<RHIViewportClient>(*m_RenderDevice, *m_Window, GraphicsSettings{});
 
 	InitializeImGui();
 }
@@ -291,12 +297,20 @@ void RenderTest::UpdateDisplay()
 	{
 		/// Only now does the atlas also exist at its new size on the GPU.
 		LOG_INFO(LogDefault, "DPI: rebuilt font atlas and style for scale {:.2f}", DpiScale);
-		m_ImGuiRenderer.RebuildFontAtlas(GetRenderDevice());
+		if (m_ImGuiRenderer.IsInitialized())
+		{
+			m_ImGuiRenderer.RebuildFontAtlas(GetRenderDevice());
+		}
 	}
 }
 
 void RenderTest::DrawFrame()
 {
+	if (!m_Window || !m_ViewportClient || !m_RenderDevice)
+	{
+		return;
+	}
+
 	UpdateDisplay();
 
 	auto Swapchain = m_ViewportClient->GetSwapchain();
@@ -312,7 +326,7 @@ void RenderTest::DrawFrame()
 
 	CommandBuffer->ClearColorTexture(Swapchain->GetBackBuffer(), Math::Color(0.12f, 0.12f, 0.14f, 1.0f));
 
-	if (m_Editor)
+	if (m_Editor && m_ImGuiRenderer.IsInitialized())
 	{
 		ImGui::NewFrame();
 		m_Editor->Draw();
@@ -467,8 +481,7 @@ void RenderTest::Finalize()
 {
 	RemoveMessageHandler(this);
 
-	/// Has to happen while the device is still alive, which it is: Finalize() runs before
-	/// BaseApplication::Run() tears the RHI down.
+	/// Has to happen while the device is still alive.
 	m_ImGuiRenderer.Shutdown();
 
 	m_Editor.reset();
@@ -477,8 +490,11 @@ void RenderTest::Finalize()
 	{
 		ImGui::DestroyContext();
 	}
+
+	m_ViewportClient.reset();
+	m_RenderDevice.reset();
+
+	Application::Finalize();
 }
 
 REGISTER_APPLICATION(RenderTest);
-
-#endif

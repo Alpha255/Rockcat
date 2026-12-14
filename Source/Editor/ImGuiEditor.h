@@ -17,10 +17,10 @@ protected:
 private:
 	struct ScopedDockSpace
 	{
-		ScopedDockSpace(const char* const DockSpaceName);
+		ScopedDockSpace(const char* const DockSpaceName, const std::vector<std::shared_ptr<class ImGuiPanel>>& Panels);
 		~ScopedDockSpace();
 
-		void RebuildDefaultLayout() {}
+		void RebuildDefaultLayout(const std::vector<std::shared_ptr<class ImGuiPanel>>& Panels, const ImVec2& DockSpaceSize);
 
 		bool Open;
 		ImGuiDockNodeFlags DockNodeFlags;

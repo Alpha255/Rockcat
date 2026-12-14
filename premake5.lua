@@ -462,6 +462,7 @@ workspace "Rockcat"
 				"Editor",
 				"VulkanRHI",
 				"spdlog",
+				"imgui",
 			}
 			-- The D3D backends only exist on Windows
 			filter { "system:windows" }
@@ -470,6 +471,7 @@ workspace "Rockcat"
 			filter {}
 			vpaths {
 				["Resource"] = {
+				},
 				[""] = {
 					"./Source/Applications/RenderTest/**",
 				}

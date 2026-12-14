@@ -7,7 +7,10 @@
 class Application
 {
 public:
+	using FApplicationFactory = std::unique_ptr<Application>(*)();
+
 	static Application& Get();
+	static bool RegisterApplication(FApplicationFactory Factory);
 
 	Application();
 	virtual ~Application();
@@ -54,12 +57,13 @@ protected:
 
 	inline void SetStatus(EStatus Status) { m_Status = Status; }
 
-	inline std::shared_ptr<Window> GetMainWindow() { return m_MainWindow; }
+	inline std::shared_ptr<Window> GetMainWindow() const { return m_MainWindow; }
 
-	void Initialize();
-	void Finalize();
+	virtual void Initialize();
+	virtual void Finalize();
 
-	void Tick(float ElapsedSeconds);
+	virtual void Tick(float ElapsedSeconds);
+	virtual void Render();
 
 	void DispatchKeyUpMessage(const KeyEvent& Event, const KeyModifiers& Modifiers);
 	void DispatchKeyDownMessage(const KeyEvent& Event, const KeyModifiers& Modifiers);
@@ -78,7 +82,7 @@ protected:
 
 	virtual EKeyboardKey DecodeKeyboardKey(uint64_t KeyCode, int64_t Mask, KeyModifiers& Modifiers) = 0;
 private:
-	EStatus m_Status;
+	EStatus m_Status = EStatus::Active;
 	//std::unique_ptr<GameInstance> m_GameInstance;
 	//std::unique_ptr<class RenderBackend> m_RenderBackend;
 	//std::unique_ptr<class Window> m_Window;
@@ -91,3 +95,11 @@ private:
 	std::shared_ptr<class CpuTimer> m_Timer;
 	std::vector<MessageHandler*> m_MessageHandlers;
 };
+
+#define REGISTER_APPLICATION(ApplicationClass) \
+	static std::unique_ptr<::Application> CAT(CreateRegisteredApplication_, __LINE__)() \
+	{ \
+		return std::make_unique<ApplicationClass>(); \
+	} \
+	static const bool CAT(RegisterApplication_, __LINE__) = \
+		::Application::RegisterApplication(&CAT(CreateRegisteredApplication_, __LINE__));

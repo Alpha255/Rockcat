@@ -51,6 +51,10 @@ void LogKeyEvent(EKeyboardKey Key, const KeyModifiers& Modifiers, uint32_t Msg)
 WindowsApplication::WindowsApplication()
 	: Application()
 {
+	/// Has to be the very first DPI dependent call in the process, well before the first HWND of
+	/// the window class below exists. See InitializeDpiAwareness().
+	InitializeDpiAwareness();
+
 	RegisterClass();
 }
 

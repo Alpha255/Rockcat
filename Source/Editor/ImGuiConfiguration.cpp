@@ -86,7 +86,7 @@ void ImGuiConfiguration::LoadDefaultFonts()
 
 		if (AddFont(Entry.path()))
 		{
-			AddFont(ICON_FONT);
+			AddFont(Paths::FontPath() / ICON_FONT);
 		}
 	}
 

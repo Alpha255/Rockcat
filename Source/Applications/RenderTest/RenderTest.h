@@ -1,15 +1,15 @@
 #pragma once
 
-#include "Application/Application.h"
+#include "Application/PlatformApplication.h"
 #include "Misc/MessageHandler.h"
 
 #include "RHI/Vulkan/VulkanImGuiRenderer.h"
 
-#if 0
-class RenderTest final : public Application, public MessageHandler
+class RenderTest final : public PlatformApplication, public MessageHandler
 {
 public:
-	using Application::Application;
+	RenderTest() = default;
+	~RenderTest() override;
 
 	void Initialize() override final;
 	void Render() override final;
@@ -30,7 +30,7 @@ protected:
 private:
 	/// Minimal renderable skeleton:
 	///   acquire back buffer -> clear -> ui draw commands -> present
-	/// Deliberately does not go through BaseApplication::RenderScene().
+	/// Deliberately does not go through the Scene renderers.
 	void DrawFrame();
 
 	void InitializeImGui();
@@ -39,6 +39,14 @@ private:
 	/// monitor DPI aware process) and the UI density in sync with the monitor: fonts and style are
 	/// rebuilt whenever the scale moves, see ImGuiConfiguration::SetDisplayScale().
 	void UpdateDisplay();
+
+	class RHIDevice& GetRenderDevice() const;
+
+	/// Owns the window and the Vulkan objects this test renders through. The window is created by
+	/// Application::Initialize() and shared with the base class.
+	std::shared_ptr<class Window> m_Window;
+	std::unique_ptr<class RHIDevice> m_RenderDevice;
+	std::unique_ptr<class RHIViewportClient> m_ViewportClient;
 
 	std::shared_ptr<class Scene> m_Scene;
 	std::shared_ptr<class SceneView> m_SceneView;
@@ -52,4 +60,3 @@ private:
 
 	VulkanImGuiRenderer m_ImGuiRenderer;
 };
-#endif

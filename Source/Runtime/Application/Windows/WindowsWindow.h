@@ -27,6 +27,8 @@ class WindowsWindow : public Window
 public:
 	WindowsWindow(HINSTANCE HInstance, uint32_t Width, uint32_t Height, EWindowMode WindowMode, const char* Title = nullptr);
 
+	virtual float GetDpiScale() const override final;
+
 	virtual void SetMode(EWindowMode Mode);
 
 	virtual void OnResize(uint32_t Width, uint32_t Height);

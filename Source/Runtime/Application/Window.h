@@ -11,6 +11,10 @@ enum class EWindowMode
 	ExclusiveFullscreen
 };
 
+/// Must run once, before the first window is created: Windows fixes the DPI awareness of a process
+/// the first time it is queried and never lets it be relaxed afterwards.
+void InitializeDpiAwareness();
+
 class Window
 {
 public:
@@ -26,6 +30,10 @@ public:
 	inline uint32_t GetWidth() const { return m_Width; }
 	inline uint32_t GetHeight() const { return m_Height; }
 	inline const void* GetHandle() const { return m_Handle; }
+
+	/// Device pixels per logical pixel for this window, 1.0 at 96 DPI. Width/Height above already
+	/// are device pixels, so this only feeds the UI density (see ImGuiConfiguration::SetDisplayScale).
+	virtual float GetDpiScale() const { return 1.0f; }
 
 	inline EWindowMode GetMode() const { return m_Mode; }
 	virtual void SetMode(EWindowMode Mode) = 0;
@@ -44,4 +52,3 @@ protected:
 	void* m_Handle;
 	string m_Title;
 };
-

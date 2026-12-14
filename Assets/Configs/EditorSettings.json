@@ -215,7 +215,7 @@
                         "OversampleH": 0,
                         "OversampleV": 0,
                         "EllipsisChar": 0,
-                        "SizePixels": 20.0,
+                        "SizePixels": 16.0,
                         "GlyphOffset": {
                             "Vec2.x": 0.0,
                             "Vec2.y": 2.0
@@ -234,7 +234,7 @@
                             0
                         ],
                         "MergeIconFont": false,
-                        "FontSize": 20.0
+                        "FontSize": 16.0
                     }
                 }
             }

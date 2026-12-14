@@ -9,6 +9,8 @@ class RHIUploadManager : public LazySingleton<RHIUploadManager>
 	friend class LazySingleton<RHIUploadManager>;
 
 public:
+	~RHIUploadManager();
+
 	inline size_t GetAllocatedMemorySize() const { return m_AllocatedMemorySize.load(); }
 	inline size_t GetUsedMemorySize() const { return m_UsedMemorySize.load(); }
 
@@ -41,6 +43,9 @@ private:
 		size_t Offset = 0u;
 		uint32_t NumAlloc = 0u;
 	};
+
+	static StagingBufferBlock& GetThreadLocalStagingBlock();
+	static void ReleaseThreadLocalResources();
 
 	virtual size_t GetDefaultBlockSize() const { return 64u * Kilobyte; }
 	virtual size_t GetDefaultAlignment() const { return 256u; }

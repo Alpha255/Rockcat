@@ -9,12 +9,29 @@
 class SpdLogging : public Singleton<SpdLogging>
 {
 public:
+	class LogRedirector
+	{
+	public:
+		virtual ~LogRedirector() = default;
+
+		virtual void Log(const spdlog::details::log_msg& Log) = 0;
+	};
+
 	SpdLogging();
 
 	spdlog::logger& GetLogger(Name LoggerName);
 	spdlog::logger& GetOrCreateLogger(Name LoggerName, spdlog::level::level_enum Level, string Pattern);
 
+	/// Adds a sink that receives every message written by any logger, including the loggers that
+	/// are created later. The redirector is held weakly so an editor panel can go away without
+	/// the logging service having to know about its lifetime.
+	void RegisterRedirector(const std::shared_ptr<LogRedirector>& Redirector);
+
 private:
+	class RedirectSink;
+
+	void DispatchLog(const spdlog::details::log_msg& Log);
+
 	static const char* GetDebugPattern()
 	{
 		return "[%n][%^%l%$]: %v";
@@ -35,8 +52,11 @@ private:
 	}
 
 	std::mutex m_Lock;
+	std::mutex m_RedirectLock;
 	spdlog::sink_ptr m_DebugSink;
 	spdlog::sink_ptr m_FileSink;
+	spdlog::sink_ptr m_RedirectSink;
+	std::vector<std::weak_ptr<LogRedirector>> m_Redirectors;
 	std::unordered_map<Name, std::shared_ptr<spdlog::logger>> m_Loggers;
 };
 

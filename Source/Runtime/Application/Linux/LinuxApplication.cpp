@@ -176,7 +176,7 @@ const LinuxApplication::FKeyMap* LinuxApplication::GetKeyMap(xcb_connection_t* C
 	return &m_KeyMap;
 }
 
-std::shared_ptr<Window> LinuxApplication::MakeWindow(uint32_t Width, uint32_t Height, const char* Title)
+std::shared_ptr<Window> LinuxApplication::MakeWindow(uint32_t Width, uint32_t Height, EWindowMode /*WindowMode*/, const char* Title)
 {
 	auto NewWindow = std::make_shared<LinuxWindow>(Width, Height, Title);
 
@@ -269,10 +269,10 @@ void LinuxApplication::HandleEvent(LinuxWindow& Window, const xcb_generic_event_
 		HandleClientMessage(Window, reinterpret_cast<const xcb_client_message_event_t&>(Event));
 		break;
 	case XCB_FOCUS_IN:
-		DispatchAppActiveChangedMessage();
+		DispatchAppActiveMessage();
 		break;
 	case XCB_FOCUS_OUT:
-		DispatchAppInactiveChangedMessage();
+		DispatchAppInactiveMessage();
 		break;
 	case XCB_DESTROY_NOTIFY:
 		DispatchAppQuitMessage();

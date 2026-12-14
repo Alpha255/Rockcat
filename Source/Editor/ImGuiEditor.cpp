@@ -2,7 +2,9 @@
 #include "Editor/Panels/LogConsolePanel.h"
 #include "Editor/Panels/SceneViewPanel.h"
 #include "Editor/Panels/AssetBrowserPanel.h"
+#include "Editor/Panels/InspectorPanel.h"
 #include "Editor/Icons/Icons.h"
+#include "Core/SpdLogging.h"
 #include "Paths.h"
 
 ImGuiEditor::ImGuiEditor(uint32_t AppWindowWidth, uint32_t AppWindowHeight)
@@ -21,14 +23,20 @@ ImGuiEditor::ImGuiEditor(uint32_t AppWindowWidth, uint32_t AppWindowHeight)
 	
 	m_Configs = ImGuiConfiguration::Load(Paths::ConfigPath() / "EditorSettings.json");
     
-    m_Panels.emplace_back(std::make_shared<LogConsolePanel>());
-    m_Panels.emplace_back(std::make_shared<SceneViewPanel>());
-    m_Panels.emplace_back(std::make_shared<AssetBrowserPanel>());
+    auto LogPanel = std::make_shared<LogConsolePanel>();
+    SpdLogging::Get().RegisterRedirector(LogPanel);
+    m_Panels.emplace_back(LogPanel);
 
-    /// Log feeding is disabled: SpdLogService::LogRedirector no longer exists and SpdLogging has
-    /// no redirect hook. Re-enable once the logging service exposes one again.
-    /// auto LogPanel = m_Panels.emplace_back(std::make_shared<LogConsolePanel>()).get();
-    /// SpdLogService::Get().RegisterRedirector(Cast<LogConsolePanel>(LogPanel));
+    m_Panels.emplace_back(std::make_shared<SceneViewPanel>());
+
+    auto AssetBrowser = std::make_shared<AssetBrowserPanel>();
+    auto Inspector = std::make_shared<InspectorPanel>();
+    AssetBrowser->SetOnSelectionChanged([Inspector](const std::filesystem::path& Path)
+    {
+        Inspector->InspectAsset(Path);
+    });
+    m_Panels.emplace_back(AssetBrowser);
+    m_Panels.emplace_back(Inspector);
 }
 
 bool ImGuiEditor::SetDisplayScale(float DisplayScale)
@@ -41,7 +49,7 @@ void ImGuiEditor::Draw()
     DrawMenuBar();
     
     {
-        ScopedDockSpace DockPanels("ImGuiEditorPanels");
+        ScopedDockSpace DockPanels("ImGuiEditorPanels", m_Panels);
         IMGUI_SCOPED_STYLE(ImGuiStyleVar_WindowPadding, Math::Vector2(0.0f, 2.0f));
         for (auto& Panel : m_Panels)
         {
@@ -128,7 +136,7 @@ void ImGuiEditor::DrawMenuBar()
     }
 }
 
-ImGuiEditor::ScopedDockSpace::ScopedDockSpace(const char* const DockSpaceName)
+ImGuiEditor::ScopedDockSpace::ScopedDockSpace(const char* const DockSpaceName, const std::vector<std::shared_ptr<class ImGuiPanel>>& Panels)
     : Open(true)
     , DockNodeFlags(ImGuiDockNodeFlags_NoWindowMenuButton | ImGuiDockNodeFlags_NoCloseButton)
     , WindowFlags(ImGuiWindowFlags_NoDocking |
@@ -165,7 +173,17 @@ ImGuiEditor::ScopedDockSpace::ScopedDockSpace(const char* const DockSpaceName)
     ImGuiIO& IO = ImGui::GetIO();
     if (IO.ConfigFlags & ImGuiConfigFlags_DockingEnable)
     {
-        ImGui::DockSpace(ImGui::GetID(Name), ImVec2(0.0f, 0.0f), DockNodeFlags);
+        const ImGuiID DockSpaceId = ImGui::GetID(Name);
+        ImGui::DockSpace(DockSpaceId, ImVec2(0.0f, 0.0f), DockNodeFlags);
+
+        /// On the first run there is no saved layout to restore: a fresh dock space has a single
+        /// node. Build the default arrangement once, after that the persisted imgui.ini layout
+        /// (including whatever the user dragged around) is left alone.
+        ImGuiDockNode* RootNode = ImGui::DockBuilderGetNode(DockSpaceId);
+        if (RootNode && !RootNode->ChildNodes[0] && !RootNode->ChildNodes[1])
+        {
+            RebuildDefaultLayout(Panels, Size);
+        }
     }
 }
 
@@ -173,4 +191,70 @@ ImGuiEditor::ScopedDockSpace::~ScopedDockSpace()
 {
     ImGui::PopStyleVar(3);
     ImGui::End();
+}
+
+void ImGuiEditor::ScopedDockSpace::RebuildDefaultLayout(const std::vector<std::shared_ptr<class ImGuiPanel>>& Panels, const ImVec2& DockSpaceSize)
+{
+    const char* LogWindow = nullptr;
+    const char* SceneWindow = nullptr;
+    const char* AssetBrowserWindow = nullptr;
+    const char* InspectorWindow = nullptr;
+
+    for (const auto& Panel : Panels)
+    {
+        if (!Panel)
+        {
+            continue;
+        }
+
+        const std::string_view Title(Panel->GetTitle());
+        if (Title == "Log")
+        {
+            LogWindow = Panel->GetWindowName();
+        }
+        else if (Title == "Scene")
+        {
+            SceneWindow = Panel->GetWindowName();
+        }
+        else if (Title == "Assets")
+        {
+            AssetBrowserWindow = Panel->GetWindowName();
+        }
+        else if (Title == "Inspector")
+        {
+            InspectorWindow = Panel->GetWindowName();
+        }
+    }
+
+    const ImGuiID DockSpaceId = ImGui::GetID(Name);
+    ImGui::DockBuilderRemoveNode(DockSpaceId);
+    ImGui::DockBuilderAddNode(DockSpaceId, ImGuiDockNodeFlags_DockSpace);
+    ImGui::DockBuilderSetNodeSize(DockSpaceId, DockSpaceSize);
+
+    /// Scene stays as the central node. Inspector takes the right edge and the bottom is shared
+    /// between the asset browser on the left and the log console on the right.
+    ImGuiID CenterId = DockSpaceId;
+    const ImGuiID InspectorId = ImGui::DockBuilderSplitNode(CenterId, ImGuiDir_Right, 0.24f, nullptr, &CenterId);
+    ImGuiID BottomId = ImGui::DockBuilderSplitNode(CenterId, ImGuiDir_Down, 0.30f, nullptr, &CenterId);
+    const ImGuiID AssetBrowserId = ImGui::DockBuilderSplitNode(BottomId, ImGuiDir_Left, 0.45f, nullptr, &BottomId);
+    const ImGuiID LogId = BottomId;
+
+    if (LogWindow)
+    {
+        ImGui::DockBuilderDockWindow(LogWindow, LogId);
+    }
+    if (SceneWindow)
+    {
+        ImGui::DockBuilderDockWindow(SceneWindow, CenterId);
+    }
+    if (AssetBrowserWindow)
+    {
+        ImGui::DockBuilderDockWindow(AssetBrowserWindow, AssetBrowserId);
+    }
+    if (InspectorWindow)
+    {
+        ImGui::DockBuilderDockWindow(InspectorWindow, InspectorId);
+    }
+
+    ImGui::DockBuilderFinish(DockSpaceId);
 }

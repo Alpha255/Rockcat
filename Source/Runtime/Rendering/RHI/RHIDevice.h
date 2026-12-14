@@ -50,6 +50,8 @@ struct RHIDeviceCapabilities
 class RHIDevice
 {
 public:
+	virtual ~RHIDevice() = default;
+
 	enum class EVendorID
 	{
 		AMD = 0x1002,

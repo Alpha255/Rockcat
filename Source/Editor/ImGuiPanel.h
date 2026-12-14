@@ -36,6 +36,7 @@ public:
 	void Draw() override;
 
 	const char* const GetTitle() const { return m_Title.data(); }
+	const char* const GetWindowName() const { return m_TitleWithIcon.c_str(); }
 protected:
 	virtual void OnDraw() {}
 private:

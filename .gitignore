@@ -49,4 +49,5 @@ build4
 Out/Intermediate
 Out/*.json
 Out/*.exe
+Out/*.png
 Assets/imgui.ini

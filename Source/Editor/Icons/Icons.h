@@ -4,7 +4,7 @@
 #include "Editor/Icons/IconsBlenderIcons.h"
 #include "Editor/Icons/IconsUnrealIcons.h"
 
-#define ICON_FONT "Fonts\\Icons\\materialdesignicons-webfont.ttf"
+#define ICON_FONT "Icons/materialdesignicons-webfont.ttf"
 
 #define ICON_FILE_OPEN       ICON_MDI_FOLDER_OPEN
 #define ICON_FILE_NEW        ICON_MDI_FILE_DOCUMENT_PLUS
@@ -32,3 +32,16 @@
 #define ICON_VIEW_MODE_2D    ICON_MDI_ANGLE_RIGHT
 
 #define ICON_ASSET_BROWSER   ICON_MDI_FOLDER_EYE
+
+#define ICON_INSPECTOR       ICON_MDI_CLIPBOARD_TEXT_OUTLINE
+
+#define ICON_ASSET_FOLDER    ICON_MDI_FOLDER
+#define ICON_ASSET_FILE      ICON_MDI_FILE_OUTLINE
+#define ICON_ASSET_IMAGE     ICON_MDI_IMAGE
+#define ICON_ASSET_MODEL     ICON_MDI_CUBE_OUTLINE
+#define ICON_ASSET_JSON      ICON_MDI_CODE_JSON
+#define ICON_ASSET_SHADER    ICON_MDI_FILE_CODE_OUTLINE
+#define ICON_ASSET_FONT      ICON_MDI_FORMAT_FONT
+#define ICON_ASSET_REFRESH   ICON_MDI_REFRESH
+#define ICON_ASSET_UP        ICON_MDI_ARROW_UP_BOLD
+#define ICON_ASSET_SEPARATOR ICON_MDI_CHEVRON_RIGHT

@@ -4,11 +4,32 @@
 
 thread_local std::shared_ptr<RHICommandListContext> t_CommandListContext;
 
+RHIUploadManager::~RHIUploadManager()
+{
+	ReleaseThreadLocalResources();
+}
+
+RHIUploadManager::StagingBufferBlock& RHIUploadManager::GetThreadLocalStagingBlock()
+{
+	thread_local StagingBufferBlock Block;
+	return Block;
+}
+
+void RHIUploadManager::ReleaseThreadLocalResources()
+{
+	t_CommandListContext.reset();
+
+	StagingBufferBlock& StagingBlock = GetThreadLocalStagingBlock();
+	StagingBlock.Buffer.reset();
+	StagingBlock.Offset = 0u;
+	StagingBlock.NumAlloc = 0u;
+}
+
 RHIUploadManager::StagingBuffer RHIUploadManager::AcquireStagingBuffer(RHICommandBuffer* CommandBuffer, size_t Size, size_t Alignment)
 {
 	assert(CommandBuffer && Size);
 
-	thread_local StagingBufferBlock t_StagingBlock;
+	StagingBufferBlock& t_StagingBlock = GetThreadLocalStagingBlock();
 	
 	uint64_t Version = CommandBuffer->GetFenceSignaledCounter();
 

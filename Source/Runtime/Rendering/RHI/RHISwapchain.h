@@ -38,7 +38,7 @@ public:
 
 	/// Records whatever the backend needs right before Present() (e.g. moving the back buffer into
 	/// the layout presentation expects). No-op for backends that don't need it.
-	virtual void TransitionToPresent(class RHICommandBuffer* CommandBuffer) {}
+	virtual void TransitionToPresent(class RHICommandBuffer*) {}
 protected:
 	void SetNumBackBuffer(uint32_t Num) { m_NumBackBuffer = Num; }
 
@@ -61,7 +61,7 @@ public:
 		Offscreen
 	};
 
-	RHIViewportClient(const class Window& InWindow, const struct GraphicsSettings& InRenderSettings);
+	RHIViewportClient(class RHIDevice& InDevice, const class Window& InWindow, const struct GraphicsSettings& InRenderSettings);
 
 	Math::UInt2 GetViewSize() const;
 

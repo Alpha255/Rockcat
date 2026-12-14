@@ -46,7 +46,7 @@ public:
 
 	/// Density relative to a 100% display. Not part of Window yet: the base has no such query, and
 	/// the Windows side has no implementation to compare against.
-	float GetDpiScale() const;
+	float GetDpiScale() const override final;
 
 	inline xcb_connection_t* GetConnection() const { return m_XcbHandle.Connection; }
 

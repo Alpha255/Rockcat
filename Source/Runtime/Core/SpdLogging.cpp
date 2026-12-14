@@ -5,6 +5,34 @@
 
 DEFINE_LOGGER_CATEGORY(LogDefault);
 
+class SpdLogging::RedirectSink final : public spdlog::sinks::sink
+{
+public:
+	explicit RedirectSink(SpdLogging& InOwner)
+		: m_Owner(InOwner)
+	{
+	}
+
+	void log(const spdlog::details::log_msg& Log) override
+	{
+		m_Owner.DispatchLog(Log);
+	}
+
+	void flush() override
+	{
+	}
+
+	void set_pattern(const std::string&) override
+	{
+	}
+
+	void set_formatter(std::unique_ptr<spdlog::formatter>) override
+	{
+	}
+private:
+	SpdLogging& m_Owner;
+};
+
 SpdLogging::SpdLogging()
 {
 	m_DebugSink = std::make_shared<spdlog::sinks::windebug_sink_mt>(true);
@@ -16,6 +44,8 @@ SpdLogging::SpdLogging()
 	m_FileSink = std::make_shared<spdlog::sinks::basic_file_sink_mt>(LogFileName, true);
 	m_FileSink->set_pattern(GetFilePattern());
 	m_FileSink->set_level(spdlog::level::trace);
+
+	m_RedirectSink = std::make_shared<RedirectSink>(*this);
 }
 
 spdlog::logger& SpdLogging::GetLogger(Name LoggerName)
@@ -32,7 +62,7 @@ spdlog::logger& SpdLogging::GetOrCreateLogger(Name LoggerName, spdlog::level::le
 		return *It->second;
 	}
 
-	const std::vector<spdlog::sink_ptr> Sinks{ m_DebugSink, m_FileSink };
+	const std::vector<spdlog::sink_ptr> Sinks{ m_DebugSink, m_FileSink, m_RedirectSink };
 
 	auto Logger = std::make_shared<spdlog::logger>(std::string(LoggerName.Get()), Sinks.begin(), Sinks.end());
 	Logger->set_level(Level);
@@ -42,4 +72,49 @@ spdlog::logger& SpdLogging::GetOrCreateLogger(Name LoggerName, spdlog::level::le
 	Logger->flush_on(spdlog::level::trace);
 
 	return *m_Loggers.emplace(LoggerName, std::move(Logger)).first->second;
+}
+
+void SpdLogging::RegisterRedirector(const std::shared_ptr<LogRedirector>& Redirector)
+{
+	if (!Redirector)
+	{
+		return;
+	}
+
+	std::lock_guard Locker(m_RedirectLock);
+	for (const auto& WeakRedirector : m_Redirectors)
+	{
+		const auto ExistingRedirector = WeakRedirector.lock();
+		if (ExistingRedirector && ExistingRedirector.get() == Redirector.get())
+		{
+			return;
+		}
+	}
+
+	m_Redirectors.emplace_back(Redirector);
+}
+
+void SpdLogging::DispatchLog(const spdlog::details::log_msg& Log)
+{
+	std::vector<std::shared_ptr<LogRedirector>> Redirectors;
+	{
+		std::lock_guard Locker(m_RedirectLock);
+		for (auto It = m_Redirectors.begin(); It != m_Redirectors.end();)
+		{
+			if (auto Redirector = It->lock())
+			{
+				Redirectors.push_back(std::move(Redirector));
+				++It;
+			}
+			else
+			{
+				It = m_Redirectors.erase(It);
+			}
+		}
+	}
+
+	for (const auto& Redirector : Redirectors)
+	{
+		Redirector->Log(Log);
+	}
 }

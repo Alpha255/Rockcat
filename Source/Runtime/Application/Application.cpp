@@ -6,6 +6,11 @@
 #include "Application/ApplicationSettings.h"
 #include "Application/PlatformMisc.h"
 
+namespace
+{
+	Application::FApplicationFactory GApplicationFactory = nullptr;
+}
+
 void Application::Loop()
 {
 	Initialize();
@@ -20,6 +25,7 @@ void Application::Loop()
 		}
 
 		Tick(m_Timer->GetElapsedSeconds());
+		Render();
 	}
 
 	Finalize();
@@ -55,6 +61,10 @@ void Application::Tick(float ElapsedSeconds)
 #else
 	//m_GameInstance->Tick(ElapsedSeconds);
 #endif
+}
+
+void Application::Render()
+{
 }
 
 void Application::AddMessageHandler(MessageHandler* Handler)
@@ -212,6 +222,11 @@ void Application::DispatchAppQuitMessage()
 
 static std::unique_ptr<Application> CreateApplication()
 {
+	if (GApplicationFactory)
+	{
+		return GApplicationFactory();
+	}
+
 #if PLATFORM_WINDOWS
 	return std::make_unique<WindowsApplication>();
 #elif PLATFORM_LINUX
@@ -230,6 +245,17 @@ Application& Application::Get()
 	}
 
 	return *GApplication;
+}
+
+bool Application::RegisterApplication(FApplicationFactory Factory)
+{
+	if (!Factory)
+	{
+		return false;
+	}
+
+	GApplicationFactory = Factory;
+	return true;
 }
 
 Application::Application()

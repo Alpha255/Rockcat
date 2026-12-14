@@ -1,9 +1,15 @@
 #include "Editor/Panels/LogConsolePanel.h"
 #include "Editor/Icons/Icons.h"
 
+namespace
+{
+	/// Keeps the console bounded when logging outpaces the UI thread.
+	constexpr size_t MaxLogMessages = 10000u;
+}
+
 LogConsolePanel::LogMessage::LogMessage(const spdlog::details::log_msg& Message, int32_t MessageID)
 	: Level(Message.level)
-	, Text(Message.payload.data())
+	, Text(Message.payload.data(), Message.payload.size())
 	, Time(Message.time)
 	, ID(MessageID)
 {
@@ -50,11 +56,16 @@ LogConsolePanel::LogConsolePanel()
 	}
 }
 
-// void LogConsolePanel::Log(const SpdLogMessage& Log)
-// {
-// 	/// TODO: Thread safe ???
-// 	m_LogMessages.emplace_back(LogMessage(Log, static_cast<int32_t>(m_LogMessages.size())));
-// }
+void LogConsolePanel::Log(const spdlog::details::log_msg& Message)
+{
+	std::lock_guard Locker(m_LogLock);
+	if (m_PendingMessages.size() >= MaxLogMessages)
+	{
+		m_PendingMessages.erase(m_PendingMessages.begin(), m_PendingMessages.begin() + MaxLogMessages / 2u);
+	}
+
+	m_PendingMessages.emplace_back(Message, m_NextMessageID++);
+}
 
 void LogConsolePanel::DrawHeader()
 {
@@ -69,7 +80,7 @@ void LogConsolePanel::DrawHeader()
 	{
 		if (ImGui::Button("Clear"))
 		{
-			m_LogMessages.clear();
+			ClearLogs();
 		}
 		ImGui::EndPopup();
 	}
@@ -87,7 +98,8 @@ void LogConsolePanel::DrawHeader()
 	IMGUI_SCOPED_COLOR(ImGuiCol_FrameBg, Math::Color::Black);
 	ImGui::SameLine();
 	const float FilterWidth = (ImGui::GetContentRegionAvail().x - LogLevelButtonWidth) / 2.0f;
-	m_TextFilter.Draw("###LogFilter", FilterWidth);
+	ImGui::SetNextItemWidth(FilterWidth);
+	m_TextFilter.DrawWithHint("###LogFilter", "Search...");
 	ImGui::DrawItemActivityOutline(2.0f, true);
 
 	ImGui::SameLine(0.0f, FilterWidth);
@@ -115,14 +127,6 @@ void LogConsolePanel::DrawHeader()
 		ImGui::SameLine();
 	}
 
-	if (!m_TextFilter.IsActive())
-	{
-		ImGui::SameLine();
-		IMGUI_SCOPED_STYLE(ImGuiStyleVar_FramePadding, Math::Vector2(0.0f, Style.FramePadding.y));
-		IMGUI_SCOPED_COLOR(ImGuiCol_Text, Math::Color::Gray);
-		ImGui::SetCursorPosX(ImGui::GetFontSize() * 4.0f);
-		ImGui::TextUnformatted("Search...");
-	}
 }
 
 void LogConsolePanel::DrawLogs()
@@ -176,7 +180,34 @@ void LogConsolePanel::DrawLogs()
 
 void LogConsolePanel::OnDraw()
 {
+	DrainLogs();
 	DrawHeader();
 	ImGui::Separator();
 	DrawLogs();
+}
+
+void LogConsolePanel::DrainLogs()
+{
+	std::vector<LogMessage> PendingMessages;
+	{
+		std::lock_guard Locker(m_LogLock);
+		PendingMessages.swap(m_PendingMessages);
+	}
+
+	for (auto& Message : PendingMessages)
+	{
+		m_LogMessages.push_back(std::move(Message));
+	}
+
+	if (m_LogMessages.size() > MaxLogMessages)
+	{
+		m_LogMessages.erase(m_LogMessages.begin(), m_LogMessages.begin() + (m_LogMessages.size() - MaxLogMessages));
+	}
+}
+
+void LogConsolePanel::ClearLogs()
+{
+	std::lock_guard Locker(m_LogLock);
+	m_PendingMessages.clear();
+	m_LogMessages.clear();
 }

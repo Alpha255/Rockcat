@@ -384,6 +384,35 @@ void VulkanDevice::WaitIdle() const
 
 VulkanDevice::~VulkanDevice()
 {
-	m_LogicalDevice.destroy();
-	m_LogicalDevice = nullptr;
+	if (m_LogicalDevice)
+	{
+		m_LogicalDevice.waitIdle();
+	}
+
+	/// These two hold Vulkan resources of their own (staging buffers and their memory bindings).
+	/// Destroy them while the device is still alive; otherwise their destructors run during static
+	/// teardown and dereference a destroyed vk::Device.
+	RHIUploadManager::Destroy();
+	VulkanMemoryAllocator::Destroy();
+
+	while (!m_ThreadedCmdListContexts.empty())
+	{
+		m_ThreadedCmdListContexts.pop();
+	}
+	for (auto& Context : m_ImmediateCmdListContexts)
+	{
+		Context.reset();
+	}
+	for (auto& Queue : m_Queues)
+	{
+		Queue.reset();
+	}
+	m_PipelineCache.reset();
+
+	if (m_LogicalDevice)
+	{
+		m_LogicalDevice.destroy();
+		m_LogicalDevice = nullptr;
+	}
+	m_Instance.reset();
 }

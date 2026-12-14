@@ -1,15 +1,18 @@
 #pragma once
 
 #include "Editor/ImGuiPanel.h"
+#include "Core/SpdLogging.h"
 
-class LogConsolePanel : public ImGuiPanel
+#include <chrono>
+#include <mutex>
+
+class LogConsolePanel : public ImGuiPanel, public SpdLogging::LogRedirector
 {
 public:
 	LogConsolePanel();
 
-	/// Log feeding is disabled: SpdLogService::LogRedirector no longer exists and SpdLogging has
-	/// no redirect hook. Re-enable once the logging service exposes one again.
-	// void Log(const SpdLogMessage& Log) override;
+	/// Called on whichever thread emits a log message; the message is queued until OnDraw drains it.
+	void Log(const spdlog::details::log_msg& Message) override final;
 protected:
 	void OnDraw() override final;
 private:
@@ -25,6 +28,8 @@ private:
 
 	void DrawHeader();
 	void DrawLogs();
+	void DrainLogs();
+	void ClearLogs();
 
 	struct LogLevelConfig
 	{
@@ -34,6 +39,9 @@ private:
 
 	uint32_t m_LogLevelFilter = 0u;
 	std::vector<LogLevelConfig> m_LogLevelConfigs;
+	std::mutex m_LogLock;
+	std::vector<LogMessage> m_PendingMessages;
 	std::vector<LogMessage> m_LogMessages;
+	int32_t m_NextMessageID = 0;
 	ImGuiTextFilter m_TextFilter;
 };
