@@ -582,7 +582,9 @@ void VulkanCommandBuffer::ClearDepthStencilTexture(const RHITexture* Texture, bo
 
 void VulkanCommandBuffer::WriteBuffer(const RHIBuffer* Buffer, const RHIBuffer* StagingBuffer, size_t Size, size_t SrcOffset, size_t DstOffset)
 {
-	assert(Buffer && StagingBuffer && Size && Size <= Buffer->GetSize() && DstOffset < Size);
+	assert(Buffer && StagingBuffer && Size &&
+		DstOffset + Size <= Buffer->GetSize() &&
+		SrcOffset + Size <= StagingBuffer->GetSize());
 	assert(!IsInsideRenderPass());
 
 	auto SrcBuffer = Cast<VulkanBuffer>(StagingBuffer);
@@ -597,7 +599,7 @@ void VulkanCommandBuffer::WriteBuffer(const RHIBuffer* Buffer, const RHIBuffer* 
 
 void VulkanCommandBuffer::WriteTexture(const RHITexture* Texture, const RHIBuffer* StagingBuffer, size_t Size, uint32_t ArrayLayer, uint32_t MipLevel, size_t SrcOffset)
 {
-	assert(Texture && StagingBuffer && Size && SrcOffset < Size);
+	assert(Texture && StagingBuffer && Size && SrcOffset + Size <= StagingBuffer->GetSize());
 	assert(!IsInsideRenderPass());
 
 	auto SrcBuffer = Cast<VulkanBuffer>(StagingBuffer);
@@ -619,7 +621,7 @@ void VulkanCommandBuffer::WriteTexture(const RHITexture* Texture, const RHIBuffe
 		.Submit(this);
 
 	vk::BufferImageCopy CopyRegion(
-		0u,
+		SrcOffset,
 		FormatAttributes.NumCols * FormatAttributes.BlockSize,
 		FormatAttributes.NumRows * FormatAttributes.BlockSize,
 		vk::ImageSubresourceLayers(vk::ImageAspectFlagBits::eColor, MipLevel, ArrayLayer, 1u),
@@ -633,7 +635,7 @@ void VulkanCommandBuffer::WriteTexture(const RHITexture* Texture, const RHIBuffe
 
 void VulkanCommandBuffer::WriteTexture(const RHITexture* Texture, const RHIBuffer* StagingBuffer, size_t Size, size_t SrcOffset)
 {
-	assert(Texture && StagingBuffer && Size && SrcOffset < Size);
+	assert(Texture && StagingBuffer && Size && SrcOffset + Size <= StagingBuffer->GetSize());
 	assert(!IsInsideRenderPass());
 
 	auto SrcBuffer = Cast<VulkanBuffer>(StagingBuffer);
@@ -644,6 +646,7 @@ void VulkanCommandBuffer::WriteTexture(const RHITexture* Texture, const RHIBuffe
 
 	std::vector<vk::BufferImageCopy> CopyRegions;
 	CopyRegions.reserve(Texture->GetNumArrayLayer() * Texture->GetNumMipLevel());
+	vk::DeviceSize DataOffset = SrcOffset;
 
 	for (uint32_t ArrayLayer = 0u; ArrayLayer < Texture->GetNumArrayLayer(); ++ArrayLayer)
 	{
@@ -655,12 +658,15 @@ void VulkanCommandBuffer::WriteTexture(const RHITexture* Texture, const RHIBuffe
 			auto FormatAttributes = RHI::GetFormatAttributes(MipWidth, MipHeight, Texture->GetFormat());
 
 			CopyRegions.emplace_back(vk::BufferImageCopy(
-				0u,
+				DataOffset,
 				FormatAttributes.NumCols * FormatAttributes.BlockSize,
 				FormatAttributes.NumRows * FormatAttributes.BlockSize,
 				vk::ImageSubresourceLayers(vk::ImageAspectFlagBits::eColor, MipLevel, ArrayLayer, 1u),
 				vk::Offset3D(0, 0, 0),
 				vk::Extent3D(MipWidth, MipHeight, MipDepth)));
+			DataOffset += static_cast<vk::DeviceSize>(FormatAttributes.RowPitch) *
+				static_cast<vk::DeviceSize>(FormatAttributes.NumRows) *
+				static_cast<vk::DeviceSize>(MipDepth);
 		}
 	}
 

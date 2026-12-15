@@ -53,7 +53,8 @@ VulkanDeviceMemory VulkanMemoryAllocator::Allocate(const vk::MemoryRequirements&
 
 	VulkanDeviceMemory Memory;
 	vk::MemoryPropertyFlags MemPropertyFlags;
-	if (AccessFlags == ERHIDeviceAccessFlags::GpuRead || AccessFlags == ERHIDeviceAccessFlags::GpuReadWrite)
+	if (AccessFlags == ERHIDeviceAccessFlags::GpuRead ||
+		EnumHasAnyFlags(AccessFlags, ERHIDeviceAccessFlags::GpuReadWrite))
 	{
 		MemPropertyFlags = vk::MemoryPropertyFlagBits::eDeviceLocal;
 	}

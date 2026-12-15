@@ -160,6 +160,7 @@ workspace "Rockcat"
 				"./Submodules/spdlog/include",
 				"./Submodules/assimp/build/include",
 				"./Submodules/assimp/include",
+				"./Submodules/stb",
 				"./Submodules/magic_enum/include",
 			}
 			-- spirv-cross ships with the Vulkan SDK (the Windows import library is already under $(VK_SDK_PATH)/Lib)
@@ -463,6 +464,7 @@ workspace "Rockcat"
 				"VulkanRHI",
 				"spdlog",
 				"imgui",
+				"assimp",
 			}
 			-- The D3D backends only exist on Windows
 			filter { "system:windows" }

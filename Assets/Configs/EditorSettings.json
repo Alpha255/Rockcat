@@ -3,7 +3,7 @@
         "class JsonAsset<class ImGuiConfiguration>": {
             "class Asset": {
                 "class File": {
-                    "m_LastWriteTime": 1791983637
+                    "m_LastWriteTime": 1797356093
                 }
             }
         },
@@ -29,7 +29,7 @@
                             "Vec2.y": 0.0
                         },
                         "GlyphMinAdvanceX": 0.0,
-                        "GlyphMaxAdvanceX": 3.4028234663852886e+38,
+                        "GlyphMaxAdvanceX": 3.4028234663852887e38,
                         "GlyphExtraAdvanceX": 0.0,
                         "FontNo": 0,
                         "FontLoaderFlags": 0,
@@ -38,7 +38,7 @@
                         "Flags": 0,
                         "GlyphRangesPayload": [],
                         "MergeIconFont": true,
-                        "FontSize": 12
+                        "FontSize": 12.0
                     }
                 }
             },
@@ -61,7 +61,7 @@
                             "Vec2.y": 0.0
                         },
                         "GlyphMinAdvanceX": 0.0,
-                        "GlyphMaxAdvanceX": 3.4028234663852886e+38,
+                        "GlyphMaxAdvanceX": 3.4028234663852887e38,
                         "GlyphExtraAdvanceX": 0.0,
                         "FontNo": 0,
                         "FontLoaderFlags": 0,
@@ -70,7 +70,7 @@
                         "Flags": 0,
                         "GlyphRangesPayload": [],
                         "MergeIconFont": false,
-                        "FontSize": 12
+                        "FontSize": 12.0
                     }
                 }
             },
@@ -93,7 +93,7 @@
                             "Vec2.y": 0.0
                         },
                         "GlyphMinAdvanceX": 0.0,
-                        "GlyphMaxAdvanceX": 3.4028234663852886e+38,
+                        "GlyphMaxAdvanceX": 3.4028234663852887e38,
                         "GlyphExtraAdvanceX": 0.0,
                         "FontNo": 0,
                         "FontLoaderFlags": 0,
@@ -102,7 +102,7 @@
                         "Flags": 0,
                         "GlyphRangesPayload": [],
                         "MergeIconFont": false,
-                        "FontSize": 12
+                        "FontSize": 12.0
                     }
                 }
             },
@@ -125,7 +125,7 @@
                             "Vec2.y": 0.0
                         },
                         "GlyphMinAdvanceX": 0.0,
-                        "GlyphMaxAdvanceX": 3.4028234663852886e+38,
+                        "GlyphMaxAdvanceX": 3.4028234663852887e38,
                         "GlyphExtraAdvanceX": 0.0,
                         "FontNo": 0,
                         "FontLoaderFlags": 0,
@@ -134,7 +134,7 @@
                         "Flags": 0,
                         "GlyphRangesPayload": [],
                         "MergeIconFont": false,
-                        "FontSize": 12
+                        "FontSize": 12.0
                     }
                 }
             },
@@ -157,7 +157,7 @@
                             "Vec2.y": 0.0
                         },
                         "GlyphMinAdvanceX": 0.0,
-                        "GlyphMaxAdvanceX": 3.4028234663852886e+38,
+                        "GlyphMaxAdvanceX": 3.4028234663852887e38,
                         "GlyphExtraAdvanceX": 0.0,
                         "FontNo": 0,
                         "FontLoaderFlags": 0,
@@ -166,7 +166,7 @@
                         "Flags": 0,
                         "GlyphRangesPayload": [],
                         "MergeIconFont": false,
-                        "FontSize": 12
+                        "FontSize": 12.0
                     }
                 }
             },
@@ -189,7 +189,7 @@
                             "Vec2.y": 0.0
                         },
                         "GlyphMinAdvanceX": 0.0,
-                        "GlyphMaxAdvanceX": 3.4028234663852886e+38,
+                        "GlyphMaxAdvanceX": 3.4028234663852887e38,
                         "GlyphExtraAdvanceX": 0.0,
                         "FontNo": 0,
                         "FontLoaderFlags": 0,
@@ -198,7 +198,7 @@
                         "Flags": 0,
                         "GlyphRangesPayload": [],
                         "MergeIconFont": false,
-                        "FontSize": 12
+                        "FontSize": 12.0
                     }
                 }
             },
@@ -221,7 +221,7 @@
                             "Vec2.y": 2.0
                         },
                         "GlyphMinAdvanceX": 4.0,
-                        "GlyphMaxAdvanceX": 3.4028234663852886e+38,
+                        "GlyphMaxAdvanceX": 3.4028234663852887e38,
                         "GlyphExtraAdvanceX": 0.0,
                         "FontNo": 0,
                         "FontLoaderFlags": 0,

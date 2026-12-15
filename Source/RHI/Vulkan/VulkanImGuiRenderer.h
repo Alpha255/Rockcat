@@ -4,6 +4,7 @@
 #include "Rendering/RHI/RHIBuffer.h"
 #include "Rendering/RHI/RHITexture.h"
 
+#include <cstdint>
 #include <unordered_map>
 
 /***************************************************************************************************
@@ -45,6 +46,10 @@ public:
 	/// the text with.
 	bool RebuildFontAtlas(const class RHIDevice& Device);
 
+	/// Registers (or updates) an RHI texture that ImGui draw commands can reference by the given
+	/// ImTextureID. The renderer samples it with the same descriptor layout as the font atlas.
+	void SetExternalTexture(uint64_t TextureId, const class RHITexture* Texture);
+
 	/// Drops every cached image view and frame buffer. Those reference images owned by the swap
 	/// chain, and Vulkan requires a view to be gone before the image it points at, so this has to
 	/// run before anything rebuilds the chain.
@@ -76,6 +81,14 @@ private:
 	const BackBufferTarget& GetOrCreateBackBufferTarget(const class RHITexture* Texture);
 	void DestroyBackBufferTarget(BackBufferTarget& Target);
 
+	struct ExternalTexture
+	{
+		const RHITexture* Texture = nullptr;
+		vk::ImageView View;
+		vk::DescriptorSet DescriptorSet;
+		vk::Format Format = vk::Format::eUndefined;
+	};
+
 	void ResizeBuffer(RHIBufferPtr& Buffer, size_t& CurrentBytes, size_t RequiredBytes, ERHIBufferUsageFlags Usages, const char* DebugName);
 
 	const vk::Device& GetNativeDevice() const;
@@ -95,9 +108,13 @@ private:
 	RHISamplerPtr m_FontSampler;
 	RHITexturePtr m_FontTexture;
 	vk::ImageView m_FontImageView;
+	RHISamplerPtr m_ExternalSampler;
 
 	vk::DescriptorPool m_DescriptorPool;
 	vk::DescriptorSet m_DescriptorSet;
+
+	vk::DescriptorPool m_ExternalDescriptorPool;
+	std::unordered_map<uint64_t, ExternalTexture> m_ExternalTextures;
 
 	/// Host visible + host coherent: the draw data is memcpy'd in every frame and read once by the
 	/// GPU, so there is nothing to gain from an extra staging copy.

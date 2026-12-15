@@ -7,7 +7,7 @@
 #include "Core/SpdLogging.h"
 #include "Paths.h"
 
-ImGuiEditor::ImGuiEditor(uint32_t AppWindowWidth, uint32_t AppWindowHeight)
+ImGuiEditor::ImGuiEditor(uint32_t AppWindowWidth, uint32_t AppWindowHeight, std::shared_ptr<RHISceneViewport> ViewportRenderer)
 {
 	IMGUI_CHECKVERSION();
 	ImGui::CreateContext();
@@ -27,7 +27,7 @@ ImGuiEditor::ImGuiEditor(uint32_t AppWindowWidth, uint32_t AppWindowHeight)
     SpdLogging::Get().RegisterRedirector(LogPanel);
     m_Panels.emplace_back(LogPanel);
 
-    m_Panels.emplace_back(std::make_shared<SceneViewPanel>());
+    m_Panels.emplace_back(std::make_shared<SceneViewPanel>(std::move(ViewportRenderer)));
 
     auto AssetBrowser = std::make_shared<AssetBrowserPanel>();
     auto Inspector = std::make_shared<InspectorPanel>();

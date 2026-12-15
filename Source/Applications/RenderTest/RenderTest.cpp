@@ -8,7 +8,9 @@
 #include "Rendering/RHI/RHICommandListContext.h"
 #include "RHI/Vulkan/VulkanSwapchain.h"
 #include "RHI/Vulkan/VulkanDevice.h"
+#include "RHI/Vulkan/VulkanSceneViewport.h"
 #include "Rendering/GraphicsSettings.h"
+#include "Rendering/RHI/RHISceneViewport.h"
 #include <imgui/imgui.h>
 #include "Core/SpdLogging.h"
 
@@ -208,6 +210,7 @@ void RenderTest::Initialize()
 
 	m_RenderDevice = std::make_unique<VulkanDevice>();
 	m_ViewportClient = std::make_unique<RHIViewportClient>(*m_RenderDevice, *m_Window, GraphicsSettings{});
+	m_SceneViewport = std::make_shared<VulkanSceneViewport>(*static_cast<VulkanDevice*>(m_RenderDevice.get()));
 
 	InitializeImGui();
 }
@@ -225,7 +228,7 @@ void RenderTest::InitializeImGui()
 	/// ImGuiEditor owns the context: its constructor creates it and loads the fonts and the theme
 	/// out of Assets/Configs/EditorSettings.json. Creating a context here as well would just orphan
 	/// it and leave the renderer sampling an empty atlas.
-	m_Editor = std::make_unique<ImGuiEditor>(m_Window->GetWidth(), m_Window->GetHeight());
+	m_Editor = std::make_unique<ImGuiEditor>(m_Window->GetWidth(), m_Window->GetHeight(), m_SceneViewport);
 
 	IMGUI_CHECKVERSION();
 
@@ -330,6 +333,15 @@ void RenderTest::DrawFrame()
 	{
 		ImGui::NewFrame();
 		m_Editor->Draw();
+
+		if (m_SceneViewport)
+		{
+			m_SceneViewport->Render(CommandBuffer);
+			if (const RHITexture* ColorTexture = m_SceneViewport->GetColorTexture())
+			{
+				m_ImGuiRenderer.SetExternalTexture(m_SceneViewport->GetImGuiTextureId(), ColorTexture);
+			}
+		}
 
 		/// ImGui::Render() only produces the draw data, this is what records it into the command
 		/// buffer. It draws over the colour ClearColorTexture() just wrote and leaves the back
@@ -485,6 +497,8 @@ void RenderTest::Finalize()
 	m_ImGuiRenderer.Shutdown();
 
 	m_Editor.reset();
+
+	m_SceneViewport.reset();
 
 	if (ImGui::GetCurrentContext())
 	{

@@ -1,22 +1,116 @@
 #include "Editor/Panels/SceneViewPanel.h"
 #include "Editor/Icons/Icons.h"
+#include "Paths.h"
 
+#include <algorithm>
+#include <cctype>
 #include <cmath>
+#include <system_error>
 
 namespace
 {
-	/// Palette taken from HEngine's asset preview floor grid so the viewport placeholder reads as
-	/// part of the same editor family.
 	const Math::Color ViewportBackgroundColor(0.12f, 0.12f, 0.14f, 1.0f);
-	const Math::Color GridMinorColor(0.26f, 0.27f, 0.29f, 0.65f);
-	const Math::Color GridMajorColor(0.38f, 0.40f, 0.43f, 0.85f);
-	const Math::Color AxisXColor(0.85f, 0.24f, 0.24f, 0.95f);
-	const Math::Color AxisZColor(0.24f, 0.52f, 0.92f, 0.95f);
 
-	constexpr int32_t GridMajorInterval = 10;
+	std::string ToLower(std::string Value)
+	{
+		std::transform(Value.begin(), Value.end(), Value.begin(), [](unsigned char Character)
+		{
+			return static_cast<char>(std::tolower(Character));
+		});
+		return Value;
+	}
+
+	std::string PathToUtf8(const std::filesystem::path& Path)
+	{
+#if defined(__cpp_char8_t)
+		const std::u8string Utf8 = Path.u8string();
+		return std::string(reinterpret_cast<const char*>(Utf8.data()), Utf8.size());
+#else
+		return Path.u8string();
+#endif
+	}
+
+	/// Finds the first model file with the requested extension directly inside a directory. The
+	/// sample assets keep the real glTF files under glTF/, glTF-Binary/ or glTF-Embedded/.
+	std::filesystem::path FindModelFile(const std::filesystem::path& Directory, const std::string& Extension)
+	{
+		std::error_code Error;
+		if (!std::filesystem::is_directory(Directory, Error))
+		{
+			return {};
+		}
+
+		std::vector<std::filesystem::path> Candidates;
+		for (const auto& Entry : std::filesystem::directory_iterator(Directory, Error))
+		{
+			if (Error || !Entry.is_regular_file(Error))
+			{
+				continue;
+			}
+
+			if (ToLower(PathToUtf8(Entry.path().extension())) == Extension)
+			{
+				Candidates.push_back(Entry.path());
+			}
+		}
+
+		if (Candidates.empty())
+		{
+			return {};
+		}
+
+		std::sort(Candidates.begin(), Candidates.end());
+		return Candidates.front();
+	}
+
+	std::filesystem::path FindModelFileForModel(const std::filesystem::path& ModelDirectory)
+	{
+		std::vector<std::filesystem::path> SubDirectories;
+		std::error_code Error;
+		for (const auto& Entry : std::filesystem::directory_iterator(ModelDirectory, Error))
+		{
+			if (!Error && Entry.is_directory(Error))
+			{
+				SubDirectories.push_back(Entry.path());
+			}
+		}
+		std::sort(SubDirectories.begin(), SubDirectories.end());
+
+		for (const std::filesystem::path& Directory : SubDirectories)
+		{
+			const std::string Name = ToLower(PathToUtf8(Directory.filename()));
+			if (Name == "gltf")
+			{
+				if (auto File = FindModelFile(Directory, ".gltf"); !File.empty())
+				{
+					return File;
+				}
+			}
+			else if (Name == "gltf-binary")
+			{
+				if (auto File = FindModelFile(Directory, ".glb"); !File.empty())
+				{
+					return File;
+				}
+			}
+			else if (Name == "gltf-embedded")
+			{
+				if (auto File = FindModelFile(Directory, ".gltf"); !File.empty())
+				{
+					return File;
+				}
+			}
+		}
+
+		if (auto File = FindModelFile(ModelDirectory, ".gltf"); !File.empty())
+		{
+			return File;
+		}
+		return FindModelFile(ModelDirectory, ".glb");
+	}
 }
 
-SceneViewPanel::SceneViewPanel()
+SceneViewPanel::SceneViewPanel(std::shared_ptr<RHISceneViewport> ViewportRenderer)
 	: ImGuiPanel(
 		"Scene", 
 		ICON_SCENE_VIEW,
@@ -24,7 +118,13 @@ SceneViewPanel::SceneViewPanel()
 		ImGuiWindowFlags_NoCollapse | 
 		ImGuiWindowFlags_NoScrollbar | 
 		ImGuiWindowFlags_NoScrollWithMouse)
+	, m_ViewportRenderer(std::move(ViewportRenderer))
 {
+	RefreshModelList();
+	if (m_ViewportRenderer && m_ModelIndex >= 0 && static_cast<size_t>(m_ModelIndex) < m_Models.size())
+	{
+		m_ViewportRenderer->RequestModel(m_Models[m_ModelIndex].Path);
+	}
 }
 
 void SceneViewPanel::OnDraw()
@@ -68,6 +168,8 @@ void SceneViewPanel::DrawToolBar()
 		{
 		}
 	);
+
+	DrawModelSelector();
 	ImGui::Unindent();
 }
 
@@ -96,6 +198,44 @@ void SceneViewPanel::DrawToolBarButton(const char* const Label, const char* cons
 	ImGui::SameLine();
 }
 
+void SceneViewPanel::DrawModelSelector()
+{
+	if (m_Models.empty())
+	{
+		return;
+	}
+
+	if (m_ModelIndex < 0 || static_cast<size_t>(m_ModelIndex) >= m_Models.size())
+	{
+		m_ModelIndex = 0;
+	}
+
+	ImGui::SameLine();
+	ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12.0f);
+	if (ImGui::BeginCombo("##SceneModel", m_Models[static_cast<size_t>(m_ModelIndex)].Name.c_str()))
+	{
+		for (int32_t Index = 0; Index < static_cast<int32_t>(m_Models.size()); ++Index)
+		{
+			const bool IsSelected = Index == m_ModelIndex;
+			if (ImGui::Selectable(m_Models[static_cast<size_t>(Index)].Name.c_str(), IsSelected))
+			{
+				m_ModelIndex = Index;
+				if (m_ViewportRenderer)
+				{
+					m_ViewportRenderer->RequestModel(m_Models[static_cast<size_t>(Index)].Path);
+				}
+			}
+
+			if (IsSelected)
+			{
+				ImGui::SetItemDefaultFocus();
+			}
+		}
+		ImGui::EndCombo();
+	}
+	ImGui::DrawToolTip("Model");
+}
+
 void SceneViewPanel::DrawViewport()
 {
 	const ImVec2 ViewportMin = ImGui::GetCursorScreenPos();
@@ -105,67 +245,104 @@ void SceneViewPanel::DrawViewport()
 		return;
 	}
 
-	const ImVec2 ViewportMax = ViewportMin + ViewportSize;
-	ImDrawList* DrawList = ImGui::GetWindowDrawList();
+	if (m_ViewportRenderer)
+	{
+		m_ViewportRenderer->SetViewportSize(
+			static_cast<uint32_t>(std::max(1.0f, std::ceil(ViewportSize.x))),
+			static_cast<uint32_t>(std::max(1.0f, std::ceil(ViewportSize.y))));
 
-	DrawList->PushClipRect(ViewportMin, ViewportMax, true);
-	DrawList->AddRectFilled(ViewportMin, ViewportMax, ViewportBackgroundColor.RGBA8());
-	DrawGrid(DrawList, ViewportMin, ViewportMax);
-	DrawList->PopClipRect();
+		if (m_ViewportRenderer->HasRenderTarget())
+		{
+			const ImTextureRef TextureRef(static_cast<ImTextureID>(m_ViewportRenderer->GetImGuiTextureId()));
+			ImGui::Image(TextureRef, ViewportSize, ImVec2(0.0f, 0.0f), ImVec2(1.0f, 1.0f));
+		}
+		else
+		{
+			const ImVec2 ViewportMax = ViewportMin + ViewportSize;
+			ImGui::GetWindowDrawList()->AddRectFilled(ViewportMin, ViewportMax, ViewportBackgroundColor.RGBA8());
+		}
 
-	ImGui::InvisibleButton("##SceneViewport", ViewportSize);
+		/// The image is display-only; this invisible button gives the viewport a stable hover/active
+		/// item for orbit and zoom input.
+		ImGui::SetCursorScreenPos(ViewportMin);
+		ImGui::InvisibleButton("##SceneViewport", ViewportSize, ImGuiButtonFlags_MouseButtonLeft);
+
+		if (ImGui::IsItemHovered())
+		{
+			const float Wheel = ImGui::GetIO().MouseWheel;
+			if (Wheel != 0.0f)
+			{
+				m_ViewportRenderer->Zoom(Wheel);
+			}
+		}
+
+		if (ImGui::IsItemActive())
+		{
+			const ImVec2 Delta = ImGui::GetIO().MouseDelta;
+			if (Delta.x != 0.0f || Delta.y != 0.0f)
+			{
+				m_ViewportRenderer->Orbit(Delta.x, Delta.y);
+			}
+		}
+	}
+	else
+	{
+		const ImVec2 ViewportMax = ViewportMin + ViewportSize;
+		ImGui::GetWindowDrawList()->AddRectFilled(ViewportMin, ViewportMax, ViewportBackgroundColor.RGBA8());
+		ImGui::SetCursorScreenPos(ViewportMin);
+		ImGui::InvisibleButton("##SceneViewport", ViewportSize);
+	}
 }
 
-void SceneViewPanel::DrawGrid(ImDrawList* DrawList, const ImVec2& ViewportMin, const ImVec2& ViewportMax)
+void SceneViewPanel::RefreshModelList()
 {
-	const float GridSpacing = ImGui::GetFontSize() * 2.0f;
-	if (GridSpacing <= 0.0f)
+	m_Models.clear();
+	m_ModelIndex = -1;
+
+	const std::filesystem::path& RootDirectory = Paths::GltfSampleModelPath();
+	std::error_code Error;
+	if (!std::filesystem::is_directory(RootDirectory, Error))
 	{
 		return;
 	}
 
-	const ImVec2 Center((ViewportMin.x + ViewportMax.x) * 0.5f, (ViewportMin.y + ViewportMax.y) * 0.5f);
-	const int32_t VerticalLineCount = static_cast<int32_t>(std::ceil((ViewportMax.x - ViewportMin.x) * 0.5f / GridSpacing));
-	for (int32_t Index = -VerticalLineCount; Index <= VerticalLineCount; ++Index)
+	for (const auto& Entry : std::filesystem::directory_iterator(RootDirectory, Error))
 	{
-		const float X = Center.x + static_cast<float>(Index) * GridSpacing;
-		if (X < ViewportMin.x || X > ViewportMax.x)
+		if (Error || !Entry.is_directory(Error))
 		{
 			continue;
 		}
 
-		ImU32 Color = GridMinorColor.RGBA8();
-		if (Index == 0)
-		{
-			Color = AxisZColor.RGBA8();
-		}
-		else if (Index % GridMajorInterval == 0)
-		{
-			Color = GridMajorColor.RGBA8();
-		}
-
-		DrawList->AddLine(ImVec2(X, ViewportMin.y), ImVec2(X, ViewportMax.y), Color);
-	}
-
-	const int32_t HorizontalLineCount = static_cast<int32_t>(std::ceil((ViewportMax.y - ViewportMin.y) * 0.5f / GridSpacing));
-	for (int32_t Index = -HorizontalLineCount; Index <= HorizontalLineCount; ++Index)
-	{
-		const float Y = Center.y + static_cast<float>(Index) * GridSpacing;
-		if (Y < ViewportMin.y || Y > ViewportMax.y)
+		const std::filesystem::path ModelFile = FindModelFileForModel(Entry.path());
+		if (ModelFile.empty())
 		{
 			continue;
 		}
 
-		ImU32 Color = GridMinorColor.RGBA8();
-		if (Index == 0)
-		{
-			Color = AxisXColor.RGBA8();
-		}
-		else if (Index % GridMajorInterval == 0)
-		{
-			Color = GridMajorColor.RGBA8();
-		}
-
-		DrawList->AddLine(ImVec2(ViewportMin.x, Y), ImVec2(ViewportMax.x, Y), Color);
+		m_Models.push_back(ModelEntry{PathToUtf8(Entry.path().filename()), ModelFile});
 	}
+
+	std::sort(m_Models.begin(), m_Models.end(), [](const ModelEntry& Left, const ModelEntry& Right)
+	{
+		return Left.Name < Right.Name;
+	});
+
+	if (m_Models.empty())
+	{
+		return;
+	}
+
+	auto DefaultIt = std::find_if(m_Models.begin(), m_Models.end(), [](const ModelEntry& Entry)
+	{
+		return Entry.Name == "DamagedHelmet";
+	});
+	if (DefaultIt == m_Models.end())
+	{
+		DefaultIt = std::find_if(m_Models.begin(), m_Models.end(), [](const ModelEntry& Entry)
+		{
+			return Entry.Name == "BoxTextured";
+		});
+	}
+
+	m_ModelIndex = static_cast<int32_t>(DefaultIt != m_Models.end() ? std::distance(m_Models.begin(), DefaultIt) : 0);
 }

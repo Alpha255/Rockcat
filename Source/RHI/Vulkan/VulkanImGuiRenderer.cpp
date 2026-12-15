@@ -5,6 +5,7 @@
 #include "RHI/Vulkan/VulkanDevice.h"
 #include "RHI/Vulkan/VulkanTexture.h"
 #include "Misc/Paths.h"
+#include "Rendering/RHI/RHIFormat.h"
 
 #include <imgui/imgui.h>
 
@@ -87,6 +88,22 @@ void VulkanImGuiRenderer::Shutdown()
 			NativeDevice.destroy(Target.View, VK_ALLOCATION_CALLBACKS);
 		}
 
+		for (auto& Entry : m_ExternalTextures)
+		{
+			ExternalTexture& External = Entry.second;
+			if (External.View)
+			{
+				NativeDevice.destroy(External.View, VK_ALLOCATION_CALLBACKS);
+			}
+		}
+		m_ExternalTextures.clear();
+
+		if (m_ExternalDescriptorPool)
+		{
+			NativeDevice.destroy(m_ExternalDescriptorPool, VK_ALLOCATION_CALLBACKS);
+			m_ExternalDescriptorPool = nullptr;
+		}
+
 		if (m_Pipeline)
 		{
 			NativeDevice.destroy(m_Pipeline, VK_ALLOCATION_CALLBACKS);
@@ -135,6 +152,7 @@ void VulkanImGuiRenderer::Shutdown()
 
 	m_FontSampler.reset();
 	m_FontTexture.reset();
+	m_ExternalSampler.reset();
 	m_VertexBuffer.reset();
 	m_IndexBuffer.reset();
 
@@ -548,6 +566,98 @@ bool VulkanImGuiRenderer::RebuildFontAtlas(const RHIDevice& Device)
 	return CreateFontResources(Device);
 }
 
+void VulkanImGuiRenderer::SetExternalTexture(uint64_t TextureId, const RHITexture* Texture)
+{
+	if (!IsInitialized() || !Texture)
+	{
+		return;
+	}
+
+	auto It = m_ExternalTextures.find(TextureId);
+	if (It != m_ExternalTextures.end() && It->second.Texture == Texture)
+	{
+		return;
+	}
+
+	const vk::Device& NativeDevice = GetNativeDevice();
+	const vk::Format Format = static_cast<vk::Format>(RHI::GetVulkanFormat(Texture->GetFormat()));
+	if (Format == vk::Format::eUndefined)
+	{
+		return;
+	}
+
+	if (!m_ExternalDescriptorPool)
+	{
+		const vk::DescriptorPoolSize PoolSizes[]
+		{
+			vk::DescriptorPoolSize(vk::DescriptorType::eSampledImage, 8u),
+			vk::DescriptorPoolSize(vk::DescriptorType::eSampler, 8u)
+		};
+
+		vk::DescriptorPoolCreateInfo PoolCreateInfo;
+		PoolCreateInfo.setMaxSets(8u)
+			.setPoolSizeCount(static_cast<uint32_t>(std::size(PoolSizes)))
+			.setPPoolSizes(PoolSizes);
+		VERIFY_VK(NativeDevice.createDescriptorPool(&PoolCreateInfo, VK_ALLOCATION_CALLBACKS, &m_ExternalDescriptorPool));
+	}
+
+	if (!m_ExternalSampler)
+	{
+		RHISamplerDesc SamplerDesc;
+		SamplerDesc.SetMinMagFilter(ERHIFilter::Linear)
+			.SetMipmapMode(ERHIFilter::Linear)
+			.SetAddressModeU(ERHISamplerAddressMode::ClampToEdge)
+			.SetAddressModeV(ERHISamplerAddressMode::ClampToEdge)
+			.SetAddressModeW(ERHISamplerAddressMode::ClampToEdge)
+			.SetCompareOp(ERHICompareFunc::Always)
+			.SetName("ImGuiExternalSampler");
+		m_ExternalSampler = m_Device->CreateSampler(SamplerDesc);
+		if (!m_ExternalSampler)
+		{
+			return;
+		}
+	}
+
+	if (It == m_ExternalTextures.end())
+	{
+		It = m_ExternalTextures.emplace(TextureId, ExternalTexture{}).first;
+
+		vk::DescriptorSetAllocateInfo AllocateInfo;
+		AllocateInfo.setDescriptorPool(m_ExternalDescriptorPool)
+			.setDescriptorSetCount(1u)
+			.setPSetLayouts(&m_DescriptorSetLayout);
+		VERIFY_VK(NativeDevice.allocateDescriptorSets(&AllocateInfo, &It->second.DescriptorSet));
+	}
+	else if (It->second.View)
+	{
+		/// The caller keeps the previous RHI texture alive until after this update where needed, so
+		/// replacing the view here cannot invalidate an image that is still referenced elsewhere.
+		NativeDevice.destroy(It->second.View, VK_ALLOCATION_CALLBACKS);
+		It->second.View = nullptr;
+	}
+
+	const VulkanTexture* NativeTexture = static_cast<const VulkanTexture*>(Texture);
+	vk::ImageViewCreateInfo ViewCreateInfo;
+	ViewCreateInfo.setImage(NativeTexture->GetNative())
+		.setViewType(vk::ImageViewType::e2D)
+		.setFormat(Format)
+		.setComponents(vk::ComponentMapping())
+		.setSubresourceRange(vk::ImageSubresourceRange(vk::ImageAspectFlagBits::eColor, 0u, 1u, 0u, 1u));
+	VERIFY_VK(NativeDevice.createImageView(&ViewCreateInfo, VK_ALLOCATION_CALLBACKS, &It->second.View));
+
+	It->second.Texture = Texture;
+	It->second.Format = Format;
+
+	const vk::Sampler Sampler = static_cast<const VulkanSampler*>(m_ExternalSampler.get())->GetNative();
+	const vk::DescriptorImageInfo ImageInfo(Sampler, It->second.View, vk::ImageLayout::eShaderReadOnlyOptimal);
+	const vk::WriteDescriptorSet Writes[]
+	{
+		vk::WriteDescriptorSet(It->second.DescriptorSet, 0u, 0u, 1u, vk::DescriptorType::eSampledImage, &ImageInfo, nullptr, nullptr),
+		vk::WriteDescriptorSet(It->second.DescriptorSet, 1u, 0u, 1u, vk::DescriptorType::eSampler, &ImageInfo, nullptr, nullptr)
+	};
+	NativeDevice.updateDescriptorSets(static_cast<uint32_t>(std::size(Writes)), Writes, 0u, nullptr);
+}
+
 void VulkanImGuiRenderer::ResizeBuffer(
 	RHIBufferPtr& Buffer, size_t& CurrentBytes, size_t RequiredBytes, ERHIBufferUsageFlags Usages, const char* DebugName)
 {
@@ -637,6 +747,7 @@ void VulkanImGuiRenderer::RenderDrawData(RHICommandBuffer* CommandBuffer, const 
 
 	Command.bindPipeline(vk::PipelineBindPoint::eGraphics, m_Pipeline);
 	Command.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, m_PipelineLayout, 0u, 1u, &m_DescriptorSet, 0u, nullptr);
+	vk::DescriptorSet BoundDescriptorSet = m_DescriptorSet;
 
 	const vk::Buffer NativeVertexBuffer = static_cast<const VulkanBuffer*>(m_VertexBuffer.get())->GetNative();
 	const vk::DeviceSize VertexBufferOffset = 0ull;
@@ -677,6 +788,35 @@ void VulkanImGuiRenderer::RenderDrawData(RHICommandBuffer* CommandBuffer, const 
 		for (int CmdIndex = 0; CmdIndex < DrawList->CmdBuffer.Size; ++CmdIndex)
 		{
 			const ImDrawCmd& DrawCmd = DrawList->CmdBuffer[CmdIndex];
+			/// GetTexID() asserts while the font atlas still refers to an ImTextureData whose TexID
+			/// the (non-1.92-texture-aware) backend never set, so read the fields directly: a font
+			/// command has _TexData, an external user texture has only _TexID.
+			const uint64_t TextureId = DrawCmd.TexRef._TexData
+				? 0ull
+				: static_cast<uint64_t>(DrawCmd.TexRef._TexID);
+
+			vk::DescriptorSet UsedDescriptorSet = m_DescriptorSet;
+			if (TextureId != 0u)
+			{
+				auto ExternalIt = m_ExternalTextures.find(TextureId);
+				if (ExternalIt != m_ExternalTextures.end())
+				{
+					UsedDescriptorSet = ExternalIt->second.DescriptorSet;
+				}
+			}
+
+			if (UsedDescriptorSet != BoundDescriptorSet)
+			{
+				Command.bindDescriptorSets(
+					vk::PipelineBindPoint::eGraphics,
+					m_PipelineLayout,
+					0u,
+					1u,
+					&UsedDescriptorSet,
+					0u,
+					nullptr);
+				BoundDescriptorSet = UsedDescriptorSet;
+			}
 
 			if (DrawCmd.UserCallback)
 			{

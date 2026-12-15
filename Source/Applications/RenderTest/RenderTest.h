@@ -50,6 +50,7 @@ private:
 
 	std::shared_ptr<class Scene> m_Scene;
 	std::shared_ptr<class SceneView> m_SceneView;
+	std::shared_ptr<class RHISceneViewport> m_SceneViewport;
 
 	/// UI density (device pixels per logical pixel) the ImGui atlas and style were last built for;
 	/// UpdateDisplay() acts on the difference.
