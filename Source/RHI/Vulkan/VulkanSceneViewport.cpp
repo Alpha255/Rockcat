@@ -8,6 +8,8 @@
 #include "Core/Math/Vector3.h"
 #include "Core/SpdLogging.h"
 #include "Misc/Paths.h"
+#include "Asset/AssetDatabase.h"
+#include "Scene/Scene.h"
 
 #include <algorithm>
 #include <array>
@@ -163,8 +165,14 @@ void VulkanSceneViewport::SetViewportSize(uint32_t Width, uint32_t Height)
 
 void VulkanSceneViewport::RequestModel(const std::filesystem::path& Path)
 {
-	m_PendingModelPath = Path;
-	m_HasPendingModel = true;
+	if (!m_HasPendingModel || m_PendingModelPath != Path)
+	{
+		m_PendingModelPath = Path;
+		m_HasPendingModel = true;
+		m_ModelLoadRequest = AssetLoadRequest();
+		m_ModelLoadPath.clear();
+		m_ModelLoadStarted = false;
+	}
 }
 
 void VulkanSceneViewport::Orbit(float DeltaX, float DeltaY)
@@ -591,9 +599,6 @@ bool VulkanSceneViewport::CreateModelDescriptorPool(uint32_t MaterialCount)
 
 bool VulkanSceneViewport::LoadModel(const std::filesystem::path& Path)
 {
-	m_Device.WaitIdle();
-	DestroyModel();
-
 	ModelData Data;
 	std::string Error;
 	bool Loaded = false;
@@ -612,6 +617,14 @@ bool VulkanSceneViewport::LoadModel(const std::filesystem::path& Path)
 		LOG_ERROR(LogDefault, "SceneViewport: failed to load model \"{}\": {}", PathToUtf8(Path), Error);
 		return false;
 	}
+	return LoadModelData(Data);
+}
+
+bool VulkanSceneViewport::LoadModelData(const ModelData& Data)
+{
+	m_Device.WaitIdle();
+	DestroyModel();
+
 	UpdateCameraFromBounds(Data);
 
 	RHIBufferDesc VertexDesc;
@@ -632,7 +645,7 @@ bool VulkanSceneViewport::LoadModel(const std::filesystem::path& Path)
 
 	if (!m_VertexBuffer || !m_IndexBuffer)
 	{
-		LOG_ERROR(LogDefault, "SceneViewport: failed to create model geometry buffers for \"{}\".", PathToUtf8(Path));
+		LOG_ERROR(LogDefault, "SceneViewport: failed to create model geometry buffers.");
 		DestroyModel();
 		return false;
 	}
@@ -687,10 +700,10 @@ bool VulkanSceneViewport::LoadModel(const std::filesystem::path& Path)
 		WriteMaterialDescriptor(m_MaterialSets[MaterialIndex], View);
 	}
 
-	m_Draws = std::move(Data.Draws);
-	m_Materials = std::move(Data.Materials);
-	m_Nodes = std::move(Data.Nodes);
-	m_Animations = std::move(Data.Animations);
+	m_Draws = Data.Draws;
+	m_Materials = Data.Materials;
+	m_Nodes = Data.Nodes;
+	m_Animations = Data.Animations;
 	m_PreviewOffset[0] = Data.PreviewOffset[0];
 	m_PreviewOffset[1] = Data.PreviewOffset[1];
 	m_PreviewOffset[2] = Data.PreviewOffset[2];
@@ -1086,8 +1099,45 @@ void VulkanSceneViewport::Render(RHICommandBuffer* CommandBuffer)
 
 	if (m_HasPendingModel)
 	{
-		m_HasPendingModel = false;
-		LoadModel(m_PendingModelPath);
+		if (!m_ModelLoadStarted || m_ModelLoadPath != m_PendingModelPath)
+		{
+			m_ModelLoadPath = m_PendingModelPath;
+			m_ModelLoadStarted = true;
+			m_ModelLoadRequest = AssetLoadRequest();
+			m_ModelLoadRequest.Path = PathToUtf8(m_PendingModelPath);
+			m_ModelLoadRequest.Async = true;
+			AssetDatabase::Get().RequestLoad(m_ModelLoadRequest);
+		}
+
+		const bool AssetFailed = !m_ModelLoadRequest.Target ||
+			m_ModelLoadRequest.Target->IsLoadFailed() ||
+			m_ModelLoadRequest.Target->IsCanceled();
+
+		if (AssetFailed)
+		{
+			LOG_WARNING(LogDefault, "SceneViewport: asset import failed for \"{}\", falling back to the direct loader.", PathToUtf8(m_PendingModelPath));
+			LoadModel(m_PendingModelPath);
+			m_HasPendingModel = false;
+			m_ModelLoadStarted = false;
+			m_ModelLoadRequest = AssetLoadRequest();
+		}
+		else if (m_ModelLoadRequest.Target->IsReady())
+		{
+			const auto* LoadedScene = dynamic_cast<const AssimpScene*>(m_ModelLoadRequest.Target.get());
+			if (LoadedScene && LoadedScene->PreviewModel)
+			{
+				LoadModelData(*LoadedScene->PreviewModel);
+			}
+			else
+			{
+				LOG_WARNING(LogDefault, "SceneViewport: imported asset has no preview data for \"{}\", falling back to the direct loader.", PathToUtf8(m_PendingModelPath));
+				LoadModel(m_PendingModelPath);
+			}
+
+			m_HasPendingModel = false;
+			m_ModelLoadStarted = false;
+			m_ModelLoadRequest = AssetLoadRequest();
+		}
 	}
 
 	if (m_RequestedWidth == 0u || m_RequestedHeight == 0u)

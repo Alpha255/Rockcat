@@ -17,12 +17,14 @@ public:
 	inline ERHIFormat GetFormat() const { return m_Format; }
 	inline const DataBlock& GetBulkData() const { return m_BulkData; }
 private:
-	uint32_t m_Width;
-	uint32_t m_Height;
-	uint32_t m_Depth;
-	uint32_t m_NumArrayLayers;
-	uint32_t m_NumMips;
-	ERHITextureDimension m_Dimension;
-	ERHIFormat m_Format;
+	friend class TextureLoader;
+
+	uint32_t m_Width = 0u;
+	uint32_t m_Height = 0u;
+	uint32_t m_Depth = 1u;
+	uint32_t m_NumArrayLayers = 1u;
+	uint32_t m_NumMips = 1u;
+	ERHITextureDimension m_Dimension = ERHITextureDimension::T_2D;
+	ERHIFormat m_Format = ERHIFormat::RGBA8_UNorm_SRGB;
 	DataBlock m_BulkData;
 };

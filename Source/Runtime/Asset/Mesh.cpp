@@ -1,7 +1,5 @@
-#if 0
-#include "Scene/Components/StaticMesh.h"
-#include "RHI/RHIDevice.h"
-#include "RHI/RHICommandListContext.h"
+#include "Asset/Mesh.h"
+#include "Rendering/RHI/RHIDevice.h"
 
 MeshData::MeshData(
 	uint32_t NumVertex, 
@@ -142,4 +140,3 @@ void PrimitiveBuffers::CreateRHI(const MeshData& Data, RHIDevice& Device)
 			//String::Format("%s-VertexColor", Data.GetName()));
 	}
 }
-#endif

@@ -1,6 +1,7 @@
 #pragma once
 
-#include "Asset/Asset.h"
+#include "Asset/AssetImporters/AssetLoader.h"
+#include "Asset/TextureAsset.h"
 
 class TextureLoader : public AssetLoader
 {
@@ -13,11 +14,11 @@ protected:
 
 	inline bool IsDDSTexture(const std::string& Extension)
 	{
-		return _stricmp(Extension.c_str(), GetDDSExtension().data());
+		return _stricmp(Extension.c_str(), GetDDSExtension().data()) == 0;
 	}
 
 	std::shared_ptr<Asset> CreateAsset(const std::filesystem::path& Path) override final;
 
-	bool LoadStb(class Texture& Image);
-	bool LoadDDS(class Texture& Image);
+	bool LoadStb(class TextureAsset& Image);
+	bool LoadDDS(class TextureAsset& Image);
 };

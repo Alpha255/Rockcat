@@ -39,7 +39,7 @@ void Application::Initialize()
 
 	// Initialize Renderbackend
 
-	// AssetDatabase::Get().Initialize();
+	AssetDatabase::Get().Initialize();
 
 	auto Settings = ApplicationSettings::Load("ApplicationSettings.json");
 	m_MainWindow = MakeWindow(Settings->WindowWidth, Settings->WindowHeight, Settings->WindowMode, nullptr);
@@ -49,6 +49,7 @@ void Application::Initialize()
 
 void Application::Finalize()
 {
+	AssetDatabase::Get().Finalize();
 	TFTaskExecutorManager::Get().Finalize();
 	// Finalize Renderbackend
 	// Finalize AssetRegistry
@@ -56,6 +57,8 @@ void Application::Finalize()
 
 void Application::Tick(float ElapsedSeconds)
 {
+	AssetDatabase::Get().Tick();
+
 #if WITH_EDITOR
 	//m_Editor->Tick(ElapsedSeconds);
 #else

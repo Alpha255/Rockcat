@@ -1,12 +1,12 @@
 #pragma once
 
-#include "RHI/RHIBuffer.h"
-#include "RHI/RHIShader.h"
+#include "Rendering/RHI/RHIBuffer.h"
+#include "Rendering/RHI/RHIShader.h"
 #include "Core/Math/AABB.h"
 #include "Core/Math/Sphere.h"
 #include "Core/Math/Color.h"
 #include "Core/Math/Transform.h"
-#include "Asset/Material.h"
+#include "Rendering/Material.h"
 
 enum class EVertexAttributes : uint8_t
 {

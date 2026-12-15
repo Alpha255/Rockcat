@@ -5,6 +5,7 @@
 #include "Rendering/RHI/RHITexture.h"
 #include "RHI/Vulkan/VulkanLoader.h"
 #include "Asset/ModelLoader.h"
+#include "Asset/Asset.h"
 
 #include "Core/Math/Matrix.h"
 
@@ -71,6 +72,7 @@ private:
 	void WriteMaterialDescriptor(vk::DescriptorSet Set, vk::ImageView View) const;
 	bool CreateGridVertexBuffer();
 	bool LoadModel(const std::filesystem::path& Path);
+	bool LoadModelData(const ModelData& Data);
 	void DestroyModel();
 	bool CreateModelDescriptorPool(uint32_t MaterialCount);
 	bool CreateRenderTarget(uint32_t Width, uint32_t Height);
@@ -131,6 +133,9 @@ private:
 
 	std::filesystem::path m_PendingModelPath;
 	bool m_HasPendingModel = false;
+	AssetLoadRequest m_ModelLoadRequest;
+	std::filesystem::path m_ModelLoadPath;
+	bool m_ModelLoadStarted = false;
 	bool m_HasModel = false;
 
 	float m_PreviewOffset[3] = {0.0f, 0.0f, 0.0f};

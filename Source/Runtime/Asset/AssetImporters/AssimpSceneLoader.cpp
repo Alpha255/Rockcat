@@ -1,64 +1,37 @@
-#if 0
-#include "Asset/AssetLoaders/AssimpSceneLoader.h"
+#include "Asset/AssetImporters/AssimpSceneLoader.h"
 #include "Scene/Scene.h"
-#include "Services/AssetDatabase.h"
-#include "Paths.h"
-#include "RHI/RHIDevice.h"
+#include "Asset/AssetDatabase.h"
+#include "Asset/ModelLoader.h"
+#include "Misc/Paths.h"
 #include "Profile/CpuTimer.h"
 
-#include "Scene/Components/StaticMesh.h"
+#include "Asset/Mesh.h"
 #include "Scene/Components/TransformComponent.h"
 #include "Scene/Components/StaticMeshComponent.h"
-#include "Asset/Material.h"
+#include "Rendering/Material.h"
+#include "Asset/TextureAsset.h"
 
 #pragma warning(push)
 #pragma warning(disable:4819)
 #include <assimp/version.h>
 #include <assimp/Importer.hpp>
-#include <assimp/ProgressHandler.hpp>
 #include <assimp/scene.h>
 #include <assimp/GltfMaterial.h>
 #include <assimp/postprocess.h>
-#include <assimp/DefaultLogger.hpp>
 #pragma warning(pop)
 
-class AssimpProgressHandler : public Assimp::ProgressHandler
+namespace
 {
-public:
-	AssimpProgressHandler(const std::filesystem::path& AssetPath)
-		: m_AssetPath(AssetPath)
+	std::string PathToUtf8(const std::filesystem::path& Path)
 	{
+#if defined(__cpp_char8_t)
+		const std::u8string Utf8 = Path.u8string();
+		return std::string(reinterpret_cast<const char*>(Utf8.data()), Utf8.size());
+#else
+		return Path.u8string();
+#endif
 	}
-
-	bool Update(float Percentage) override final
-	{
-		if (Percentage >= 1.0f)
-		{
-			LOG_DEBUG(LogAsset, "Loading assimp scene \"{}\" completed", m_AssetPath.string());
-			return true;
-		}
-
-		if (static_cast<int32_t>(Percentage * 100) % 10 == 0)
-		{
-			LOG_DEBUG(LogAsset, "Loading assimp scene: \"{}\" in progress {:.2f}%", m_AssetPath.string(), Percentage * 100);
-		}
-		return false;
-	}
-private:
-	const std::filesystem::path& m_AssetPath;
-};
-
-class AssimpLogger : public Assimp::Logger
-{
-public:
-	void OnDebug(const char* Message) override final { LOG_DEBUG(LogAsset, Message); }
-	void OnVerboseDebug(const char* Message) override final { LOG_DEBUG(LogAsset, Message); }
-	void OnInfo(const char* Message) override final { LOG_INFO(LogAsset, Message); }
-	void OnWarn(const char* Message) override final { LOG_WARNING(LogAsset, Message); }
-	void OnError(const char* Message) override final { LOG_ERROR(LogAsset, Message); }
-	bool attachStream(Assimp::LogStream*, uint32_t) override final { return true; }
-	bool detachStream(Assimp::LogStream*, uint32_t) override final { return true; }
-};
+}
 
 MaterialProperty::ETextureType GetTextureType(aiTextureType Type)
 {
@@ -108,6 +81,7 @@ AssimpSceneLoader::AssimpSceneLoader()
 		".dae",
 		".fbx",
 		".gltf",
+		".glb",
 		".obj",
 		".ply",
 		".stl",
@@ -142,17 +116,23 @@ bool AssimpSceneLoader::Load(Asset& Target)
 	int32_t RemoveFlags = aiComponent::aiComponent_CAMERAS | aiComponent::aiComponent_LIGHTS;
 	AssimpImporter.SetPropertyInteger(AI_CONFIG_PP_RVC_FLAGS, RemoveFlags);
 
-#if _DEBUG
-	Assimp::DefaultLogger::set(new AssimpLogger());
-	AssimpImporter.SetProgressHandler(new AssimpProgressHandler(Model.GetPath()));
-#endif
-
-	if (auto AiScene = AssimpImporter.ReadFile(Model.GetPath().string(), ProcessFlags))
+	if (auto AiScene = AssimpImporter.ReadFile(PathToUtf8(Model.GetPath()), ProcessFlags))
 	{
 		if (AiScene->HasMeshes() && AiScene->mRootNode)
 		{
-			if (ProcessNode(AiScene, AiScene->mRootNode, nullptr, Model))
+			if (ProcessNode(AiScene, AiScene->mRootNode, EntityID(), Model))
 			{
+				auto Preview = std::make_shared<ModelData>();
+				std::string PreviewError;
+				if (ModelLoader::Load(Model.GetPath(), *Preview, PreviewError))
+				{
+					Model.PreviewModel = std::move(Preview);
+				}
+				else
+				{
+					LOG_WARNING(LogAsset, "Failed to build a preview model for \"{}\": {}", Model.GetName(), PreviewError);
+				}
+
 #if _DEBUG
 				LOG_DEBUG(LogAsset, "Load assimp scene \"{}\" takes {:.2f} ms", Model.GetName(), Timer.GetElapsedMilliseconds());
 #endif
@@ -200,7 +180,7 @@ void AssimpSceneLoader::ProcessTransform(const aiNode* AiNode, TransformComponen
 		.SetRotation(Rotation.x, Rotation.y, Rotation.z, Rotation.w);
 }
 
-bool AssimpSceneLoader::ProcessNode(const aiScene* AiScene, const aiNode* AiNode, const Entity* Parent, AssimpScene& Model)
+bool AssimpSceneLoader::ProcessNode(const aiScene* AiScene, const aiNode* AiNode, EntityID Parent, AssimpScene& Model)
 {
 	if (!AiNode)
 	{
@@ -210,15 +190,16 @@ bool AssimpSceneLoader::ProcessNode(const aiScene* AiScene, const aiNode* AiNode
 	static auto SetNodeName = [](Entity& Node) {
 		if (Node.GetName().Get().empty())
 		{
-			Node.SetName(String::Format("node%d", Node.GetID().GetIndex()));
+			Node.SetName(string::format("node{}", Node.GetID().GetIndex()));
 		}
 	};
 
-	auto& ParentNode = Model.AddEntity(Parent ? Parent->GetID() : EntityID(), AiNode->mName.C_Str());
+	auto& ParentNode = Model.AddEntity(Parent, AiNode->mName.C_Str());
+	const EntityID ParentNodeID = ParentNode.GetID();
 
 	if (AiNode == AiScene->mRootNode)
 	{
-		Model.SetRoot(ParentNode.GetID());
+		Model.SetRoot(ParentNodeID);
 	}
 
 	for (uint32_t Index = 0u; Index < AiNode->mNumMeshes; ++Index)
@@ -232,7 +213,7 @@ bool AssimpSceneLoader::ProcessNode(const aiScene* AiScene, const aiNode* AiNode
 			continue;
 		}
 
-		auto& ChildNode = Model.AddChild(ParentNode, AiMesh->mName.C_Str());
+		auto& ChildNode = Model.AddChild(ParentNodeID, AiMesh->mName.C_Str());
 		SetNodeName(ChildNode);
 
 		auto TransformComp = ChildNode.AddComponent<TransformComponent>();
@@ -250,7 +231,7 @@ bool AssimpSceneLoader::ProcessNode(const aiScene* AiScene, const aiNode* AiNode
 
 	for (uint32_t NodeIndex = 0u; NodeIndex < AiNode->mNumChildren; ++NodeIndex)
 	{
-		if (!ProcessNode(AiScene, AiNode->mChildren[NodeIndex], &ParentNode, Model))
+		if (!ProcessNode(AiScene, AiNode->mChildren[NodeIndex], ParentNodeID, Model))
 		{
 			return false;
 		}
@@ -271,7 +252,7 @@ void AssimpSceneLoader::ProcessMaterial(const aiScene* AiScene, const AssimpScen
 		aiString Name;
 		AiMaterial->Get(AI_MATKEY_NAME, Name);
 
-		auto Path = (Paths::MaterialPath() / Model.GetStem() / Name.C_Str()).replace_extension(MaterialProperty::GetExtension());
+		auto Path = (Paths::MaterialPath() / std::string(Model.GetStem()) / Name.C_Str()).replace_extension(".json");
 		const bool FileExists = std::filesystem::exists(Path);
 		auto Property = MaterialProperty::Load(Path);
 		StaticMeshComp.SetMaterialProperty(Property);
@@ -320,8 +301,16 @@ void AssimpSceneLoader::ProcessMaterial(const aiScene* AiScene, const AssimpScen
 		GET_FACTOR(AI_MATKEY_OPACITY, Property->Factors.Opacity);
 		GET_FACTOR(AI_MATKEY_SHININESS, Property->Factors.Shininess);
 
-		AiMaterial->Get(AI_MATKEY_GLTF_ALPHACUTOFF, Property->AlphaCutoff);
-		AiMaterial->Get(AI_MATKEY_TWOSIDED, Property->DoubleSided);
+		ai_real AlphaCutoff = 0.0f;
+		if (AiMaterial->Get(AI_MATKEY_GLTF_ALPHACUTOFF, AlphaCutoff) == AI_SUCCESS)
+		{
+			Property->AlphaCutoff = static_cast<float>(AlphaCutoff);
+		}
+		int32_t TwoSided = 0;
+		if (AiMaterial->Get(AI_MATKEY_TWOSIDED, TwoSided) == AI_SUCCESS)
+		{
+			Property->DoubleSided = TwoSided != 0;
+		}
 #undef GET_COLOR_FACTOR
 #undef GET_FACTOR
 
@@ -391,7 +380,7 @@ void AssimpSceneLoader::ProcessMesh(const aiScene* AiScene, uint32_t MeshIndex, 
 	BoxSphereBounds Bounds(Math::Vector3(Center.x, Center.y, Center.z), Math::Vector3(Extents.x, Extents.y, Extents.z), Radius);
 	StaticMeshComp.SetBounds(Bounds);
 
-	auto Name = AiMesh->mName.Empty() ? String::Format("mesh%d", MeshIndex) : AiMesh->mName.C_Str();
+	auto Name = AiMesh->mName.Empty() ? string::format("mesh{}", MeshIndex) : string(AiMesh->mName.C_Str());
 	StaticMeshComp.SetName(std::move(Name));
 
 	MeshData Data(
@@ -439,7 +428,7 @@ void AssimpSceneLoader::ProcessMesh(const aiScene* AiScene, uint32_t MeshIndex, 
 		if (AiMesh->HasTextureCoords(1))
 		{
 			const auto& UV = AiMesh->mTextureCoords[1u][VertexIndex];
-			Data.SetUV0(VertexIndex, Math::Vector3(UV.x, UV.y, UV.z));
+			Data.SetUV1(VertexIndex, Math::Vector3(UV.x, UV.y, UV.z));
 		}
 
 		if (AiMesh->HasVertexColors(0u))
@@ -462,7 +451,7 @@ void AssimpSceneLoader::ProcessMesh(const aiScene* AiScene, uint32_t MeshIndex, 
 
 void AssimpSceneLoader::ProcessTextures(const aiMaterial* AiMaterial, MaterialProperty& Material, const std::filesystem::path& RootPath)
 {
-	std::unordered_map<std::filesystem::path, std::shared_ptr<Texture>> Textures;
+	std::unordered_map<std::filesystem::path, std::shared_ptr<TextureAsset>> Textures;
 
 	for (uint32_t Index = aiTextureType_DIFFUSE; Index < aiTextureType_TRANSMISSION; ++Index)
 	{
@@ -490,8 +479,17 @@ void AssimpSceneLoader::ProcessTextures(const aiMaterial* AiMaterial, MaterialPr
 			auto It = Textures.find(Path);
 			if (It == Textures.end())
 			{
-				Material.Textures[Type].reset(new Texture(Path));
-				Textures.emplace(Path, Material.Textures[Type]).first;
+				auto Texture = std::make_shared<TextureAsset>(Path);
+				AssetLoadRequest Request{ PathToUtf8(Path) };
+				Request.Async = true;
+				AssetDatabase::Get().RequestLoad(Request);
+				if (auto LoadedTexture = std::dynamic_pointer_cast<TextureAsset>(Request.Target))
+				{
+					Texture = std::move(LoadedTexture);
+				}
+
+				Material.Textures[Type] = Texture;
+				Textures.emplace(Path, std::move(Texture)).first;
 			}
 			else
 			{
@@ -500,4 +498,3 @@ void AssimpSceneLoader::ProcessTextures(const aiMaterial* AiMaterial, MaterialPr
 		}
 	}
 }
-#endif

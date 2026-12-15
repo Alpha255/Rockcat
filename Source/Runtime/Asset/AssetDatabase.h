@@ -6,16 +6,22 @@
 #include "Asset/AssetMetaData.h"
 #include "Asset/AssetImporters/AssetLoader.h"
 
+#include <atomic>
+#include <mutex>
+
 class AssetDatabase : public Singleton<AssetDatabase>
 {
 public:
 	void Initialize();
 	void Finalize();
+	/// Dispatches asset load completion callbacks. Call once per frame from the main thread.
+	void Tick();
 
 	inline void RequestLoad(AssetLoadRequest& Request)
 	{
 		AssetLoadRequests Requests{ Request };
-		RequestLoad(Request);
+		RequestLoad(Requests);
+		Request = std::move(Requests.front());
 	}
 
 	void RequestLoad(AssetLoadRequests& Requests);
@@ -34,10 +40,21 @@ public:
 
 	bool CancelLoad(const std::filesystem::path& Path);
 private:
+	struct AssetLoadState
+	{
+		AssetLoader* Loader = nullptr;
+		std::shared_ptr<Asset> Target;
+		std::atomic<bool> Completed{ false };
+		std::atomic<bool> Succeeded{ false };
+	};
+
 	struct AssetLoadTask
 	{
 		std::shared_ptr<class TFTask> Task;
 		std::shared_ptr<Asset> Target;
+		std::shared_ptr<AssetLoadState> State;
+		std::vector<AssetLoadRequest> PendingRequests;
+		bool CompletionHandled = true;
 	};
 
 	inline static std::filesystem::path GetUnifiedAssetPath(const string& Path, bool Lowercase = false)
@@ -51,8 +68,7 @@ private:
 	void CreateAssetLoaders();
 
 	void ProcessAssetLoadRequest(AssetLoadRequest& Request);
-
-	static void LoadAssetFunc(AssetLoader& Loader, AssetLoadRequest& Request);
+	void ProcessCompletedTasks();
 
 	std::unordered_map<std::filesystem::path, AssetLoadTask> m_AssetLoadTasks;
 	std::vector<std::unique_ptr<AssetLoader>> m_AssetLoaders;

@@ -20,6 +20,8 @@ public:
 
 	inline bool IsReady() const { return GetStatus() == EStatus::Ready; }
 	inline bool IsLoading() const { return GetStatus() == EStatus::Loading; }
+	inline bool IsLoadFailed() const { return GetStatus() == EStatus::LoadFailed; }
+	inline bool IsCanceled() const { return GetStatus() == EStatus::Canceled; }
 
 	template<class Archive>
 	void serialize(Archive& Ar)

@@ -9,6 +9,10 @@
 struct AssimpScene : public Asset, public SceneGraph
 {
 	using Asset::Asset;
+
+	/// CPU preview data built by ModelLoader. This lets the editor preview imported models while
+	/// the scene graph path is still being brought up.
+	std::shared_ptr<struct ModelData> PreviewModel;
 };
 
 class Scene : public ITickable, public SceneGraph, public JsonAsset<Scene>
@@ -51,4 +55,3 @@ private:
 
 	std::shared_ptr<AssetLoadRequests> m_AssimpLoadRequests;
 };
-
