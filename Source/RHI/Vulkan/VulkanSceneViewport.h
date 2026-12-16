@@ -4,7 +4,7 @@
 #include "Rendering/RHI/RHIBuffer.h"
 #include "Rendering/RHI/RHITexture.h"
 #include "RHI/Vulkan/VulkanLoader.h"
-#include "Asset/ModelLoader.h"
+#include "Asset/ModelPreviewData.h"
 #include "Asset/Asset.h"
 
 #include "Core/Math/Matrix.h"
@@ -15,6 +15,8 @@
 #include <vector>
 
 class VulkanDevice;
+class TextureAsset;
+struct AssimpScene;
 
 /// Offscreen Vulkan scene preview for the editor's Scene panel. It renders the selected model and a
 /// procedural ground grid into an RHI texture which the ImGui renderer samples through an external
@@ -60,6 +62,13 @@ private:
 		uint32_t Height = 0u;
 	};
 
+	struct MaterialTextureState
+	{
+		std::shared_ptr<TextureAsset> Asset;
+		bool Uploaded = false;
+		bool Failed = false;
+	};
+
 	bool CreateShaderModules();
 	bool CreateShaderModule(const std::filesystem::path& Path, vk::ShaderModule& OutModule);
 	bool CreateRenderPass();
@@ -71,88 +80,91 @@ private:
 	bool CreateDefaultMaterialDescriptor();
 	void WriteMaterialDescriptor(vk::DescriptorSet Set, vk::ImageView View) const;
 	bool CreateGridVertexBuffer();
-	bool LoadModel(const std::filesystem::path& Path);
-	bool LoadModelData(const ModelData& Data);
+	bool LoadScene(AssimpScene& Scene);
 	void DestroyModel();
+	void UpdateMaterialTextures();
+	bool UploadTexture(const TextureAsset& Asset, RHITexturePtr& OutTexture, vk::ImageView& OutView);
 	bool CreateModelDescriptorPool(uint32_t MaterialCount);
 	bool CreateRenderTarget(uint32_t Width, uint32_t Height);
 	void RetireCurrentTarget();
 	void DestroyRenderTarget(RenderTarget& Target);
 	vk::ImageView CreateTextureView(const RHITexture& Texture, vk::Format Format, vk::ImageAspectFlags Aspect) const;
 	void RecordScene(vk::CommandBuffer Command, uint32_t Width, uint32_t Height);
-	void UpdateCameraFromBounds(const ModelData& Data);
+	void UpdateCameraFromBounds(const float Min[3], const float Max[3]);
 
 	static constexpr uint64_t ImGuiTextureId = 0x5343454E45ull;
 
-	VulkanDevice& m_Device;
-	bool m_Initialized = false;
+	VulkanDevice& Device;
+	bool Initialized = false;
 
-	vk::Format m_ColorFormat = vk::Format::eR8G8B8A8Unorm;
-	vk::Format m_DepthFormat = vk::Format::eD32Sfloat;
+	vk::Format ColorFormat = vk::Format::eR8G8B8A8Unorm;
+	vk::Format DepthFormat = vk::Format::eD32Sfloat;
 
-	vk::ShaderModule m_ModelVertexShader;
-	vk::ShaderModule m_ModelFragmentShader;
-	vk::ShaderModule m_GridVertexShader;
-	vk::ShaderModule m_GridFragmentShader;
+	vk::ShaderModule ModelVertexShader;
+	vk::ShaderModule ModelFragmentShader;
+	vk::ShaderModule GridVertexShader;
+	vk::ShaderModule GridFragmentShader;
 
-	vk::DescriptorSetLayout m_MaterialSetLayout;
-	vk::PipelineLayout m_PipelineLayout;
-	vk::RenderPass m_RenderPass;
-	vk::Pipeline m_ModelPipeline;
-	vk::Pipeline m_GridPipeline;
+	vk::DescriptorSetLayout MaterialSetLayout;
+	vk::PipelineLayout PipelineLayout;
+	vk::RenderPass RenderPassHandle;
+	vk::Pipeline ModelPipeline;
+	vk::Pipeline GridPipeline;
 
-	RHISamplerPtr m_Sampler;
-	RHITexturePtr m_WhiteTexture;
-	vk::ImageView m_WhiteTextureView;
+	RHISamplerPtr Sampler;
+	RHITexturePtr DefaultTexture;
+	vk::ImageView DefaultTextureView;
 
-	vk::DescriptorPool m_DefaultMaterialPool;
-	vk::DescriptorSet m_DefaultMaterialSet;
-	vk::DescriptorPool m_ModelMaterialPool;
-	std::vector<vk::DescriptorSet> m_MaterialSets;
-	std::vector<ModelMaterial> m_Materials;
-	std::vector<ModelDraw> m_Draws;
-	std::vector<ModelNode> m_Nodes;
-	std::vector<ModelAnimation> m_Animations;
-	std::vector<Math::Matrix> m_NodeWorldMatrices;
-	std::vector<RHITexturePtr> m_ModelTextures;
-	std::vector<vk::ImageView> m_ModelTextureViews;
-	RHIBufferPtr m_VertexBuffer;
-	RHIBufferPtr m_IndexBuffer;
-	RHIBufferPtr m_GridVertexBuffer;
+	vk::DescriptorPool DefaultMaterialPool;
+	vk::DescriptorSet DefaultMaterialSet;
+	vk::DescriptorPool ModelMaterialPool;
+	std::vector<vk::DescriptorSet> MaterialSets;
+	std::vector<ModelMaterial> Materials;
+	std::vector<ModelDraw> Draws;
+	std::vector<ModelNode> Nodes;
+	std::vector<ModelAnimation> Animations;
+	std::vector<MaterialTextureState> MaterialTextureStates;
+	std::vector<vk::ImageView> MaterialTextureViews;
+	std::vector<Math::Matrix> NodeWorldMatrices;
+	std::vector<RHITexturePtr> ModelTextures;
+	std::vector<vk::ImageView> ModelTextureViews;
+	RHIBufferPtr VertexBuffer;
+	RHIBufferPtr IndexBuffer;
+	RHIBufferPtr GridVertexBuffer;
 
-	RHITexturePtr m_ColorTexture;
-	RHITexturePtr m_DepthTexture;
-	vk::ImageView m_ColorView;
-	vk::ImageView m_DepthView;
-	vk::Framebuffer m_FrameBuffer;
-	uint32_t m_TargetWidth = 0u;
-	uint32_t m_TargetHeight = 0u;
-	uint32_t m_RequestedWidth = 0u;
-	uint32_t m_RequestedHeight = 0u;
-	std::vector<RenderTarget> m_RetiredTargets;
+	RHITexturePtr ColorTexture;
+	RHITexturePtr DepthTexture;
+	vk::ImageView ColorView;
+	vk::ImageView DepthView;
+	vk::Framebuffer FrameBuffer;
+	uint32_t TargetWidth = 0u;
+	uint32_t TargetHeight = 0u;
+	uint32_t RequestedWidth = 0u;
+	uint32_t RequestedHeight = 0u;
+	std::vector<RenderTarget> RetiredTargets;
 
-	std::filesystem::path m_PendingModelPath;
-	bool m_HasPendingModel = false;
-	AssetLoadRequest m_ModelLoadRequest;
-	std::filesystem::path m_ModelLoadPath;
-	bool m_ModelLoadStarted = false;
-	bool m_HasModel = false;
+	std::filesystem::path PendingModelPath;
+	bool HasPendingModel = false;
+	AssetLoadRequest ModelLoadRequest;
+	std::filesystem::path ModelLoadPath;
+	bool ModelLoadStarted = false;
+	bool HasModel = false;
 
-	float m_PreviewOffset[3] = {0.0f, 0.0f, 0.0f};
-	float m_AnimationTime = 0.0f;
-	float m_AnimationDuration = 0.0f;
-	std::chrono::steady_clock::time_point m_LastAnimationTime;
+	float PreviewOffset[3] = {0.0f, 0.0f, 0.0f};
+	float AnimationTime = 0.0f;
+	float AnimationDuration = 0.0f;
+	std::chrono::steady_clock::time_point LastAnimationTime;
 
-	float m_Yaw = 45.0f;
-	float m_Pitch = 25.0f;
-	float m_Distance = 1.0f;
-	float m_Radius = 1.0f;
-	float m_TargetX = 0.0f;
-	float m_TargetY = 0.0f;
-	float m_TargetZ = 0.0f;
-	float m_NearPlane = 0.01f;
-	float m_FarPlane = 100.0f;
-	float m_GridSpacing = 0.1f;
-	float m_GridFade = 10.0f;
-	float m_GridExtent = 20.0f;
+	float Yaw = 45.0f;
+	float Pitch = 25.0f;
+	float Distance = 1.0f;
+	float Radius = 1.0f;
+	float TargetX = 0.0f;
+	float TargetY = 0.0f;
+	float TargetZ = 0.0f;
+	float NearPlane = 0.01f;
+	float FarPlane = 100.0f;
+	float GridSpacing = 0.1f;
+	float GridFade = 10.0f;
+	float GridExtent = 20.0f;
 };

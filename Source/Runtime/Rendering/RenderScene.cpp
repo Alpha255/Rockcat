@@ -18,6 +18,6 @@
 //}
 
 RenderScene::RenderScene(const Scene& InScene)
-	: m_Scene(InScene)
+	: SceneRef(InScene)
 {
 }

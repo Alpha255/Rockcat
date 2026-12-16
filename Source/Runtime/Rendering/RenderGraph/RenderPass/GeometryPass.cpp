@@ -84,7 +84,7 @@ void MeshDrawCommandBuilder::SetupShaderParameters(RHIGraphicsPipelineDesc& Desc
 
 RHIFrameBuffer* GeometryPass::GetFrameBuffer()
 {
-	//if (!m_FrameBuffer)
+	//if (!FrameBuffer)
 	//{
 	//	RHIFrameBufferDesc CreateInfo;
 	//	for (auto Resource : GetOutputs())
@@ -95,10 +95,10 @@ RHIFrameBuffer* GeometryPass::GetFrameBuffer()
 	//		}
 	//	}
 
-	//	m_FrameBuffer = GetRenderDevice().GetOrCreateFrameBuffer(CreateInfo);
+	//	FrameBuffer = GetRenderDevice().GetOrCreateFrameBuffer(CreateInfo);
 	//}
 	
-	return m_FrameBuffer;
+	return FrameBuffer;
 }
 
 void GeometryPass::Execute(const RenderScene& Scene)

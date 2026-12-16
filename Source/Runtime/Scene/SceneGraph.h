@@ -11,9 +11,9 @@ public:
 	Entity() = default;
 
 	Entity(Name&& InName, EntityID ID, EntityID Parent = EntityID())
-		: m_ID(ID)
-		, m_Parent(Parent)
-		, m_Name(std::move(InName))
+		: ID(ID)
+		, Parent(Parent)
+		, EntityName(std::move(InName))
 	{
 	}
 
@@ -21,40 +21,40 @@ public:
 	Entity(Entity&&) = default;
 	Entity& operator=(const Entity&) = default;
 
-	inline bool IsValid() const { return m_ID.IsValid(); }
+	inline bool IsValid() const { return ID.IsValid(); }
 
-	inline EntityID GetID() const { return m_ID; }
+	inline EntityID GetID() const { return ID; }
 
-	inline bool HasParent() const { return m_Parent.IsValid(); }
-	inline EntityID GetParent() const { return m_Parent; }
-	inline Entity& SetParent(EntityID ParentID) { m_Parent = ParentID; return *this; }
-	inline Entity& SetParent(const Entity& Parent) { m_Parent = Parent.GetID(); return *this; }
+	inline bool HasParent() const { return Parent.IsValid(); }
+	inline EntityID GetParent() const { return Parent; }
+	inline Entity& SetParent(EntityID ParentID) { Parent = ParentID; return *this; }
+	inline Entity& SetParent(const Entity& InParent) { this->Parent = InParent.GetID(); return *this; }
 
-	inline bool HasChild() const { return m_Child.IsValid(); }
-	inline EntityID GetChild() const { return m_Child; }
-	inline Entity& SetChild(EntityID ChildID) { m_Child = ChildID; return *this; }
-	inline Entity& SetChild(const Entity& Child) { m_Child = Child.GetID(); return *this; }
+	inline bool HasChild() const { return Child.IsValid(); }
+	inline EntityID GetChild() const { return Child; }
+	inline Entity& SetChild(EntityID ChildID) { Child = ChildID; return *this; }
+	inline Entity& SetChild(const Entity& InChild) { this->Child = InChild.GetID(); return *this; }
 
-	inline bool HasSibling() const { return m_Sibling.IsValid(); }
-	inline EntityID GetSibling() const { return m_Sibling; }
-	inline Entity& SetSibling(EntityID SiblingID) { m_Sibling = SiblingID; return *this; }
-	inline Entity& SetSibling(const Entity& Sibling) { m_Sibling = Sibling.GetID(); return *this; }
+	inline bool HasSibling() const { return Sibling.IsValid(); }
+	inline EntityID GetSibling() const { return Sibling; }
+	inline Entity& SetSibling(EntityID SiblingID) { Sibling = SiblingID; return *this; }
+	inline Entity& SetSibling(const Entity& InSibling) { this->Sibling = InSibling.GetID(); return *this; }
 
-	inline bool IsVisible() const { return m_Visible; }
-	inline Entity& SetVisible(bool Visible) { m_Visible = Visible; return *this; }
+	inline bool IsVisible() const { return Visible; }
+	inline Entity& SetVisible(bool InVisible) { this->Visible = InVisible; return *this; }
 
-	inline bool IsSelected() const { return m_Selected; }
-	inline Entity& SetSelected(bool Selected) { m_Selected = Selected; return *this; }
+	inline bool IsSelected() const { return Selected; }
+	inline Entity& SetSelected(bool InSelected) { this->Selected = InSelected; return *this; }
 
-	inline const Name& GetName() const { return m_Name; }
-	inline Entity& SetName(Name&& InName) { m_Name = std::move(InName); return *this; }
+	inline const Name& GetName() const { return EntityName; }
+	inline Entity& SetName(Name&& InName) { EntityName = std::move(InName); return *this; }
 
-	inline bool IsAlive() const { return m_Alive; }
+	inline bool IsAlive() const { return Alive; }
 
 	template<class T>
 	bool HasComponent()
 	{
-		for (auto Comp : m_Components)
+		for (auto Comp : Components)
 		{
 			if (Comp && Comp->IsA<T>())
 			{
@@ -68,7 +68,7 @@ public:
 	template<class T>
 	std::shared_ptr<T> GetComponent()
 	{
-		for (auto Comp : m_Components)
+		for (auto Comp : Components)
 		{
 			if (Comp && Comp->IsA<T>())
 			{
@@ -82,32 +82,32 @@ public:
 	template<class T>
 	std::vector<std::shared_ptr<T>> GetComponents()
 	{
-		std::vector<std::shared_ptr<T>> Components;
-		for (auto Comp : m_Components)
+		std::vector<std::shared_ptr<T>> FoundComponents;
+		for (auto Comp : this->Components)
 		{
 			if (Comp && Comp->IsA<T>())
 			{
-				Components.push_back(Cast<T>(Comp));
+				FoundComponents.push_back(Cast<T>(Comp));
 			}
 		}
 
-		return Components;
+		return FoundComponents;
 	}
 
 	template<class T, class... Args>
 	inline std::shared_ptr<T> AddComponent(Args&&... InArgs)
 	{
-		return Cast<T>(m_Components.emplace_back(ComponentPool::Get().Allocate<T>(this, std::forward<Args>(InArgs)...)));
+		return Cast<T>(Components.emplace_back(ComponentPool::Get().Allocate<T>(this, std::forward<Args>(InArgs)...)));
 	}
 
 	template<class T>
 	void RemoveComponent()
 	{
-		for (auto It = m_Components.begin(); It != m_Components.end(); ++It)
+		for (auto It = Components.begin(); It != Components.end(); ++It)
 		{
 			if (Cast<T>((*It))->IsA<T>())
 			{
-				m_Components.erase(It);
+				Components.erase(It);
 				break;
 			}
 		}
@@ -116,56 +116,56 @@ public:
 	template<class T>
 	void RemoveComponents()
 	{
-		for (auto It = m_Components.begin(); It != m_Components.end(); ++It)
+		for (auto It = Components.begin(); It != Components.end(); ++It)
 		{
 			if (Cast<T>((*It))->IsA<T>())
 			{
-				It = m_Components.erase(It);
+				It = Components.erase(It);
 			}
 		}
 	}
 
 	void RemoveAllComponents()
 	{
-		m_Components.clear();
+		Components.clear();
 	}
 
 	template<class Archive>
 	void serialize(Archive& Ar)
 	{
 		Ar(
-			CEREAL_NVP(m_ID),
-			CEREAL_NVP(m_Parent),
-			CEREAL_NVP(m_Child),
-			CEREAL_NVP(m_Sibling),
-			CEREAL_NVP(m_Visible),
-			CEREAL_NVP(m_Selected),
-			CEREAL_NVP(m_Name),
-			CEREAL_NVP(m_Components)
+			CEREAL_NVP(ID),
+			CEREAL_NVP(Parent),
+			CEREAL_NVP(Child),
+			CEREAL_NVP(Sibling),
+			CEREAL_NVP(Visible),
+			CEREAL_NVP(Selected),
+			CEREAL_NVP(EntityName),
+			CEREAL_NVP(Components)
 		);
 	}
 protected:
 	friend class SceneGraph;
 	friend class Scene;
 
-	inline void SetID(EntityID ID) { m_ID = std::move(ID); }
+	inline void SetID(EntityID InID) { this->ID = std::move(InID); }
 	
-	inline Entity& SetAlive(bool Alive) { m_Alive = Alive; return *this; }
+	inline Entity& SetAlive(bool InAlive) { this->Alive = InAlive; return *this; }
 
-	inline const std::vector<std::shared_ptr<ComponentBase>>& GetAllComponents() const { return m_Components; }
+	inline const std::vector<std::shared_ptr<ComponentBase>>& GetAllComponents() const { return Components; }
 private:
-	EntityID m_ID;
-	EntityID m_Parent;
-	EntityID m_Child;
-	EntityID m_Sibling;
+	EntityID ID;
+	EntityID Parent;
+	EntityID Child;
+	EntityID Sibling;
 
-	bool m_Alive = true;
-	bool m_Visible = true;
-	bool m_Selected = false;
+	bool Alive = true;
+	bool Visible = true;
+	bool Selected = false;
 
-	Name m_Name;
+	Name EntityName;
 
-	std::vector<std::shared_ptr<ComponentBase>> m_Components;
+	std::vector<std::shared_ptr<ComponentBase>> Components;
 };
 
 class SceneGraph
@@ -173,7 +173,7 @@ class SceneGraph
 public:
 	inline Entity& AddSibling(Entity& Sibling, Name&& InName)
 	{
-		assert(Sibling.IsValid() && Sibling.GetID().GetIndex() < m_Entities.size());
+		assert(Sibling.IsValid() && Sibling.GetID().GetIndex() < Entities.size());
 
 		auto NextSibing = &Sibling;
 		while (NextSibing->HasSibling())
@@ -193,7 +193,7 @@ public:
 
 	inline Entity& AddChild(Entity& Parent, Name&& InName)
 	{
-		assert(Parent.IsValid() && Parent.GetID().GetIndex() < m_Entities.size());
+		assert(Parent.IsValid() && Parent.GetID().GetIndex() < Entities.size());
 
 		if (Parent.HasChild())
 		{
@@ -212,15 +212,15 @@ public:
 
 	inline Entity& AddEntity(EntityID Parent, Name&& InName)
 	{
-		EntityID ID = EntityID(static_cast<EntityID::IndexType>(m_Entities.size()));
-		return m_Entities.emplace_back(Entity(std::move(InName), ID, Parent));
+		EntityID ID = EntityID(static_cast<EntityID::IndexType>(Entities.size()));
+		return Entities.emplace_back(Entity(std::move(InName), ID, Parent));
 	}
 
 	void RemoveEntity(EntityID ID)
 	{
-		if (ID.IsValid() && ID.GetIndex() < m_Entities.size())
+		if (ID.IsValid() && ID.GetIndex() < Entities.size())
 		{
-			m_Entities[ID.GetIndex()].SetAlive(false)
+			Entities[ID.GetIndex()].SetAlive(false)
 				.RemoveAllComponents();
 		}
 	}
@@ -228,20 +228,20 @@ public:
 	void RemoveInvalidEntities()
 	{
 		std::vector<Entity> AliveEntities;
-		AliveEntities.reserve(m_Entities.size());
-		for (auto It = m_Entities.begin(); It != m_Entities.end(); ++It)
+		AliveEntities.reserve(Entities.size());
+		for (auto It = Entities.begin(); It != Entities.end(); ++It)
 		{
 			if (It->IsAlive())
 			{
 				AliveEntities.emplace_back(std::move(*It));
 			}
 		}
-		std::swap(m_Entities, AliveEntities);
+		std::swap(Entities, AliveEntities);
 	}
 
 	const Entity* GetEntity(Name&& InName) const
 	{
-		for (auto& Entity : m_Entities)
+		for (auto& Entity : Entities)
 		{
 			if (Entity.IsAlive() && Entity.GetName() == InName)
 			{
@@ -253,7 +253,7 @@ public:
 
 	inline Entity* GetEntity(Name&& InName)
 	{
-		for (auto& Entity : m_Entities)
+		for (auto& Entity : Entities)
 		{
 			if (Entity.IsAlive() && Entity.GetName() == InName)
 			{
@@ -265,21 +265,21 @@ public:
 
 	inline const Entity* GetEntity(const EntityID& ID) const
 	{
-		assert(ID.IsValid() && ID.GetIndex() < m_Entities.size());
-		return m_Entities[ID.GetIndex()].IsAlive() ? &m_Entities[ID.GetIndex()] : nullptr;
+		assert(ID.IsValid() && ID.GetIndex() < Entities.size());
+		return Entities[ID.GetIndex()].IsAlive() ? &Entities[ID.GetIndex()] : nullptr;
 	}
 
 	inline Entity* GetEntity(const EntityID& ID)
 	{
-		assert(ID.IsValid() && ID.GetIndex() < m_Entities.size());
-		return m_Entities[ID.GetIndex()].IsAlive() ? &m_Entities[ID.GetIndex()] : nullptr;
+		assert(ID.IsValid() && ID.GetIndex() < Entities.size());
+		return Entities[ID.GetIndex()].IsAlive() ? &Entities[ID.GetIndex()] : nullptr;
 	}
 
-	inline const Entity* GetRoot() const { return m_Root.IsValid() ? GetEntity(m_Root) : nullptr; }
-	inline Entity* GetRoot() { return m_Root.IsValid() ? GetEntity(m_Root) : nullptr; }
-	inline const std::vector<Entity>& GetAllEntities() const { return m_Entities; }
-	inline uint32_t GetNumEntity() const { return static_cast<uint32_t>(m_Entities.size()); }
-	inline bool IsEmpty() const { return m_Entities.empty(); }
+	inline const Entity* GetRoot() const { return Root.IsValid() ? GetEntity(Root) : nullptr; }
+	inline Entity* GetRoot() { return Root.IsValid() ? GetEntity(Root) : nullptr; }
+	inline const std::vector<Entity>& GetAllEntities() const { return Entities; }
+	inline uint32_t GetNumEntity() const { return static_cast<uint32_t>(Entities.size()); }
+	inline bool IsEmpty() const { return Entities.empty(); }
 
 	template<class T, class ...Args>
 	std::shared_ptr<T> AddComponent(EntityID Owner, Args&&... ConstructArgs)
@@ -291,25 +291,25 @@ public:
 	void serialize(Archive& Ar)
 	{
 		Ar(
-			CEREAL_NVP(m_Root),
-			CEREAL_NVP(m_Entities)
+			CEREAL_NVP(Root),
+			CEREAL_NVP(Entities)
 		);
 	}
 
 protected:
 	friend class AssimpSceneLoader;
 
-	inline void SetRoot(EntityID ID) { m_Root = ID; }
+	inline void SetRoot(EntityID ID) { Root = ID; }
 
 	inline void SetRoot(const Entity& Node) { return SetRoot(Node.GetID()); }
 
 	inline void SetEntityID(Entity& Node, EntityID ID) { Node.SetID(ID); }
 
-	inline std::vector<Entity>& GetAllEntities() { return m_Entities; }
+	inline std::vector<Entity>& GetAllEntities() { return Entities; }
 
 	friend void Merge(SceneGraph& Dest, const SceneGraph& Src);
 	friend void Integrate(SceneGraph& Dest, SceneGraph& Src);
 private:
-	EntityID m_Root;
-	std::vector<Entity> m_Entities;
+	EntityID Root;
+	std::vector<Entity> Entities;
 };

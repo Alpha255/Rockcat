@@ -46,24 +46,24 @@ public:
 	virtual void SetViewport(const RHIViewport& Viewport) = 0;
 	virtual void SetScissorRect(const RHIScissorRect& ScissorRect) = 0;
 
-	virtual void SetCamera(class Camera* Camera);
-	inline class Camera* GetCamera() { return m_Camera; }
+	virtual void SetCamera(class Camera* InCamera);
+	inline class Camera* GetCamera() { return CameraPtr; }
 	
-	inline bool IsInverseDepth() const { return m_InverseDepth; }
-	inline void SetInverseDepth(bool InverseDepth) { m_InverseDepth = InverseDepth; }
+	inline bool IsInverseDepth() const { return InverseDepth; }
+	inline void SetInverseDepth(bool InInverseDepth) { this->InverseDepth = InInverseDepth; }
 
-	inline bool IsMirrored() const { return m_Mirrored; }
-	inline void SetMirrored(bool Mirrored) { m_Mirrored = Mirrored; }
+	inline bool IsMirrored() const { return Mirrored; }
+	inline void SetMirrored(bool InMirrored) { this->Mirrored = InMirrored; }
 
-	inline const std::vector<RHIViewport>& GetViewports() const { return m_Viewports; }
-	inline const std::vector<RHIScissorRect>& GetScissorRects() const { return m_ScissorRects; }
+	inline const std::vector<RHIViewport>& GetViewports() const { return Viewports; }
+	inline const std::vector<RHIScissorRect>& GetScissorRects() const { return ScissorRects; }
 
-	inline EViewMode GetViewMode() const { return m_ViewMode; }
-	void SetViewMode(EViewMode ViewMode);
+	inline EViewMode GetViewMode() const { return ViewMode; }
+	void SetViewMode(EViewMode InViewMode);
 
-	inline EProjectionMode GetProjectionMode() const { return m_ProjectionMode; }
+	inline EProjectionMode GetProjectionMode() const { return ProjectionMode; }
 
-	inline const ViewRect& GetViewRect() const { return m_ViewRect; }
+	inline const ViewRect& GetViewRect() const { return ViewRect; }
 
 	const Math::Matrix& GetWorldMartix() const;
 	const Math::Matrix& GetViewMatrix() const;
@@ -75,28 +75,28 @@ public:
 	void serialize(Archive& Ar)
 	{
 		Ar(
-			CEREAL_NVP(m_InverseDepth),
-			CEREAL_NVP(m_Mirrored),
-			CEREAL_NVP(m_ViewMode),
-			CEREAL_NVP(m_Viewports),
-			CEREAL_NVP(m_ScissorRects)
+			CEREAL_NVP(InverseDepth),
+			CEREAL_NVP(Mirrored),
+			CEREAL_NVP(ViewMode),
+			CEREAL_NVP(Viewports),
+			CEREAL_NVP(ScissorRects)
 		);
 	}
 protected:
 	void SetDefaultScissorRect();
 
-	bool m_InverseDepth = false;
-	bool m_Mirrored = false;
+	bool InverseDepth = false;
+	bool Mirrored = false;
 
-	EViewMode m_ViewMode = EViewMode::Lit;
-	EProjectionMode m_ProjectionMode = EProjectionMode::Perspective;
+	EViewMode ViewMode = EViewMode::Lit;
+	EProjectionMode ProjectionMode = EProjectionMode::Perspective;
 
-	ViewRect m_ViewRect;
+	ViewRect ViewRect;
 
-	class Camera* m_Camera = nullptr;
+	class Camera* CameraPtr = nullptr;
 
-	std::vector<RHIViewport> m_Viewports;
-	std::vector<RHIScissorRect> m_ScissorRects;
+	std::vector<RHIViewport> Viewports;
+	std::vector<RHIScissorRect> ScissorRects;
 };
 
 class PlanarSceneView : public SceneView
@@ -106,8 +106,8 @@ public:
 
 	PlanarSceneView()
 	{
-		m_Viewports.resize(1u);
-		m_ScissorRects.resize(1u);
+		Viewports.resize(1u);
+		ScissorRects.resize(1u);
 	}
 
 	template<class Archive>
@@ -135,8 +135,8 @@ public:
 
 	StereoSceneView()
 	{
-		m_Viewports.resize(2u);
-		m_ScissorRects.resize(2u);
+		Viewports.resize(2u);
+		ScissorRects.resize(2u);
 	}
 
 	template<class Archive>
@@ -170,8 +170,8 @@ public:
 
 	CubemapSceneView()
 	{
-		m_Viewports.resize(6u);
-		m_ScissorRects.resize(6u);
+		Viewports.resize(6u);
+		ScissorRects.resize(6u);
 	}
 
 	template<class Archive>

@@ -159,9 +159,9 @@ LRESULT WindowsApplication::MessageProc(HWND hWnd, UINT Msg, WPARAM wParam, LPAR
 			const uint32_t Width = static_cast<uint32_t>(LOWORD(lParam));
 			const uint32_t Height = static_cast<uint32_t>(HIWORD(lParam));
 
-			if (auto MainWindow = GetMainWindow())
+			if (auto AppWindow = GetMainWindow())
 			{
-				MainWindow->OnResize(Width, Height);
+				AppWindow->OnResize(Width, Height);
 			}
 
 			DispatchMainWindowResizedMessage(Width, Height);

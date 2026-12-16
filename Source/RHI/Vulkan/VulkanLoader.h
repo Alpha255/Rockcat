@@ -272,23 +272,23 @@ public:
 	VkHWObject() = default;
 
 	VkHWObject(class VulkanDevice* Device)
-		: m_Device(Device)
+		: Device(Device)
 	{
 	}
 
 	template<class... TArgs>
 	VkHWObject(class VulkanDevice* Device, TArgs&&... Args)
 		: InterfaceType(std::forward<TArgs>(Args)...)
-		, m_Device(Device)
+		, Device(Device)
 	{
 	}
 
-	class VulkanDevice* Device()
+	class VulkanDevice* GetDevice()
 	{
-		return m_Device;
+		return Device;
 	}
 protected:
-	class VulkanDevice* m_Device = nullptr;
+	class VulkanDevice* Device = nullptr;
 };
 #else
 #define VERIFY_VK(Func)                                                                                                                     \
@@ -306,21 +306,21 @@ class VkBaseDeviceResource
 {
 public:
 	VkBaseDeviceResource(const class VulkanDevice& Device)
-		: m_Device(Device)
+		: Device(Device)
 	{
 	}
 
 	virtual ~VkBaseDeviceResource() {}
 
-	FORCEINLINE const class VulkanDevice& GetDevice() const { return m_Device; }
+	FORCEINLINE const class VulkanDevice& GetDevice() const { return Device; }
 	const vk::Device& GetNativeDevice() const;
 	const vk::PhysicalDevice& GetNativePhysicalDevice() const;
 	const vk::Instance& GetNativeInstance() const;
 protected:
 	void SetObjectName(vk::ObjectType Type, uint64_t Object, const char* Name);
-	FORCEINLINE class VulkanDevice& GetDevice() { return const_cast<VulkanDevice&>(m_Device); }
+	FORCEINLINE class VulkanDevice& GetDevice() { return const_cast<VulkanDevice&>(Device); }
 private:
-	const class VulkanDevice& m_Device;
+	const class VulkanDevice& Device;
 };
 
 template<class VkObject>
@@ -330,10 +330,10 @@ public:
 	using VkBaseDeviceResource::VkBaseDeviceResource;
 	virtual ~VkDeviceResource() {}
 
-	FORCEINLINE VkObject& GetNative() { return m_Native; }
-	FORCEINLINE const VkObject& GetNative() const { return m_Native; }
+	FORCEINLINE VkObject& GetNative() { return Native; }
+	FORCEINLINE const VkObject& GetNative() const { return Native; }
 protected:
-	VkObject m_Native;
+	VkObject Native;
 };
 
 template<class VkObject>

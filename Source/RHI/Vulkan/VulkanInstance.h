@@ -10,11 +10,11 @@ public:
 
 	~VulkanInstance();
 
-	inline const vk::Instance& GetNative() const { assert(m_Instance); return m_Instance; }
+	inline const vk::Instance& GetNative() const { assert(Instance); return Instance; }
 private:
 	void SetupRuntimeDebug(ERHIDebugLayerLevel DebugLayerLevel, bool EnableDebugUtils, bool EnableDebugReports);
 
-	vk::Instance m_Instance;
-	vk::DebugReportCallbackEXT m_DebugReportCallback;
-	vk::DebugUtilsMessengerEXT m_DebugUtilsMessenger;
+	vk::Instance Instance;
+	vk::DebugReportCallbackEXT DebugReportCallback;
+	vk::DebugUtilsMessengerEXT DebugUtilsMessenger;
 };

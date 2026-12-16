@@ -4,10 +4,10 @@
 #include "RHI/Vulkan/VulkanCommandListContext.h"
 
 VulkanCommandListContext::VulkanCommandListContext(const VulkanDevice& Device, VulkanQueue& Queue)
-	: m_Pool(Device, Queue.GetFamilyIndex())
-	, m_DescriptorPool(new VulkanDescriptorPool(Device))
-	, m_Queue(Queue)
-	, m_Device(Device)
+	: Pool(Device, Queue.GetFamilyIndex())
+	, DescriptorPool(new VulkanDescriptorPool(Device))
+	, Queue(Queue)
+	, Device(Device)
 {
 	GetGraphicsCommandBuffer();
 }
@@ -22,15 +22,15 @@ void VulkanCommandListContext::SubmitCommandBuffer(RHICommandBuffer* CommandBuff
 	auto VulkanCommand = static_cast<VulkanCommandBuffer*>(CommandBuffer);
 	assert(VulkanCommand->IsEnded());
 
-	m_Queue.Submit(VulkanCommand, 0u, nullptr);
+	Queue.Submit(VulkanCommand, 0u, nullptr);
 }
 
 void VulkanCommandListContext::SubmitUploadCommandBuffer(RHICommandBuffer* UploadCommandBuffer)
 {
 	{
-		std::lock_guard Locker(m_PrimaryCommandBufferList.Lock);
+		std::lock_guard Locker(PrimaryCommandBufferList.Lock);
 
-		auto CommandBuffer = UploadCommandBuffer ? UploadCommandBuffer : m_PrimaryCommandBufferList.Upload;
+		auto CommandBuffer = UploadCommandBuffer ? UploadCommandBuffer : PrimaryCommandBufferList.Upload;
 		if (CommandBuffer)
 		{
 			/// RHIUploadManager records its staging -> device copies here. Without this the upload
@@ -38,17 +38,17 @@ void VulkanCommandListContext::SubmitUploadCommandBuffer(RHICommandBuffer* Uploa
 			/// (textures, buffer initial data) would silently never reach the GPU.
 			EndAndMarkSubmitted(CommandBuffer);
 
-			m_Queue.Submit(static_cast<VulkanCommandBuffer*>(CommandBuffer), 0u, nullptr);
+			Queue.Submit(static_cast<VulkanCommandBuffer*>(CommandBuffer), 0u, nullptr);
 
 			/// Drop the cached handle so the next upload goes through GetCommandBuffer() again and
 			/// gets recycled. Recording into a submitted command buffer is invalid.
-			m_PrimaryCommandBufferList.Upload = nullptr;
+			PrimaryCommandBufferList.Upload = nullptr;
 		}
 	}
 
 	//{
-	//	std::lock_guard Locker(m_SecondaryCommandBufferList.Lock);
-	//	auto CommandBuffer = UploadCommandBuffer ? UploadCommandBuffer : m_SecondaryCommandBufferList.Upload;
+	//	std::lock_guard Locker(SecondaryCommandBufferList.Lock);
+	//	auto CommandBuffer = UploadCommandBuffer ? UploadCommandBuffer : SecondaryCommandBufferList.Upload;
 	//	if (CommandBuffer)
 	//	{
 	//	}
@@ -57,11 +57,11 @@ void VulkanCommandListContext::SubmitUploadCommandBuffer(RHICommandBuffer* Uploa
 
 VulkanDescriptorPool& VulkanCommandListContext::AcquireDescriptorPool()
 {
-	if (m_DescriptorPool->IsFull())
+	if (DescriptorPool->IsFull())
 	{
-		m_FulledDescriptorPools.emplace_back(std::move(m_DescriptorPool));
-		m_DescriptorPool = std::make_unique<VulkanDescriptorPool>(m_Device);
+		FulledDescriptorPools.emplace_back(std::move(DescriptorPool));
+		DescriptorPool = std::make_unique<VulkanDescriptorPool>(Device);
 	}
 
-	return *m_DescriptorPool;
+	return *DescriptorPool;
 }

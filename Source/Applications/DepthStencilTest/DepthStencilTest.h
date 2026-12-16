@@ -20,26 +20,26 @@ protected:
 	void DrawSphere(const Matrix &world);
 	void DrawMirror(const Matrix &world);
 private:
-	D3DShaderResourceView m_FloorTex;
-	D3DShaderResourceView m_WallTex;
-	D3DShaderResourceView m_MirrorTex;
-	D3DShaderResourceView m_SphereTex;
+	D3DShaderResourceView FloorTex;
+	D3DShaderResourceView WallTex;
+	D3DShaderResourceView MirrorTex;
+	D3DShaderResourceView SphereTex;
 
-	D3DVertexShader m_VertexShader;
-	D3DPixelShader m_PixelShader;
+	D3DVertexShader VertexShader;
+	D3DPixelShader PixelShader;
 
-	D3DBlendState m_NoColorWrite;
-	D3DBlendState m_AlphaBlend;
+	D3DBlendState NoColorWrite;
+	D3DBlendState AlphaBlend;
 
-	D3DDepthStencilState m_MarkMirror;
-	D3DDepthStencilState m_Reflection;
+	D3DDepthStencilState MarkMirror;
+	D3DDepthStencilState Reflection;
 
-	D3DBuffer m_CBufferVS;
-	D3DBuffer m_CBufferPS;
+	D3DBuffer CBufferVS;
+	D3DBuffer CBufferPS;
 
-	Vec2 m_SphereTrans = {};
+	Vec2 SphereTrans = {};
 
-	Geometry::ObjMesh m_RoomMesh;
-	Geometry::Mesh m_SphereMesh;
+	Geometry::ObjMesh RoomMesh;
+	Geometry::Mesh SphereMesh;
 };
 

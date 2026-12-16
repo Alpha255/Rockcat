@@ -67,22 +67,28 @@ StaticMesh::StaticMesh(const MeshProperty& Properties)
 {
 }
 
+StaticMesh::StaticMesh(const MeshData& Data)
+	: MeshProperty(Data)
+	, MeshDataPtr(std::make_shared<MeshData>(Data))
+{
+}
+
 const RHIBuffer* PrimitiveBuffers::GetVertexBuffer(EVertexAttributes Attributes) const
 {
 	switch (Attributes)
 	{
 	case EVertexAttributes::Position:
-		return m_VertexBuffers[0u].get();
+		return VertexBuffers[0u].get();
 	case EVertexAttributes::Normal:
-		return m_VertexBuffers[1u].get();
+		return VertexBuffers[1u].get();
 	case EVertexAttributes::Tangent:
-		return m_VertexBuffers[2u].get();
+		return VertexBuffers[2u].get();
 	case EVertexAttributes::UV0:
-		return m_VertexBuffers[3u].get();
+		return VertexBuffers[3u].get();
 	case EVertexAttributes::UV1:
-		return m_VertexBuffers[4u].get();
+		return VertexBuffers[4u].get();
 	case EVertexAttributes::Color:
-		return m_VertexBuffers[5u].get();
+		return VertexBuffers[5u].get();
 	}
 	return nullptr;
 }
@@ -100,7 +106,7 @@ void PrimitiveBuffers::CreateRHI(const MeshData& Data, RHIDevice& Device)
 			.SetSize(Data.GetIndexDataSize())
 			.SetInitialData(Data.IndicesData.Data.get());
 			//.SetName(String::Format("%s-IndexBuffer", Data.GetName()));
-		m_IndexBuffer = Device.CreateBuffer(Desc);
+		IndexBuffer = Device.CreateBuffer(Desc);
 	}
 
 	if (Data.GetNumVertex())
@@ -112,7 +118,7 @@ void PrimitiveBuffers::CreateRHI(const MeshData& Data, RHIDevice& Device)
 			.SetSize(Data.GetPositionDataSize())
 			.SetInitialData(Data.VerticesData.Data.get() + Data.GetPositionOffset());
 			//.SetName(String::Format("%s-VertexPosition", Data.GetName()));
-		m_VertexBuffers[0u] = Device.CreateBuffer(Desc);
+		VertexBuffers[0u] = Device.CreateBuffer(Desc);
 
 		auto CreateVerteBuffer = [&Data, &Device, &Desc, this](bool ShouldCreate, size_t Size, size_t Offset, size_t Index) {
 			if (ShouldCreate)
@@ -120,7 +126,7 @@ void PrimitiveBuffers::CreateRHI(const MeshData& Data, RHIDevice& Device)
 				Desc.SetSize(Size)
 					.SetInitialData(Data.VerticesData.Data.get() + Offset);
 					//.SetName(std::move(Name));
-				m_VertexBuffers[Index] = Device.CreateBuffer(Desc);
+				VertexBuffers[Index] = Device.CreateBuffer(Desc);
 			}
 		};
 

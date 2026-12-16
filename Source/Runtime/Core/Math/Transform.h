@@ -14,150 +14,150 @@ public:
 		Identity();
 	}
 
-	Transform(const Vector3& Translation, const Vector3& Scalling, const Quaternion& Rotation)
-		: m_Translation(Translation)
-		, m_Scalling(Scalling)
-		, m_Rotation(Rotation)
+	Transform(const Vector3& InTranslation, const Vector3& InScalling, const Quaternion& InRotation)
+		: Translation(InTranslation)
+		, Scalling(InScalling)
+		, Rotation(InRotation)
 	{
 	}
 
 	inline void Identity()
 	{
-		m_Scalling = Vector3(1.0f);
-		m_Translation = Vector3(0.0f);
-		m_Rotation = Quaternion();
+		Scalling = Vector3(1.0f);
+		Translation = Vector3(0.0f);
+		Rotation = Quaternion();
 	}
 
-	inline Transform& SetTranslation(const Vector3& Translation)
+	inline Transform& SetTranslation(const Vector3& InTranslation)
 	{
-		m_Translation = Translation;
+		this->Translation = InTranslation;
 		return *this;
 	}
 
 	inline Transform& SetTranslation(const float X, const float Y, const float Z)
 	{
-		m_Translation = Vector3(X, Y, Z);
+		Translation = Vector3(X, Y, Z);
 		return *this;
 	}
 
 	inline Transform& SetTranslationX(const float X)
 	{
-		m_Translation.x = X;
+		Translation.x = X;
 		return *this;
 	}
 
 	inline Transform& SetTranslationY(const float Y)
 	{
-		m_Translation.y = Y;
+		Translation.y = Y;
 		return *this;
 	}
 
 	inline Transform& SetTranslationZ(const float Z)
 	{
-		m_Translation.x = Z;
+		Translation.x = Z;
 		return *this;
 	}
 
-	inline Vector3 GetTranslation() const { return m_Translation; }
+	inline Vector3 GetTranslation() const { return Translation; }
 
-	inline Transform& SetScale(const Vector3& Scalling)
+	inline Transform& SetScale(const Vector3& InScalling)
 	{
-		m_Scalling = Scalling;
+		this->Scalling = InScalling;
 		return *this;
 	}
 
 	inline Transform& SetScale(const float X, const float Y, const float Z)
 	{
-		m_Scalling = Vector3(X, Y, Z);
+		Scalling = Vector3(X, Y, Z);
 		return *this;
 	}
 
-	inline Transform& SetScale(const float Scalling)
+	inline Transform& SetScale(const float InScalling)
 	{
-		m_Scalling = Vector3(Scalling);
+		this->Scalling = Vector3(InScalling);
 		return *this;
 	}
 
-	inline Vector3 GetScalling() const { return m_Scalling; }
+	inline Vector3 GetScalling() const { return Scalling; }
 
 	inline Transform& SetRotationXAxis(const float Angle)
 	{
-		m_Rotation.RotationXAxis(Angle);
+		Rotation.RotationXAxis(Angle);
 		return *this;
 	}
 
 	inline Transform& SetRotationYAxis(const float Angle)
 	{
-		m_Rotation.RotationYAxis(Angle);
+		Rotation.RotationYAxis(Angle);
 		return *this;
 	}
 
 	inline Transform& SetRotationZAxis(const float Angle)
 	{
-		m_Rotation.RotationZAxis(Angle);
+		Rotation.RotationZAxis(Angle);
 		return *this;
 	}
 
 	inline Transform& SetRotationAxis(const Vector3& Axis, const float Angle)
 	{
-		m_Rotation.RotationAxis(Axis, Angle);
+		Rotation.RotationAxis(Axis, Angle);
 		return *this;
 	}
 
-	inline Transform& SetRotation(const Quaternion& Rotation)
+	inline Transform& SetRotation(const Quaternion& InRotation)
 	{
-		m_Rotation = Rotation;
+		this->Rotation = InRotation;
 		return *this;
 	}
 
 	inline Transform& SetRotation(const float X, const float Y, const float Z, const float W)
 	{
-		m_Rotation = Quaternion(X, Y, Z, W);
+		Rotation = Quaternion(X, Y, Z, W);
 		return *this;
 	}
 
-	inline Transform& SetRotation(const Vector3& Rotation)
+	inline Transform& SetRotation(const Vector3& InRotation)
 	{
-		m_Rotation.RotationXAxis(Rotation.x);
-		m_Rotation.RotationYAxis(Rotation.y);
-		m_Rotation.RotationZAxis(Rotation.z);
+		this->Rotation.RotationXAxis(InRotation.x);
+		this->Rotation.RotationYAxis(InRotation.y);
+		this->Rotation.RotationZAxis(InRotation.z);
 		return *this;
 	}
 
 	inline Transform& SetRotation(const float X, const float Y, const float Z)
 	{
-		m_Rotation.RotationXAxis(X);
-		m_Rotation.RotationYAxis(Y);
-		m_Rotation.RotationZAxis(Z);
+		Rotation.RotationXAxis(X);
+		Rotation.RotationYAxis(Y);
+		Rotation.RotationZAxis(Z);
 		return *this;
 	}
 
-	inline Quaternion GetRotation() const { return m_Rotation; }
+	inline Quaternion GetRotation() const { return Rotation; }
 
 	inline Matrix GetMatrix() const
 	{
-		return Matrix::Scaling(m_Scalling) * m_Rotation.GetRotationMatrix() * Matrix::Translation(m_Translation);
+		return Matrix::Scaling(Scalling) * Rotation.GetRotationMatrix() * Matrix::Translation(Translation);
 	}
 
 	inline void SetMatrix(const Matrix& InMatrix)
 	{
-		InMatrix.Decompose(m_Translation, m_Scalling, m_Rotation);
+		InMatrix.Decompose(Translation, Scalling, Rotation);
 	}
 
 	template<class Archive>
 	void serialize(Archive& Ar)
 	{
 		Ar(
-			CEREAL_NVP(m_Translation),
-			CEREAL_NVP(m_Scalling),
-			CEREAL_NVP(m_Rotation)
+			CEREAL_NVP(Translation),
+			CEREAL_NVP(Scalling),
+			CEREAL_NVP(Rotation)
 		);
 	}
 protected:
 private:
-	Vector3 m_Translation;
-	Vector3 m_Scalling;
-	Quaternion m_Rotation;
+	Vector3 Translation;
+	Vector3 Scalling;
+	Quaternion Rotation;
 };
 
 NAMESPACE_END(Math)

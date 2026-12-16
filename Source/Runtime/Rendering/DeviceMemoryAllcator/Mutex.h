@@ -45,15 +45,15 @@ namespace DMA
 	public:
 		RWMutexShared() = default;
 
-		DMA_FORCE_INLINE void LockRead() { m_Mutex.lock_shared(); }
-		DMA_FORCE_INLINE void UnlockRead() { m_Mutex.unlock_shared(); }
-		DMA_FORCE_INLINE bool TryLockRead() { return m_Mutex.try_lock_shared(); }
+		DMA_FORCE_INLINE void LockRead() { Mutex.lock_shared(); }
+		DMA_FORCE_INLINE void UnlockRead() { Mutex.unlock_shared(); }
+		DMA_FORCE_INLINE bool TryLockRead() { return Mutex.try_lock_shared(); }
 
-		DMA_FORCE_INLINE void LockWrite() { m_Mutex.lock(); }
-		DMA_FORCE_INLINE void UnlockWrite() { m_Mutex.unlock(); }
-		DMA_FORCE_INLINE bool TryLockWrite() { return m_Mutex.try_lock(); }
+		DMA_FORCE_INLINE void LockWrite() { Mutex.lock(); }
+		DMA_FORCE_INLINE void UnlockWrite() { Mutex.unlock(); }
+		DMA_FORCE_INLINE bool TryLockWrite() { return Mutex.try_lock(); }
 	private:
-		std::shared_mutex m_Mutex;
+		std::shared_mutex Mutex;
 	};
 
 	using RWMutex = RWMutexShared;
@@ -62,17 +62,17 @@ namespace DMA
 	{
 		DMA_NO_COPY_NO_MOVE(RWMutexSlim);
 	public:
-		RWMutexSlim() { InitializeSRWLock(&m_Lock); }
+		RWMutexSlim() { InitializeSRWLock(&Lock); }
 
-		DMA_FORCE_INLINE void LockRead() { AcquireSRWLockShared(&m_Lock); }
-		DMA_FORCE_INLINE void UnlockRead() { ReleaseSRWLockShared(&m_Lock); }
-		DMA_FORCE_INLINE bool TryLockRead() { return TryAcquireSRWLockShared(&m_Lock); }
+		DMA_FORCE_INLINE void LockRead() { AcquireSRWLockShared(&Lock); }
+		DMA_FORCE_INLINE void UnlockRead() { ReleaseSRWLockShared(&Lock); }
+		DMA_FORCE_INLINE bool TryLockRead() { return TryAcquireSRWLockShared(&Lock); }
 
-		DMA_FORCE_INLINE void LockWrite() { AcquireSRWLockExclusive(&m_Lock); }
-		DMA_FORCE_INLINE void UnlockWrite() { ReleaseSRWLockExclusive(&m_Lock); }
-		DMA_FORCE_INLINE bool TryLockWrite() { return TryAcquireSRWLockExclusive(&m_Lock); }
+		DMA_FORCE_INLINE void LockWrite() { AcquireSRWLockExclusive(&Lock); }
+		DMA_FORCE_INLINE void UnlockWrite() { ReleaseSRWLockExclusive(&Lock); }
+		DMA_FORCE_INLINE bool TryLockWrite() { return TryAcquireSRWLockExclusive(&Lock); }
 	private:
-		SRWLOCK m_Lock;
+		SRWLOCK Lock;
 	};
 
 	using RWMutex = RWMutexSlim;
@@ -83,15 +83,15 @@ namespace DMA
 	public:
 		RWMutexDefault() = default;
 
-		DMA_FORCE_INLINE void LockRead() { m_Mutex.lock(); }
-		DMA_FORCE_INLINE void UnlockRead() { m_Mutex.unlock(); }
-		DMA_FORCE_INLINE bool TryLockRead() { return m_Mutex.try_lock(); }
+		DMA_FORCE_INLINE void LockRead() { Mutex.lock(); }
+		DMA_FORCE_INLINE void UnlockRead() { Mutex.unlock(); }
+		DMA_FORCE_INLINE bool TryLockRead() { return Mutex.try_lock(); }
 
-		DMA_FORCE_INLINE void LockWrite() { m_Mutex.lock(); }
-		DMA_FORCE_INLINE void UnlockWrite() { m_Mutex.unlock(); }
-		DMA_FORCE_INLINE bool TryLockWrite() { return m_Mutex.try_lock(); }
+		DMA_FORCE_INLINE void LockWrite() { Mutex.lock(); }
+		DMA_FORCE_INLINE void UnlockWrite() { Mutex.unlock(); }
+		DMA_FORCE_INLINE bool TryLockWrite() { return Mutex.try_lock(); }
 	private:
-		std::mutex m_Mutex;
+		std::mutex Mutex;
 	};
 
 	using RWMutex = RWMutexDefault;

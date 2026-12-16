@@ -13,23 +13,23 @@ public:
 
 	inline const Ref<ID3D11UnorderedAccessView> &GetScanUAV0() const
 	{
-		assert(m_Res.UAV_Scan0.Valid());
+		assert(Res.UAV_Scan0.Valid());
 
-		return m_Res.UAV_Scan0;
+		return Res.UAV_Scan0;
 	}
 
 	inline const Ref<ID3D11Buffer> &GetScanBuf0() const 
 	{
-		assert(m_Res.UOB_ScanBuf0.Valid());
+		assert(Res.UOB_ScanBuf0.Valid());
 
-		return m_Res.UOB_ScanBuf0;
+		return Res.UOB_ScanBuf0;
 	}
 
 	inline const Ref<ID3D11ShaderResourceView> &GetScanSRV0() const
 	{
-		assert(m_Res.SRV_Scan0.Valid());
+		assert(Res.SRV_Scan0.Valid());
 
-		return m_Res.SRV_Scan0;
+		return Res.SRV_Scan0;
 	}
 protected:
 private:
@@ -51,5 +51,5 @@ private:
 		Ref<ID3D11UnorderedAccessView> UAV_Aux;
 		Ref<ID3D11UnorderedAccessView> UAV_Scan0;
 		Ref<ID3D11UnorderedAccessView> UAV_Scan1;
-	}m_Res;
+	}Res;
 };

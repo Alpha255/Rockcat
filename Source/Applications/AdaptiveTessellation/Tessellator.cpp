@@ -40,41 +40,41 @@ void Tessellator::CreateLookupTable()
 	{
 		for (uint32_t j = 0U; j <= halfFactor; ++j)
 		{
-			m_InsidePointIndex[i][j][0] = (0 == j ? 0 : (finalPointPosTable[j] < (int32_t)i));
+			InsidePointIndex[i][j][0] = (0 == j ? 0 : (finalPointPosTable[j] < (int32_t)i));
 
-			m_OutsidePointIndex[i][j][0] = (finalPointPosTable[j] < (int32_t)i);
+			OutsidePointIndex[i][j][0] = (finalPointPosTable[j] < (int32_t)i);
 		}
 
-		m_InsidePointIndex[i][halfFactor + 1][0] = 0;
-		m_OutsidePointIndex[i][halfFactor + 1][0] = 0;
+		InsidePointIndex[i][halfFactor + 1][0] = 0;
+		OutsidePointIndex[i][halfFactor + 1][0] = 0;
 
 		for (uint32_t k = 0; k <= halfFactor + 1; ++k)
 		{
-			m_InsidePointIndex[i][k][1] = (0 == k ? 0 : (m_InsidePointIndex[i][k - 1][0] + m_InsidePointIndex[i][k - 1][1]));
+			InsidePointIndex[i][k][1] = (0 == k ? 0 : (InsidePointIndex[i][k - 1][0] + InsidePointIndex[i][k - 1][1]));
 
-			m_OutsidePointIndex[i][k][1] = (0 == k ? 0 : (m_OutsidePointIndex[i][k - 1][0] + m_OutsidePointIndex[i][k - 1][1]));
+			OutsidePointIndex[i][k][1] = (0 == k ? 0 : (OutsidePointIndex[i][k - 1][0] + OutsidePointIndex[i][k - 1][1]));
 
-			if (m_InsidePointIndex[i][k][0])
+			if (InsidePointIndex[i][k][0])
 			{
-				m_InsidePointIndex[i][m_InsidePointIndex[i][k][1]][2] = k;
+				InsidePointIndex[i][InsidePointIndex[i][k][1]][2] = k;
 			}
 
-			if (m_OutsidePointIndex[i][k][0])
+			if (OutsidePointIndex[i][k][0])
 			{
-				m_OutsidePointIndex[i][m_OutsidePointIndex[i][k][1]][2] = k;
+				OutsidePointIndex[i][OutsidePointIndex[i][k][1]][2] = k;
 			}
 		}
 
 		for (int32_t m = halfFactor; m >= 0; --m)
 		{
-			if (m_InsidePointIndex[i][m][0])
+			if (InsidePointIndex[i][m][0])
 			{
-				m_InsidePointIndex[i][m_InsidePointIndex[i][halfFactor + 1][1] - m_InsidePointIndex[i][m + 1][1]][3] = m;
+				InsidePointIndex[i][InsidePointIndex[i][halfFactor + 1][1] - InsidePointIndex[i][m + 1][1]][3] = m;
 			}
 
-			if (m_OutsidePointIndex[i][m][0])
+			if (OutsidePointIndex[i][m][0])
 			{
-				m_OutsidePointIndex[i][m_OutsidePointIndex[i][halfFactor + 1][1] - m_OutsidePointIndex[i][m + 1][1]][3] = m;
+				OutsidePointIndex[i][OutsidePointIndex[i][halfFactor + 1][1] - OutsidePointIndex[i][m + 1][1]][3] = m;
 			}
 		}
 	}
@@ -84,18 +84,18 @@ void Tessellator::CreateResource(uint32_t vertexCount, ID3D11Buffer *pVertexBuf)
 {
 	assert(g_Renderer && pVertexBuf);
 
-	g_Renderer->CreateComputeShader(m_Res.CS_EdgeFactor, "Tessellator_EdgeFactor.hlsl", "Func_EdgeFactor");
+	g_Renderer->CreateComputeShader(Res.CS_EdgeFactor, "Tessellator_EdgeFactor.hlsl", "Func_EdgeFactor");
 
-	g_Renderer->CreateComputeShader(m_Res.CS_ScatterVertexTriID_IndexID, "Tessellator_ScatterID.hlsl", "Func_ScatterVertexTriID_IndexID");
-	g_Renderer->CreateComputeShader(m_Res.CS_ScatterIndexTriID_IndexID, "Tessellator_ScatterID.hlsl", "Func_ScatterIndexTriID_IndexID");
+	g_Renderer->CreateComputeShader(Res.CS_ScatterVertexTriID_IndexID, "Tessellator_ScatterID.hlsl", "Func_ScatterVertexTriID_IndexID");
+	g_Renderer->CreateComputeShader(Res.CS_ScatterIndexTriID_IndexID, "Tessellator_ScatterID.hlsl", "Func_ScatterIndexTriID_IndexID");
 
-	g_Renderer->CreateComputeShader(m_Res.CS_NumVI, "Tessellator_NumVI.hlsl", "Func_NumVI");
+	g_Renderer->CreateComputeShader(Res.CS_NumVI, "Tessellator_NumVI.hlsl", "Func_NumVI");
 
-	g_Renderer->CreateComputeShader(m_Res.CS_TessVertex, "Tessellator_TessVertex.hlsl", "Func_TessVertex");
+	g_Renderer->CreateComputeShader(Res.CS_TessVertex, "Tessellator_TessVertex.hlsl", "Func_TessVertex");
 
-	g_Renderer->CreateComputeShader(m_Res.CS_TessIndex, "Tessellator_TessIndex.hlsl", "Func_TessIndex");
+	g_Renderer->CreateComputeShader(Res.CS_TessIndex, "Tessellator_TessIndex.hlsl", "Func_TessIndex");
 
-	static const size_t s_LUTSize = (sizeof(m_InsidePointIndex) + sizeof(m_OutsidePointIndex)) / sizeof(int32_t);
+	static const size_t s_LUTSize = (sizeof(InsidePointIndex) + sizeof(OutsidePointIndex)) / sizeof(int32_t);
 	struct ConstantsBuf
 	{
 		int32_t LUT[s_LUTSize] = { 0 };
@@ -107,26 +107,26 @@ void Tessellator::CreateResource(uint32_t vertexCount, ID3D11Buffer *pVertexBuf)
 	};
 
 	ConstantsBuf cbuf;
-	memcpy(cbuf.LUT, m_InsidePointIndex, sizeof(m_InsidePointIndex));
-	memcpy(cbuf.LUT + sizeof(m_InsidePointIndex) / sizeof(int32_t), m_OutsidePointIndex, sizeof(m_OutsidePointIndex));
-	cbuf.PartitionMode = (uint32_t)m_ptMode;
+	memcpy(cbuf.LUT, InsidePointIndex, sizeof(InsidePointIndex));
+	memcpy(cbuf.LUT + sizeof(InsidePointIndex) / sizeof(int32_t), OutsidePointIndex, sizeof(OutsidePointIndex));
+	cbuf.PartitionMode = (uint32_t)ptMode;
 
-	g_Renderer->CreateConstantBuffer(m_Res.CB_LookupTable, sizeof(ConstantsBuf), D3D11_USAGE_IMMUTABLE, &cbuf);
+	g_Renderer->CreateConstantBuffer(Res.CB_LookupTable, sizeof(ConstantsBuf), D3D11_USAGE_IMMUTABLE, &cbuf);
 
-	g_Renderer->CreateConstantBuffer(m_Res.CB_EdgeFactor, sizeof(CB_EdgeFactor), D3D11_USAGE_DEFAULT, nullptr);
+	g_Renderer->CreateConstantBuffer(Res.CB_EdgeFactor, sizeof(CB_EdgeFactor), D3D11_USAGE_DEFAULT, nullptr);
 
-	g_Renderer->CreateConstantBuffer(m_Res.CB_Tess, sizeof(uint32_t) * 4, D3D11_USAGE_DEFAULT, nullptr);
+	g_Renderer->CreateConstantBuffer(Res.CB_Tess, sizeof(uint32_t) * 4, D3D11_USAGE_DEFAULT, nullptr);
 
-	g_Renderer->CreateReadOnlyBuffer(m_Res.CB_ReadBackBuf, sizeof(uint32_t) * 2, nullptr, D3D11_CPU_ACCESS_READ);
+	g_Renderer->CreateReadOnlyBuffer(Res.CB_ReadBackBuf, sizeof(uint32_t) * 2, nullptr, D3D11_CPU_ACCESS_READ);
 
-	g_Renderer->CreateShaderResourceView(m_Res.SRV_VB_Src, pVertexBuf, DXGI_FORMAT_R32G32B32A32_FLOAT, D3D11_SRV_DIMENSION_BUFFER, 0U, vertexCount);
+	g_Renderer->CreateShaderResourceView(Res.SRV_VB_Src, pVertexBuf, DXGI_FORMAT_R32G32B32A32_FLOAT, D3D11_SRV_DIMENSION_BUFFER, 0U, vertexCount);
 
 	Ref<ID3D11Buffer> edgeFactor;
 	g_Renderer->CreateUnorderedAccessBuffer(edgeFactor, sizeof(float) * vertexCount / 3U * 4U, 
 		D3D11_USAGE_DEFAULT, D3D11_RESOURCE_MISC_BUFFER_STRUCTURED, sizeof(float) * 4);
-	g_Renderer->CreateShaderResourceView(m_Res.SRV_EdgeFactor, edgeFactor.Ptr(),
+	g_Renderer->CreateShaderResourceView(Res.SRV_EdgeFactor, edgeFactor.Ptr(),
 		DXGI_FORMAT_UNKNOWN, D3D11_SRV_DIMENSION_BUFFER, 0U, vertexCount / 3);
-	g_Renderer->CreateUnorderedAccessView(m_Res.UAV_EdgeFactor, edgeFactor.Ptr(),
+	g_Renderer->CreateUnorderedAccessView(Res.UAV_EdgeFactor, edgeFactor.Ptr(),
 		DXGI_FORMAT_UNKNOWN, D3D11_UAV_DIMENSION_BUFFER, 0U, vertexCount / 3);
 }
 
@@ -196,53 +196,53 @@ bool Tessellator::DoTessellationByEdge(const Camera &cam)
 	{
 		CB_EdgeFactor cbuf;
 		cbuf.WVP = cam.GetWorldMatrix() * cam.GetViewMatrix() * cam.GetProjMatrix();
-		cbuf.PartitioningMode = m_ptMode;
-		cbuf.TessEdgeLenScale = m_EdgeLenScale;
-		cbuf.TriCount = m_SrcVertexCount / 3U;
+		cbuf.PartitioningMode = ptMode;
+		cbuf.TessEdgeLenScale = EdgeLenScale;
+		cbuf.TriCount = SrcVertexCount / 3U;
 
-		ID3D11ShaderResourceView *ppSRV[1] = { m_Res.SRV_VB_Src.Ptr() };
+		ID3D11ShaderResourceView *ppSRV[1] = { Res.SRV_VB_Src.Ptr() };
 		ExeComputeShader(
-			m_Res.CS_EdgeFactor,
+			Res.CS_EdgeFactor,
 			1U,
 			ppSRV,
 			s_NullBuffer,
-			m_Res.CB_EdgeFactor,
+			Res.CB_EdgeFactor,
 			sizeof(CB_EdgeFactor),
 			&cbuf,
-			m_Res.UAV_EdgeFactor,
-			(uint32_t)ceilf(m_SrcVertexCount / 3.0f / 128.0f),
+			Res.UAV_EdgeFactor,
+			(uint32_t)ceilf(SrcVertexCount / 3.0f / 128.0f),
 			1U,
 			1U);
 	}
 
 	/// How many vertices/indices are needed for the tessellated mesh?
 	{
-		uint32_t cbuf[4] = { m_SrcVertexCount / 3U, 0U, 0U, 0U };
-		ID3D11ShaderResourceView *ppSRV[1] = { m_Res.SRV_EdgeFactor.Ptr() };
+		uint32_t cbuf[4] = { SrcVertexCount / 3U, 0U, 0U, 0U };
+		ID3D11ShaderResourceView *ppSRV[1] = { Res.SRV_EdgeFactor.Ptr() };
 		ExeComputeShader(
-			m_Res.CS_NumVI,
+			Res.CS_NumVI,
 			1U,
 			ppSRV,
-			m_Res.CB_LookupTable,
-			m_Res.CB_Tess,
+			Res.CB_LookupTable,
+			Res.CB_Tess,
 			sizeof(uint32_t) * 4U,
 			cbuf,
-			m_Scanner.GetScanUAV0(),
-			(uint32_t)ceilf(m_SrcVertexCount / 3.0f / 128.0f),
+			ScannerImpl.GetScanUAV0(),
+			(uint32_t)ceilf(SrcVertexCount / 3.0f / 128.0f),
 			1U,
 			1U);
-		m_Scanner.Scan(m_SrcVertexCount / 3U);
+		ScannerImpl.Scan(SrcVertexCount / 3U);
 
 		/// Read back the number of vertices/indices for tessellation output
 		uint32_t copyBuf[2] = { 0U };
 		::RECT srcRect =
 		{
-			(long)(sizeof(uint32_t) * 2L * m_SrcVertexCount / 3L - sizeof(uint32_t) * 2L),
+			(long)(sizeof(uint32_t) * 2L * SrcVertexCount / 3L - sizeof(uint32_t) * 2L),
 			0L,
-			(long)(sizeof(uint32_t) * 2L * m_SrcVertexCount / 3L),
+			(long)(sizeof(uint32_t) * 2L * SrcVertexCount / 3L),
 			1L
 		};
-		g_Renderer->CopyBuffer(m_Res.CB_ReadBackBuf.Ptr(), m_Scanner.GetScanBuf0().Ptr(), copyBuf, sizeof(uint32_t) * 2U, srcRect);
+			g_Renderer->CopyBuffer(Res.CB_ReadBackBuf.Ptr(), ScannerImpl.GetScanBuf0().Ptr(), copyBuf, sizeof(uint32_t) * 2U, srcRect);
 		tessedVertexCount = copyBuf[0];
 		tessedIndexCount = copyBuf[1];
 	}
@@ -260,89 +260,89 @@ bool Tessellator::DoTessellationByEdge(const Camera &cam)
 	static Ref<ID3D11UnorderedAccessView> NullUAV;
 
 	{
-		if (!m_Res.VB_Scatter.Valid() || m_CachedTessedVertexCount < tessedVertexCount)
+		if (!Res.VB_Scatter.Valid() || CachedTessedVertexCount < tessedVertexCount)
 		{
-			m_Res.VB_Scatter = NullBuf;
-			m_Res.SRV_VB_Scatter = NullSRV;
-			m_Res.UAV_VB_Scatter = NullUAV;
+			Res.VB_Scatter = NullBuf;
+			Res.SRV_VB_Scatter = NullSRV;
+			Res.UAV_VB_Scatter = NullUAV;
 
-			m_Res.VB_Tessed = NullBuf;
-			m_Res.SRV_VB_Tessed = NullSRV;
-			m_Res.UAV_VB_Tessed = NullUAV;
+			Res.VB_Tessed = NullBuf;
+			Res.SRV_VB_Tessed = NullSRV;
+			Res.UAV_VB_Tessed = NullUAV;
 
-			g_Renderer->CreateUnorderedAccessBuffer(m_Res.VB_Scatter, sizeof(uint32_t) * 2U * tessedVertexCount,
+			g_Renderer->CreateUnorderedAccessBuffer(Res.VB_Scatter, sizeof(uint32_t) * 2U * tessedVertexCount,
 				D3D11_USAGE_DEFAULT, D3D11_RESOURCE_MISC_BUFFER_STRUCTURED, sizeof(uint32_t) * 2U);
-			g_Renderer->CreateShaderResourceView(m_Res.SRV_VB_Scatter, m_Res.VB_Scatter.Ptr(), DXGI_FORMAT_UNKNOWN,
+			g_Renderer->CreateShaderResourceView(Res.SRV_VB_Scatter, Res.VB_Scatter.Ptr(), DXGI_FORMAT_UNKNOWN,
 				D3D11_SRV_DIMENSION_BUFFER, 0U, tessedVertexCount);
-			g_Renderer->CreateUnorderedAccessView(m_Res.UAV_VB_Scatter, m_Res.VB_Scatter.Ptr(), DXGI_FORMAT_UNKNOWN,
+			g_Renderer->CreateUnorderedAccessView(Res.UAV_VB_Scatter, Res.VB_Scatter.Ptr(), DXGI_FORMAT_UNKNOWN,
 				D3D11_UAV_DIMENSION_BUFFER, 0U, tessedVertexCount);
 
 			/// Create the output tessellated vertices buffer
-			g_Renderer->CreateUnorderedAccessBuffer(m_Res.VB_Tessed, sizeof(float) * 3U * tessedVertexCount,
+			g_Renderer->CreateUnorderedAccessBuffer(Res.VB_Tessed, sizeof(float) * 3U * tessedVertexCount,
 				D3D11_USAGE_DEFAULT, D3D11_RESOURCE_MISC_BUFFER_STRUCTURED, sizeof(float) * 3U);
-			g_Renderer->CreateShaderResourceView(m_Res.SRV_VB_Tessed, m_Res.VB_Tessed.Ptr(), DXGI_FORMAT_UNKNOWN,
+			g_Renderer->CreateShaderResourceView(Res.SRV_VB_Tessed, Res.VB_Tessed.Ptr(), DXGI_FORMAT_UNKNOWN,
 				D3D11_SRV_DIMENSION_BUFFER, 0U, tessedVertexCount);
-			g_Renderer->CreateUnorderedAccessView(m_Res.UAV_VB_Tessed, m_Res.VB_Tessed.Ptr(), DXGI_FORMAT_UNKNOWN,
+			g_Renderer->CreateUnorderedAccessView(Res.UAV_VB_Tessed, Res.VB_Tessed.Ptr(), DXGI_FORMAT_UNKNOWN,
 				D3D11_UAV_DIMENSION_BUFFER, 0U, tessedVertexCount);
 
-			m_CachedTessedVertexCount = tessedVertexCount;
+			CachedTessedVertexCount = tessedVertexCount;
 		}
 	}
 
 	{
-		if (!m_Res.IB_Tessed.Valid() || m_CachedTessedIndexCount < tessedIndexCount)
+		if (!Res.IB_Tessed.Valid() || CachedTessedIndexCount < tessedIndexCount)
 		{
-			m_Res.IB_Scatter = NullBuf;
-			m_Res.SRV_IB_Scatter = NullSRV;
-			m_Res.UAV_IB_Scatter = NullUAV;
+			Res.IB_Scatter = NullBuf;
+			Res.SRV_IB_Scatter = NullSRV;
+			Res.UAV_IB_Scatter = NullUAV;
 
-			m_Res.IB_Tessed = NullBuf;
-			m_Res.UAV_IB_Tessed = NullUAV;
+			Res.IB_Tessed = NullBuf;
+			Res.UAV_IB_Tessed = NullUAV;
 
-			g_Renderer->CreateUnorderedAccessBuffer(m_Res.IB_Scatter, sizeof(uint32_t) * 2U * tessedIndexCount,
+			g_Renderer->CreateUnorderedAccessBuffer(Res.IB_Scatter, sizeof(uint32_t) * 2U * tessedIndexCount,
 				D3D11_USAGE_DEFAULT, D3D11_RESOURCE_MISC_BUFFER_STRUCTURED, sizeof(uint32_t) * 2U);
-			g_Renderer->CreateShaderResourceView(m_Res.SRV_IB_Scatter, m_Res.IB_Scatter.Ptr(),
+			g_Renderer->CreateShaderResourceView(Res.SRV_IB_Scatter, Res.IB_Scatter.Ptr(),
 				DXGI_FORMAT_UNKNOWN, D3D11_SRV_DIMENSION_BUFFER, 0U, tessedIndexCount);
-			g_Renderer->CreateUnorderedAccessView(m_Res.UAV_IB_Scatter, m_Res.IB_Scatter.Ptr(),
+			g_Renderer->CreateUnorderedAccessView(Res.UAV_IB_Scatter, Res.IB_Scatter.Ptr(),
 				DXGI_FORMAT_UNKNOWN, D3D11_UAV_DIMENSION_BUFFER, 0U, tessedIndexCount);
 
 			/// Generate the output tessellated indices buffer
-			g_Renderer->CreateUnorderedAccessBuffer(m_Res.IB_Tessed, sizeof(uint32_t) * tessedIndexCount,
+			g_Renderer->CreateUnorderedAccessBuffer(Res.IB_Tessed, sizeof(uint32_t) * tessedIndexCount,
 				D3D11_USAGE_DEFAULT, D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS, sizeof(uint32_t) * 2, D3D11_BIND_INDEX_BUFFER);
-			g_Renderer->CreateUnorderedAccessView(m_Res.UAV_IB_Tessed, m_Res.IB_Tessed.Ptr(),
+			g_Renderer->CreateUnorderedAccessView(Res.UAV_IB_Tessed, Res.IB_Tessed.Ptr(),
 				DXGI_FORMAT_R32_TYPELESS, D3D11_UAV_DIMENSION_BUFFER, 0U, tessedIndexCount, D3D11_BUFFER_UAV_FLAG_RAW);
 
-			m_CachedTessedIndexCount = tessedIndexCount;
+			CachedTessedIndexCount = tessedIndexCount;
 		}
 	}
 
 	/// Scatter TriID, IndexID
 	{
-		uint32_t cbuf[4] = { m_SrcVertexCount / 3U, 0U, 0U, 0U };
-		ID3D11ShaderResourceView *ppSRV[1] = { m_Scanner.GetScanSRV0().Ptr() };
+		uint32_t cbuf[4] = { SrcVertexCount / 3U, 0U, 0U, 0U };
+		ID3D11ShaderResourceView *ppSRV[1] = { ScannerImpl.GetScanSRV0().Ptr() };
 		ExeComputeShader(
-			m_Res.CS_ScatterVertexTriID_IndexID,
+			Res.CS_ScatterVertexTriID_IndexID,
 			1U,
 			ppSRV,
 			s_NullBuffer,
-			m_Res.CB_Tess,
+			Res.CB_Tess,
 			sizeof(uint32_t) * 4U,
 			cbuf,
-			m_Res.UAV_VB_Scatter,
-			(uint32_t)(ceilf(m_SrcVertexCount / 3U / 128.0f)),
+			Res.UAV_VB_Scatter,
+			(uint32_t)(ceilf(SrcVertexCount / 3U / 128.0f)),
 			1U,
 			1U);
 
 		ExeComputeShader(
-			m_Res.CS_ScatterIndexTriID_IndexID,
+			Res.CS_ScatterIndexTriID_IndexID,
 			1U,
 			ppSRV,
 			s_NullBuffer,
-			m_Res.CB_Tess,
+			Res.CB_Tess,
 			sizeof(uint32_t) * 4U,
 			cbuf,
-			m_Res.UAV_IB_Scatter,
-			(uint32_t)(ceilf(m_SrcVertexCount / 3U / 128.0f)),
+			Res.UAV_IB_Scatter,
+			(uint32_t)(ceilf(SrcVertexCount / 3U / 128.0f)),
 			1U,
 			1U);
 	}
@@ -350,16 +350,16 @@ bool Tessellator::DoTessellationByEdge(const Camera &cam)
 	/// Tessellate vertex
 	{
 		uint32_t cbuf[4] = { tessedVertexCount, 0U, 0U, 0U };
-		ID3D11ShaderResourceView *ppSRV[2] = { m_Res.SRV_VB_Scatter.Ptr(), m_Res.SRV_EdgeFactor.Ptr() };
+		ID3D11ShaderResourceView *ppSRV[2] = { Res.SRV_VB_Scatter.Ptr(), Res.SRV_EdgeFactor.Ptr() };
 		ExeComputeShader(
-			m_Res.CS_TessVertex,
+			Res.CS_TessVertex,
 			2U,
 			ppSRV,
-			m_Res.CB_LookupTable,
-			m_Res.CB_Tess,
+			Res.CB_LookupTable,
+			Res.CB_Tess,
 			sizeof(uint32_t) * 4U,
 			cbuf,
-			m_Res.UAV_VB_Tessed,
+			Res.UAV_VB_Tessed,
 			(uint32_t)(ceilf(tessedVertexCount / 128.0f)),
 			1U,
 			1U);
@@ -368,16 +368,16 @@ bool Tessellator::DoTessellationByEdge(const Camera &cam)
 	/// Tessellate indices
 	{
 		uint32_t cbuf[4] = { tessedIndexCount, 0U, 0U, 0U };
-		ID3D11ShaderResourceView *ppSRV[3] = { m_Res.SRV_IB_Scatter.Ptr(), m_Res.SRV_EdgeFactor.Ptr(), m_Scanner.GetScanSRV0().Ptr() };
+		ID3D11ShaderResourceView *ppSRV[3] = { Res.SRV_IB_Scatter.Ptr(), Res.SRV_EdgeFactor.Ptr(), ScannerImpl.GetScanSRV0().Ptr() };
 		ExeComputeShader(
-			m_Res.CS_TessIndex,
+			Res.CS_TessIndex,
 			3U,
 			ppSRV,
-			m_Res.CB_LookupTable,
-			m_Res.CB_Tess,
+			Res.CB_LookupTable,
+			Res.CB_Tess,
 			sizeof(uint32_t) * 4U,
 			cbuf,
-			m_Res.UAV_IB_Tessed,
+			Res.UAV_IB_Tessed,
 			(uint32_t)(ceilf(tessedIndexCount / 128.0f)),
 			1U,
 			1U);

@@ -21,13 +21,13 @@ ImGuiEditor::ImGuiEditor(uint32_t AppWindowWidth, uint32_t AppWindowHeight, std:
     IO.ConfigWindowsMoveFromTitleBarOnly = true;
     //io.ConfigDockingTransparentPayload = true;
 	
-	m_Configs = ImGuiConfiguration::Load(Paths::ConfigPath() / "EditorSettings.json");
+	Configs = ImGuiConfiguration::Load(Paths::ConfigPath() / "EditorSettings.json");
     
     auto LogPanel = std::make_shared<LogConsolePanel>();
     SpdLogging::Get().RegisterRedirector(LogPanel);
-    m_Panels.emplace_back(LogPanel);
+    Panels.emplace_back(LogPanel);
 
-    m_Panels.emplace_back(std::make_shared<SceneViewPanel>(std::move(ViewportRenderer)));
+    Panels.emplace_back(std::make_shared<SceneViewPanel>(std::move(ViewportRenderer)));
 
     auto AssetBrowser = std::make_shared<AssetBrowserPanel>();
     auto Inspector = std::make_shared<InspectorPanel>();
@@ -35,13 +35,13 @@ ImGuiEditor::ImGuiEditor(uint32_t AppWindowWidth, uint32_t AppWindowHeight, std:
     {
         Inspector->InspectAsset(Path);
     });
-    m_Panels.emplace_back(AssetBrowser);
-    m_Panels.emplace_back(Inspector);
+    Panels.emplace_back(AssetBrowser);
+    Panels.emplace_back(Inspector);
 }
 
 bool ImGuiEditor::SetDisplayScale(float DisplayScale)
 {
-	return m_Configs ? m_Configs->SetDisplayScale(DisplayScale) : false;
+	return Configs ? Configs->SetDisplayScale(DisplayScale) : false;
 }
 
 void ImGuiEditor::Draw()
@@ -49,17 +49,17 @@ void ImGuiEditor::Draw()
     DrawMenuBar();
     
     {
-        ScopedDockSpace DockPanels("ImGuiEditorPanels", m_Panels);
+        ScopedDockSpace DockPanels("ImGuiEditorPanels", Panels);
         IMGUI_SCOPED_STYLE(ImGuiStyleVar_WindowPadding, Math::Vector2(0.0f, 2.0f));
-        for (auto& Panel : m_Panels)
+        for (auto& Panel : Panels)
         {
             Panel->Draw();
         }
     }
 
-    if (m_ShowThemeEditor)
+    if (ShowThemeEditor)
     {
-        auto CurrentTheme = m_Configs->GetTheme();
+        auto CurrentTheme = Configs->GetTheme();
         if (ImGui::Begin(CurrentTheme->Name.c_str()))
         {
             ImGui::ShowStyleEditor(CurrentTheme);
@@ -78,7 +78,7 @@ void ImGuiEditor::DrawMenuBar()
             {
             }
 
-            if (ImGui::BeginMenuWithStress("Open R^ecent", !m_RecentScenes.empty()))
+            if (ImGui::BeginMenuWithStress("Open R^ecent", !RecentScenes.empty()))
             {
             }
 
@@ -105,19 +105,19 @@ void ImGuiEditor::DrawMenuBar()
         {
             if (ImGui::BeginMenu("Theme"))
             {
-                auto CurrentTheme = m_Configs->GetTheme();
+                auto CurrentTheme = Configs->GetTheme();
 
-                for (auto& [Name, Theme] : m_Configs->GetThemes())
+                for (auto& [Name, Theme] : Configs->GetThemes())
                 {
                     if (ImGui::MenuItem(Name.c_str(), nullptr, CurrentTheme && CurrentTheme->Name == Name))
                     {
-                        m_Configs->SetTheme(Name);
+                        Configs->SetTheme(Name);
                     }
                 }
 
                 if (ImGui::MenuItem("ThemeEditor") && CurrentTheme)
                 {
-                    m_ShowThemeEditor = true;
+                    ShowThemeEditor = true;
                 }
 
                 ImGui::EndMenu();

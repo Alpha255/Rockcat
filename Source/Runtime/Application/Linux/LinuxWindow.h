@@ -48,15 +48,15 @@ public:
 	/// the Windows side has no implementation to compare against.
 	float GetDpiScale() const override final;
 
-	inline xcb_connection_t* GetConnection() const { return m_XcbHandle.Connection; }
+	inline xcb_connection_t* GetConnection() const { return XcbHandle.Connection; }
 
-	inline const LinuxWindowHandle& GetXcbHandle() const { return m_XcbHandle; }
+	inline const LinuxWindowHandle& GetXcbHandle() const { return XcbHandle; }
 
 	/// Atoms the event loop has to compare against when it verifies a client message: the close
 	/// button arrives as WM_PROTOCOLS carrying WM_DELETE_WINDOW, both of which are just numbers.
-	inline xcb_atom_t GetWmProtocolsAtom() const { return m_WmProtocols; }
+	inline xcb_atom_t GetWmProtocolsAtom() const { return WmProtocols; }
 
-	inline xcb_atom_t GetWmDeleteWindowAtom() const { return m_WmDeleteWindow; }
+	inline xcb_atom_t GetWmDeleteWindowAtom() const { return WmDeleteWindow; }
 
 	/// Reads the size back out of the server instead of trusting what was configured: the window
 	/// manager is free to hand out something else, and the one size everything else follows has to
@@ -72,16 +72,16 @@ private:
 
 	void SendNetWmState(uint32_t Action, xcb_atom_t Property);
 
-	LinuxWindowHandle m_XcbHandle{};
+	LinuxWindowHandle XcbHandle{};
 
-	xcb_atom_t m_WmProtocols = XCB_NONE;
-	xcb_atom_t m_WmDeleteWindow = XCB_NONE;
-	xcb_atom_t m_NetWmState = XCB_NONE;
-	xcb_atom_t m_NetWmStateFullscreen = XCB_NONE;
-	xcb_atom_t m_NetWmName = XCB_NONE;
-	xcb_atom_t m_Utf8String = XCB_NONE;
-	xcb_atom_t m_WmNormalHints = XCB_NONE;
-	xcb_atom_t m_WmSizeHints = XCB_NONE;
+	xcb_atom_t WmProtocols = XCB_NONE;
+	xcb_atom_t WmDeleteWindow = XCB_NONE;
+	xcb_atom_t NetWmState = XCB_NONE;
+	xcb_atom_t NetWmStateFullscreen = XCB_NONE;
+	xcb_atom_t NetWmName = XCB_NONE;
+	xcb_atom_t Utf8String = XCB_NONE;
+	xcb_atom_t WmNormalHints = XCB_NONE;
+	xcb_atom_t WmSizeHints = XCB_NONE;
 };
 
 #endif // PLATFORM_LINUX

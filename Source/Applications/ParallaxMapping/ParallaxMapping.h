@@ -26,23 +26,23 @@ protected:
 	};
 
 private:
-	Geometry::Mesh m_Floor;
+	Geometry::Mesh Floor;
 
-	D3DVertexShader m_VertexShader;
-	D3DVertexShader m_VSDisplacementMapping;
-	D3DPixelShader m_PixelShader[eMappingTypeCount];
+	D3DVertexShader VertexShader;
+	D3DVertexShader VSDisplacementMapping;
+	D3DPixelShader PixelShader[eMappingTypeCount];
 
-	D3DHullShader m_HullShader;
-	D3DDomainShader m_DomainShader;
+	D3DHullShader HullShader;
+	D3DDomainShader DomainShader;
 
-	D3DBuffer m_CBufferVS;
-	D3DBuffer m_CBufferPS;
+	D3DBuffer CBufferVS;
+	D3DBuffer CBufferPS;
 
-	Material m_FloorMaterial;
+	Material FloorMaterial;
 
-	D3DShaderResourceView m_HeightMap;
+	D3DShaderResourceView HeightMap;
 
-	bool m_Wireframe = false;
+	bool Wireframe = false;
 
-	int32_t m_MappingType = eNormalMapping;
+	int32_t MappingType = eNormalMapping;
 };

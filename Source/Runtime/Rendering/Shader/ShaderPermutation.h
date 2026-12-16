@@ -16,14 +16,14 @@ class ShaderDefines
 {
 public:
 	template<class T>
-	inline void SetDefine(const char* Name, T Value) { m_Defines[Name] = (std::stringstream() << Value).str(); }
+	inline void SetDefine(const char* Name, T Value) { Defines[Name] = (std::stringstream() << Value).str(); }
 
 	template<class T>
-	inline void SetDefine(const string& Name, T Value) { m_Defines[Name] = (std::stringstream() << Value).str(); }
+	inline void SetDefine(const string& Name, T Value) { Defines[Name] = (std::stringstream() << Value).str(); }
 
 	void Merge(const ShaderDefines& Other)
 	{
-		for (const auto& [Name, Value] : Other.m_Defines)
+		for (const auto& [Name, Value] : Other.Defines)
 		{
 			SetDefine(Name, Value);
 		}
@@ -32,29 +32,29 @@ public:
 	size_t ComputeHash() const
 	{
 		size_t Seed = 0u;
-		for (const auto& [Name, Value] : m_Defines)
+		for (const auto& [Name, Value] : Defines)
 		{
 			HashCombine(Seed, std::hash<string>{}(Name), std::hash<string>{}(Value));
 		}
 		return Seed;
 	}
 
-	const std::map<string, string>& GetDefines() const { return m_Defines; }
+	const std::map<string, string>& GetDefines() const { return Defines; }
 private:
-	std::map<string, string> m_Defines;
+	std::map<string, string> Defines;
 };
 
 class ShaderCompileEnvironment : public ShaderDefines
 {
 public:
 	ShaderCompileEnvironment(const ShaderMetaData& MetaData)
-		: m_MetaData(MetaData)
+		: MetaData(MetaData)
 	{
 	}
 
 	static void BuildCompileArgs();
 private:
-	const ShaderMetaData& m_MetaData;
+	const ShaderMetaData& MetaData;
 };
 
 class ShaderVariantBool
@@ -110,11 +110,11 @@ public:
 	{
 		if constexpr (std::is_same_v<Variable, First>)
 		{
-			m_Value = Value;
+			this->Value = Value;
 		}
 		else
 		{
-			m_Next.Set<Variable>(Value);
+			Next.Set<Variable>(Value);
 		}
 	}
 
@@ -123,16 +123,16 @@ public:
 	{
 		if constexpr (std::is_same_v<Variable, First>)
 		{
-			return m_Value;
+			return Value;
 		}
 		else
 		{
-			return m_Next.Get<Variable>();
+			return Next.Get<Variable>();
 		}
 	}
 private:
-	typename First::Type m_Value;
-	Next m_Next;
+	typename First::Type Value;
+	Next Next;
 };
 
 #define SHADER_VARIANT_BOOL(ShaderVariantClass) \

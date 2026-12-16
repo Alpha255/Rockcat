@@ -111,22 +111,22 @@ class ShaderDefines
 {
 public:
 	template<class T>
-	inline void SetDefine(const char* Name, T Value) { m_Defines[Name] = (std::stringstream() << Value).str(); }
+	inline void SetDefine(const char* Name, T Value) { Defines[Name] = (std::stringstream() << Value).str(); }
 
 	template<class T>
-	inline void SetDefine(const string& Name, T Value) { m_Defines[Name] = (std::stringstream() << Value).str(); }
+	inline void SetDefine(const string& Name, T Value) { Defines[Name] = (std::stringstream() << Value).str(); }
 
 	void Merge(const ShaderDefines& Other)
 	{
-		for (const auto& [Name, Value] : Other.m_Defines)
+		for (const auto& [Name, Value] : Other.Defines)
 		{
 			SetDefine(Name, Value);
 		}
 	}
 
-	const std::map<string, string>& GetDefines() const { return m_Defines; }
+	const std::map<string, string>& GetDefines() const { return Defines; }
 private:
-	std::map<string, string> m_Defines;
+	std::map<string, string> Defines;
 };
 
 class ShaderBinary : public JsonAsset<ShaderBinary>
@@ -138,8 +138,8 @@ public:
 
 	inline const ShaderBlob& GetBlob() const
 	{
-		std::lock_guard<std::mutex> Lock(m_BlobLock);
-		return m_Blob;
+		std::lock_guard<std::mutex> Lock(BlobLock);
+		return Blob;
 	}
 
 	template<class Archive>
@@ -147,8 +147,8 @@ public:
 	{
 		Ar(
 			CEREAL_BASE(BaseClass),
-			CEREAL_NVP(m_ShaderLastWriteTime),
-			CEREAL_NVP(m_Blob)
+			CEREAL_NVP(ShaderLastWriteTime),
+			CEREAL_NVP(Blob)
 		);
 	}
 protected:
@@ -157,26 +157,26 @@ protected:
 
 	inline void ResetBlob()
 	{
-		std::lock_guard<std::mutex> Lock(m_BlobLock);
-		m_Blob.Reset();
+		std::lock_guard<std::mutex> Lock(BlobLock);
+		Blob.Reset();
 	}
 
-	inline void SetBlob(ShaderBlob& InBlob, time_t LastWriteTime)
+	inline void SetBlob(ShaderBlob& InBlob, time_t InLastWriteTime)
 	{
-		std::lock_guard<std::mutex> Lock(m_BlobLock);
-		m_Blob = std::move(InBlob);
-		m_ShaderLastWriteTime = LastWriteTime;
+		std::lock_guard<std::mutex> Lock(BlobLock);
+		Blob = std::move(InBlob);
+		ShaderLastWriteTime = InLastWriteTime;
 		Save(true);
 	}
 
-	inline ERHIDeviceType GetDeviceType() const { return m_DeviceType; }
+	inline ERHIDeviceType GetDeviceType() const { return DeviceType; }
 private:
 	static std::filesystem::path GetPath(const Shader& InShader, ERHIDeviceType DeviceType);
 
-	ERHIDeviceType m_DeviceType = ERHIDeviceType::Num;
-	time_t m_ShaderLastWriteTime = 0;
-	ShaderBlob m_Blob;
-	mutable std::mutex m_BlobLock;
+	ERHIDeviceType DeviceType = ERHIDeviceType::Num;
+	time_t ShaderLastWriteTime = 0;
+	ShaderBlob Blob;
+	mutable std::mutex BlobLock;
 };
 
 class Shader : public Asset, public ShaderDefines
@@ -184,22 +184,22 @@ class Shader : public Asset, public ShaderDefines
 public:
 	Shader(const std::filesystem::path& Path, ERHIShaderStage Stage, const char* EntryPoint)
 		: Asset(Path)
-		, m_Stage(Stage)
-		, m_Entry(EntryPoint)
+		, Stage(Stage)
+		, Entry(EntryPoint)
 	{
 	}
 
 	Shader(std::filesystem::path&& Path, ERHIShaderStage Stage, const char* EntryPoint)
 		: Asset(std::forward<std::filesystem::path>(Path))
-		, m_Stage(Stage)
-		, m_Entry(EntryPoint)
+		, Stage(Stage)
+		, Entry(EntryPoint)
 	{
 	}
 
-	inline ERHIShaderStage GetStage() const { return m_Stage; }
-	inline const char* GetEntryPoint() const { return m_Entry.c_str(); }
+	inline ERHIShaderStage GetStage() const { return Stage; }
+	inline const char* GetEntryPoint() const { return Entry.c_str(); }
 
-	inline const std::vector<ShaderVariable>& GetVariables() const { return m_Variables; }
+	inline const std::vector<ShaderVariable>& GetVariables() const { return Variables; }
 
 	const RHIShader* GetRHI(const class RHIDevice&);
 
@@ -208,23 +208,23 @@ protected:
 	friend class ShaderLibrary;
 
 	uint32_t RegisterVariable(ShaderVariable&& Variable);
-	inline std::vector<ShaderVariable>& GetVariables() { return m_Variables; }
+	inline std::vector<ShaderVariable>& GetVariables() { return Variables; }
 
 	inline void SetBinary(std::shared_ptr<ShaderBinary>& InBinary)
 	{
-		m_CachedBinary = std::move(InBinary);
+		CachedBinary = std::move(InBinary);
 	}
 	void SetBlob(ShaderBlob& Blob, ERHIDeviceType DeviceType);
 
 	virtual const RHIShader* GetFallback(const class RHIDevice&) const;
 private:
-	ERHIShaderStage m_Stage;
-	std::string m_Entry;
+	ERHIShaderStage Stage;
+	std::string Entry;
 
-	RHIShaderPtr m_CachedRHI;
-	mutable std::shared_ptr<ShaderBinary> m_CachedBinary;
+	RHIShaderPtr CachedRHI;
+	mutable std::shared_ptr<ShaderBinary> CachedBinary;
 
-	std::vector<ShaderVariable> m_Variables;
+	std::vector<ShaderVariable> Variables;
 };
 
 template<class T>
@@ -268,4 +268,3 @@ namespace std
 		}
 	};
 };
-

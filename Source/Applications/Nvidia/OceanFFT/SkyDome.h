@@ -30,7 +30,7 @@ private:
 
 		Ref<ID3D11SamplerState> LinearSampler;
 		Ref<ID3D11DepthStencilState> DisableDepthStencil;
-	}m_Res;
+	}Res;
 
-	bool m_bInited = false;
+	bool bInited = false;
 };

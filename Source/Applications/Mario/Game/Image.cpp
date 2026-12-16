@@ -10,7 +10,7 @@ void Image::Create(const char *pFileName)
 {
 	assert(pFileName);
 
-	m_ImageType = eDds;
+	ImageType = eDds;
 
 	CreateAsDds(pFileName);
 }
@@ -28,8 +28,8 @@ void Image::CreateAsBmp(const char *pFilePath)
 		::BITMAPINFOHEADER infoHeader{};
 		bmpFile.read((char*)&infoHeader, sizeof(::BITMAPINFOHEADER));
 
-		m_Width = infoHeader.biWidth;
-		m_Height = infoHeader.biHeight;
+		Width = infoHeader.biWidth;
+		Height = infoHeader.biHeight;
 
 		assert(infoHeader.biBitCount == 8); /// Not for common use ???
 
@@ -39,7 +39,7 @@ void Image::CreateAsBmp(const char *pFilePath)
 		PBITMAPINFO pBitmapInfo = (PBITMAPINFO)new BYTE[sizeof(BITMAPINFOHEADER) + sizeof(RGBQUAD) * 256]();
 		memcpy(&pBitmapInfo->bmiHeader, &infoHeader, sizeof(BITMAPINFOHEADER));
 		memcpy(pBitmapInfo->bmiColors, rgb, sizeof(RGBQUAD) * 256);
-		m_BitmapInfo.reset(pBitmapInfo);
+		BitmapInfo.reset(pBitmapInfo);
 
 		bmpFile.seekg(fileHeader.bfOffBits, std::ios::beg);
 		uint32_t bytesPerLine = (infoHeader.biWidth * (infoHeader.biBitCount / 8) + 3) / 4 * 4; 
@@ -47,7 +47,7 @@ void Image::CreateAsBmp(const char *pFilePath)
 
 		byte *pData = new byte[dataSize]();
 		bmpFile.read((char *)pData, dataSize);
-		m_pData.reset(pData);
+		this->pData.reset(pData);
 
 		bmpFile.close();
 	}
@@ -72,8 +72,8 @@ void Image::CreateAsDds(const char *pFileName)
 	assert(header.size == sizeof(DirectX::DDS_HEADER));
 	assert(header.ddspf.size == sizeof(DirectX::DDS_PIXELFORMAT));
 
-	m_Width = header.width;
-	m_Height = header.height;
+	Width = header.width;
+	Height = header.height;
 
-	m_ShaderResourceView.Create(pFileName);
+	ShaderResourceView.Create(pFileName);
 }

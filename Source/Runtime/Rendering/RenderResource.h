@@ -12,7 +12,7 @@ public:
 	virtual void ReleaseRHI() {}
 	virtual void Initialize();
 private:
-	uint32_t m_Index = NONE_INDEX;
+	uint32_t Index = NONE_INDEX;
 };
 
 template<class T>

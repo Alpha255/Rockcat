@@ -26,17 +26,17 @@ protected:
 		Vec4 LightSpecular;
 	};
 private:
-	D3DGeometryBuffer m_GBuffer;
-	LightController m_LightController;
+	D3DGeometryBuffer GBuffer;
+	LightController LightControllerInstance;
 
-	RVertexShader m_VertexShader;
-	RPixelShader m_PixelShader;
+	RVertexShader VertexShader;
+	RPixelShader PixelShader;
 
-	RBuffer m_CBufferVS;
-	RBuffer m_CBufferPS;
+	RBuffer CBufferVS;
+	RBuffer CBufferPS;
 
-	Geometry::Model m_Bunny;
+	Geometry::Model Bunny;
 
-	int32_t m_LightingType = eDirectionalLight;
-	bool m_bVisualizeGBuffer = true;
+	int32_t LightingType = eDirectionalLight;
+	bool bVisualizeGBuffer = true;
 };

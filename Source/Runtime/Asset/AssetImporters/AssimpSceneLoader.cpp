@@ -1,7 +1,7 @@
 #include "Asset/AssetImporters/AssimpSceneLoader.h"
 #include "Scene/Scene.h"
 #include "Asset/AssetDatabase.h"
-#include "Asset/ModelLoader.h"
+#include "Core/SpdLogging.h"
 #include "Misc/Paths.h"
 #include "Profile/CpuTimer.h"
 
@@ -10,6 +10,17 @@
 #include "Scene/Components/StaticMeshComponent.h"
 #include "Rendering/Material.h"
 #include "Asset/TextureAsset.h"
+
+#include <algorithm>
+#include <cmath>
+#include <fstream>
+#include <functional>
+#include <limits>
+#include <map>
+#include <stack>
+#include <string>
+#include <unordered_map>
+#include <vector>
 
 #pragma warning(push)
 #pragma warning(disable:4819)
@@ -31,6 +42,7 @@ namespace
 		return Path.u8string();
 #endif
 	}
+
 }
 
 MaterialProperty::ETextureType GetTextureType(aiTextureType Type)
@@ -111,6 +123,8 @@ bool AssimpSceneLoader::Load(Asset& Target)
 		aiProcess_TransformUVCoords |
 		aiProcess_RemoveComponent);
 
+	/// MaxQuality includes triangulation, smooth normals, vertex merging, material cleanup and
+	/// primitive sorting, which the SceneView renderer expects from the imported scene.
 	Assimp::Importer AssimpImporter;
 
 	int32_t RemoveFlags = aiComponent::aiComponent_CAMERAS | aiComponent::aiComponent_LIGHTS;
@@ -122,16 +136,7 @@ bool AssimpSceneLoader::Load(Asset& Target)
 		{
 			if (ProcessNode(AiScene, AiScene->mRootNode, EntityID(), Model))
 			{
-				auto Preview = std::make_shared<ModelData>();
-				std::string PreviewError;
-				if (ModelLoader::Load(Model.GetPath(), *Preview, PreviewError))
-				{
-					Model.PreviewModel = std::move(Preview);
-				}
-				else
-				{
-					LOG_WARNING(LogAsset, "Failed to build a preview model for \"{}\": {}", Model.GetName(), PreviewError);
-				}
+				ProcessAnimations(AiScene, Model);
 
 #if _DEBUG
 				LOG_DEBUG(LogAsset, "Load assimp scene \"{}\" takes {:.2f} ms", Model.GetName(), Timer.GetElapsedMilliseconds());
@@ -154,26 +159,10 @@ bool AssimpSceneLoader::Load(Asset& Target)
 
 void AssimpSceneLoader::ProcessTransform(const aiNode* AiNode, TransformComponent& TransformComp)
 {
-	std::stack<const aiMatrix4x4*> RelativeTransforms;
-	auto Node = AiNode;
-	while (Node)
-	{
-		RelativeTransforms.push(&Node->mTransformation);
-		Node = Node->mParent;
-	}
-
-	aiMatrix4x4 FinalTransform = *RelativeTransforms.top();
-	RelativeTransforms.pop();
-	while (!RelativeTransforms.empty())
-	{
-		FinalTransform *= *RelativeTransforms.top();
-		RelativeTransforms.pop();
-	}
-
 	aiVector3D Translation;
 	aiVector3D Scalling;
 	aiQuaternion Rotation;
-	FinalTransform.Decompose(Scalling, Rotation, Translation);
+	AiNode->mTransformation.Decompose(Scalling, Rotation, Translation);
 
 	TransformComp.SetTranslation(Translation.x, Translation.y, Translation.z)
 		.SetScale(Scalling.x, Scalling.y, Scalling.z)
@@ -202,6 +191,9 @@ bool AssimpSceneLoader::ProcessNode(const aiScene* AiScene, const aiNode* AiNode
 		Model.SetRoot(ParentNodeID);
 	}
 
+	auto NodeTransform = ParentNode.AddComponent<TransformComponent>();
+	ProcessTransform(AiNode, *NodeTransform);
+
 	for (uint32_t Index = 0u; Index < AiNode->mNumMeshes; ++Index)
 	{
 		const auto MeshIndex = AiNode->mMeshes[Index];
@@ -216,10 +208,9 @@ bool AssimpSceneLoader::ProcessNode(const aiScene* AiScene, const aiNode* AiNode
 		auto& ChildNode = Model.AddChild(ParentNodeID, AiMesh->mName.C_Str());
 		SetNodeName(ChildNode);
 
-		auto TransformComp = ChildNode.AddComponent<TransformComponent>();
+		ChildNode.AddComponent<TransformComponent>();
 		auto StaticMeshComp = ChildNode.AddComponent<StaticMeshComponent>();
 
-		ProcessTransform(AiNode, *TransformComp);
 		ProcessMesh(AiScene, MeshIndex, *StaticMeshComp);
 		ProcessMaterial(AiScene, Model, AiMesh->mMaterialIndex, *StaticMeshComp);
 	}
@@ -238,6 +229,127 @@ bool AssimpSceneLoader::ProcessNode(const aiScene* AiScene, const aiNode* AiNode
 	}
 
 	return true;
+}
+
+void AssimpSceneLoader::ProcessAnimations(const aiScene* AiScene, AssimpScene& Model)
+{
+	if (!AiScene->HasAnimations())
+	{
+		return;
+	}
+
+	std::unordered_map<std::string, EntityID> NodeEntities;
+	for (Entity& Entity : Model.GetAllEntities())
+	{
+		/// Node entities carry the node transform, while mesh entities are the renderable children
+		/// created for each mesh of a node.
+		if (Entity.GetComponent<TransformComponent>() && !Entity.GetComponent<StaticMeshComponent>())
+		{
+			NodeEntities.emplace(std::string(Entity.GetName().Get()), Entity.GetID());
+		}
+	}
+
+	for (uint32_t AnimationIndex = 0u; AnimationIndex < AiScene->mNumAnimations; ++AnimationIndex)
+	{
+		const aiAnimation* AiAnimation = AiScene->mAnimations[AnimationIndex];
+		if (!AiAnimation)
+		{
+			continue;
+		}
+
+		SceneAnimationClip Clip;
+		Clip.Name = AiAnimation->mName.C_Str();
+		const double TicksPerSecond = AiAnimation->mTicksPerSecond > 0.0 ? AiAnimation->mTicksPerSecond : 1.0;
+		auto ToSeconds = [TicksPerSecond](double Ticks)
+		{
+			return static_cast<float>(Ticks / TicksPerSecond);
+		};
+
+		auto AddChannel = [&](EntityID Target, ESceneAnimationPath Path, const auto* Keys, uint32_t KeyCount, const auto& AppendValue)
+		{
+			if (KeyCount == 0u)
+			{
+				return;
+			}
+
+			SceneAnimationChannel Channel;
+			Channel.Target = Target;
+			Channel.Path = Path;
+			Channel.Interpolation = Keys[0].mInterpolation == aiAnimInterpolation_Step
+				? ESceneAnimationInterpolation::Step
+				: ESceneAnimationInterpolation::Linear;
+			Channel.Times.reserve(KeyCount);
+			Channel.Values.reserve(KeyCount * (Path == ESceneAnimationPath::Rotation ? 4u : 3u));
+
+			for (uint32_t KeyIndex = 0u; KeyIndex < KeyCount; ++KeyIndex)
+			{
+				Channel.Times.push_back(ToSeconds(Keys[KeyIndex].mTime));
+				AppendValue(Keys[KeyIndex], Channel.Values);
+			}
+
+			Clip.Duration = std::max(Clip.Duration, Channel.Times.back());
+			Clip.Channels.push_back(std::move(Channel));
+		};
+
+		for (uint32_t ChannelIndex = 0u; ChannelIndex < AiAnimation->mNumChannels; ++ChannelIndex)
+		{
+			const aiNodeAnim* NodeAnim = AiAnimation->mChannels[ChannelIndex];
+			if (!NodeAnim)
+			{
+				continue;
+			}
+
+			const auto NodeIt = NodeEntities.find(NodeAnim->mNodeName.C_Str());
+			if (NodeIt == NodeEntities.end())
+			{
+				continue;
+			}
+
+			const EntityID Target = NodeIt->second;
+
+			AddChannel(
+				Target,
+				ESceneAnimationPath::Translation,
+				NodeAnim->mPositionKeys,
+				NodeAnim->mNumPositionKeys,
+				[](const aiVectorKey& Key, std::vector<float>& Values)
+				{
+					Values.push_back(Key.mValue.x);
+					Values.push_back(Key.mValue.y);
+					Values.push_back(Key.mValue.z);
+				});
+
+			AddChannel(
+				Target,
+				ESceneAnimationPath::Rotation,
+				NodeAnim->mRotationKeys,
+				NodeAnim->mNumRotationKeys,
+				[](const aiQuatKey& Key, std::vector<float>& Values)
+				{
+					Values.push_back(Key.mValue.x);
+					Values.push_back(Key.mValue.y);
+					Values.push_back(Key.mValue.z);
+					Values.push_back(Key.mValue.w);
+				});
+
+			AddChannel(
+				Target,
+				ESceneAnimationPath::Scale,
+				NodeAnim->mScalingKeys,
+				NodeAnim->mNumScalingKeys,
+				[](const aiVectorKey& Key, std::vector<float>& Values)
+				{
+					Values.push_back(Key.mValue.x);
+					Values.push_back(Key.mValue.y);
+					Values.push_back(Key.mValue.z);
+				});
+		}
+
+		if (!Clip.Channels.empty())
+		{
+			Model.Animations.push_back(std::move(Clip));
+		}
+	}
 }
 
 void AssimpSceneLoader::ProcessMaterial(const aiScene* AiScene, const AssimpScene& Model, uint32_t MaterialIndex, StaticMeshComponent& StaticMeshComp)
@@ -259,6 +371,7 @@ void AssimpSceneLoader::ProcessMaterial(const aiScene* AiScene, const AssimpScen
 
 		if (FileExists)
 		{
+			ProcessTextures(AiMaterial, *Property, Model.GetPath().parent_path());
 			return;
 		}
 

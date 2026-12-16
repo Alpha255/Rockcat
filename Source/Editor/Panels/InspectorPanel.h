@@ -13,5 +13,5 @@ protected:
 private:
 	void DrawProperty(const char* const Label, const std::string& Value);
 
-	std::filesystem::path m_AssetPath;
+	std::filesystem::path AssetPath;
 };

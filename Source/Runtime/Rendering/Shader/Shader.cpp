@@ -3,9 +3,9 @@
 
 ShaderBinary::ShaderBinary(const Shader& InShader, ERHIDeviceType DeviceType, ShaderBlob& Blob)
 	: BaseClass(GetPath(InShader, DeviceType))
-	, m_DeviceType(DeviceType)
-	, m_ShaderLastWriteTime(InShader.GetLastWriteTime())
-	, m_Blob(std::move(Blob))
+	, DeviceType(DeviceType)
+	, ShaderLastWriteTime(InShader.GetLastWriteTime())
+	, Blob(std::move(Blob))
 {
 	Save(true);
 }
@@ -21,35 +21,35 @@ std::filesystem::path ShaderBinary::GetPath(const Shader& InShader, ERHIDeviceTy
 size_t Shader::GetHash() const
 {
 	size_t Hash = std::hash<Shader>()(*this);
-	return IsReady() ? ComputeHash(Hash, m_CachedRHI.get()) : Hash;
+	return IsReady() ? ComputeHash(Hash, CachedRHI.get()) : Hash;
 }
 
 uint32_t Shader::RegisterVariable(ShaderVariable&& Variable)
 {
-	uint32_t Index = static_cast<uint32_t>(m_Variables.size());
-	m_Variables.emplace_back(std::forward<ShaderVariable>(Variable));
+	uint32_t Index = static_cast<uint32_t>(Variables.size());
+	Variables.emplace_back(std::forward<ShaderVariable>(Variable));
 	return Index;
 }
 
 const RHIShader* Shader::GetRHI(const RHIDevice& Device)
 {
-	if (m_CachedBinary)
+	if (CachedBinary)
 	{
-		if (m_CachedBinary->GetBlob().IsValid())
+		if (CachedBinary->GetBlob().IsValid())
 		{
 			RHIShaderDesc Desc;
 			Desc.SetName(GetStem())
 				.SetStage(GetStage())
-				.SetShaderBinary(m_CachedBinary.get());
+				.SetShaderBinary(CachedBinary.get());
 
-			m_CachedRHI = Device.CreateShader(Desc);
+			CachedRHI = Device.CreateShader(Desc);
 
-			m_CachedBinary->ResetBlob();
+			CachedBinary->ResetBlob();
 
 			SetStatus(Asset::EStatus::Ready);
 		}
 
-		return m_CachedRHI.get();
+		return CachedRHI.get();
 	}
 
 	return GetFallback(Device);
@@ -57,21 +57,21 @@ const RHIShader* Shader::GetRHI(const RHIDevice& Device)
 
 void Shader::SetBlob(ShaderBlob& Blob, ERHIDeviceType DeviceType)
 {
-	if (m_CachedBinary)
+	if (CachedBinary)
 	{
 #if _DEBUG
-		if (m_CachedBinary->GetDeviceType() != DeviceType)
+		if (CachedBinary->GetDeviceType() != DeviceType)
 		{
-			m_CachedBinary = std::make_shared<ShaderBinary>(*this, DeviceType, Blob);
+			CachedBinary = std::make_shared<ShaderBinary>(*this, DeviceType, Blob);
 			return;
 		}
 #endif
-		m_CachedBinary->SetBlob(Blob, GetLastWriteTime());
+		CachedBinary->SetBlob(Blob, GetLastWriteTime());
 		SetStatus(Asset::EStatus::Loading);
 	}
 	else
 	{
-		m_CachedBinary = std::make_shared<ShaderBinary>(*this, DeviceType, Blob);
+		CachedBinary = std::make_shared<ShaderBinary>(*this, DeviceType, Blob);
 	}
 }
 

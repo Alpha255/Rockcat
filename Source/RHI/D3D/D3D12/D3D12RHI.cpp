@@ -12,7 +12,7 @@ D3D12RHI::~D3D12RHI()
 
 RHIDevice& D3D12RHI::GetDevice()
 {
-	return *m_Device;
+	return *Device;
 }
 
 void D3D12RHI::Initialize()
@@ -39,14 +39,14 @@ void D3D12RHI::Initialize()
 	}
 #endif
 
-	m_DxgiFactory = std::make_unique<DxgiFactory>(DebugLayer0.IsValid());
+	DxgiFactoryInstance = std::make_unique<DxgiFactory>(DebugLayer0.IsValid());
 
-	m_Device = std::make_unique<D3D12Device>(*m_DxgiFactory);
+	Device = std::make_unique<D3D12Device>(*DxgiFactoryInstance);
 
 #if 0
-	m_Swapchain = std::make_unique<D3D12Swapchain>(
-		m_DxgiFactory.get(),
-		m_Device.get(),
+	Swapchain = std::make_unique<D3D12Swapchain>(
+		DxgiFactoryInstance.get(),
+		Device.get(),
 		WindowHandle,
 		Settings->Resolution.Width,
 		Settings->Resolution.Height,

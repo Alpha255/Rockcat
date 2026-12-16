@@ -19,20 +19,20 @@ protected:
 
 	void SetImageLayout(VkImageLayout Layout)
 	{
-		m_VkAttributes.Layout = Layout;
+		VkAttributes.Layout = Layout;
 	}
 
 	void FillAttributes(const ImageDesc& Desc);
 private:
-	VkImageAttributes m_VkAttributes;
-	VulkanDeviceMemory m_DeviceMemory;
-	ImageViewMap m_Views;
-	bool m_Own = true;
+	VkImageAttributes VkAttributes;
+	VulkanDeviceMemory DeviceMemory;
+	ImageViewMap Views;
+	bool Own = true;
 #endif
 private:
 	void AllocateAndBindMemory(ERHIDeviceAccessFlags AccessFlags);
 
-	VulkanDeviceMemory m_Memory;
+	VulkanDeviceMemory Memory;
 };
 
 class VulkanSampler final : public VkHwResource<vk::Sampler>, public RHISampler

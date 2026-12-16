@@ -18,27 +18,27 @@ protected:
 
 	void DrawClutter(const Camera &cam, bool isGenCubemap);
 private:
-	Geometry::Mesh m_CubeMesh;
-	Geometry::Mesh m_SphereMesh;
+	Geometry::Mesh CubeMesh;
+	Geometry::Mesh SphereMesh;
 
-	D3DSkyBox m_SkyBox;
+	D3DSkyBox SkyBox;
 
-	D3DVertexShader m_VertexShader;
-	D3DPixelShader m_PixelShader;
+	D3DVertexShader VertexShader;
+	D3DPixelShader PixelShader;
 
-	D3DBuffer m_CBufferVS;
-	D3DBuffer m_CBufferPS;
+	D3DBuffer CBufferVS;
+	D3DBuffer CBufferPS;
 
-	D3DShaderResourceView m_DiffuseTexCube;
-	D3DShaderResourceView m_DiffuseTexSphere;
-	D3DShaderResourceView m_CubeMap;
+	D3DShaderResourceView DiffuseTexCube;
+	D3DShaderResourceView DiffuseTexSphere;
+	D3DShaderResourceView CubeMap;
 
-	D3DRenderTargetView m_CubemapRTV[6];
-	D3DDepthStencilView m_CubemapDSV;
+	D3DRenderTargetView CubemapRTV[6];
+	D3DDepthStencilView CubemapDSV;
 
-	Material m_MatrialCube;
-	Material m_MatrialSphere;
+	Material MatrialCube;
+	Material MatrialSphere;
 
-	D3DViewport m_CubemapViewport;
-	Camera m_CubemapCamera[6];
+	D3DViewport CubemapViewport;
+	Camera CubemapCamera[6];
 };

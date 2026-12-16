@@ -19,12 +19,12 @@ public:
 
 	~VulkanSwapchain();
 
-	void Resize(uint32_t Width, uint32_t Height) override final;
+	void Resize(uint32_t InWidth, uint32_t InHeight) override final;
 
 #if 0
 	VkSemaphore PresentCompleteSemaphore() const
 	{
-		return m_PresentComplete->Get();
+		return PresentComplete->Get();
 	}
 #endif
 
@@ -34,12 +34,12 @@ public:
 
 	void AdvanceFrame() override final;
 
-	inline vk::Format GetColorFormat() const { return m_ColorFormat; }
+	inline vk::Format GetColorFormat() const { return ColorFormat; }
 protected:
 	void Create(bool RecreateSurface);
 	void Recreate();
 private:
-	vk::Format m_ColorFormat = vk::Format::eUndefined;
-	std::unique_ptr<VulkanSurface> m_Surface;
-	//std::unique_ptr<VulkanSemaphore> m_PresentComplete;
+	vk::Format ColorFormat = vk::Format::eUndefined;
+	std::unique_ptr<VulkanSurface> Surface;
+	//std::unique_ptr<VulkanSemaphore> PresentComplete;
 };

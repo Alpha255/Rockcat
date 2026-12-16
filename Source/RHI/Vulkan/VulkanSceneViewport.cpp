@@ -9,15 +9,23 @@
 #include "Core/SpdLogging.h"
 #include "Misc/Paths.h"
 #include "Asset/AssetDatabase.h"
+#include "Asset/Mesh.h"
+#include "Asset/TextureAsset.h"
+#include "Rendering/Material.h"
+#include "RHI/Vulkan/VulkanTypes.h"
 #include "Scene/Scene.h"
+#include "Scene/Components/StaticMeshComponent.h"
+#include "Scene/Components/TransformComponent.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstring>
 #include <exception>
 #include <fstream>
 #include <limits>
+#include <unordered_map>
 
 namespace
 {
@@ -60,10 +68,164 @@ namespace
 	{
 		return std::max(Min, std::min(Max, Value));
 	}
+
+	void CopyChannelValue(const ModelAnimationChannel& Channel, size_t KeyIndex, float OutValue[4])
+	{
+		const size_t Components = Channel.Path == EModelAnimationPath::Rotation ? 4u : 3u;
+		for (size_t Component = 0u; Component < Components; ++Component)
+		{
+			OutValue[Component] = Channel.Values[KeyIndex * Components + Component];
+		}
+	}
+
+	void EvaluateChannel(const ModelAnimationChannel& Channel, float TimeSeconds, float OutValue[4])
+	{
+		const size_t KeyCount = Channel.Times.size();
+		if (KeyCount == 0u || Channel.Values.empty())
+		{
+			return;
+		}
+
+		if (TimeSeconds <= Channel.Times.front())
+		{
+			CopyChannelValue(Channel, 0u, OutValue);
+			return;
+		}
+		if (TimeSeconds >= Channel.Times.back())
+		{
+			CopyChannelValue(Channel, KeyCount - 1u, OutValue);
+			return;
+		}
+
+		const auto NextIt = std::upper_bound(Channel.Times.begin(), Channel.Times.end(), TimeSeconds);
+		const size_t NextIndex = static_cast<size_t>(std::distance(Channel.Times.begin(), NextIt));
+		const size_t PrevIndex = NextIndex - 1u;
+
+		if (Channel.Interpolation == EModelAnimationInterpolation::Step)
+		{
+			CopyChannelValue(Channel, PrevIndex, OutValue);
+			return;
+		}
+
+		const float StartTime = Channel.Times[PrevIndex];
+		const float EndTime = Channel.Times[NextIndex];
+		const float Alpha = EndTime > StartTime ? (TimeSeconds - StartTime) / (EndTime - StartTime) : 0.0f;
+
+		if (Channel.Path == EModelAnimationPath::Rotation)
+		{
+			const float* PrevValue = &Channel.Values[PrevIndex * 4u];
+			const float* NextValue = &Channel.Values[NextIndex * 4u];
+			const DirectX::XMVECTOR PrevQuat = DirectX::XMVectorSet(PrevValue[0], PrevValue[1], PrevValue[2], PrevValue[3]);
+			const DirectX::XMVECTOR NextQuat = DirectX::XMVectorSet(NextValue[0], NextValue[1], NextValue[2], NextValue[3]);
+			DirectX::XMVECTOR Result = DirectX::XMQuaternionSlerp(PrevQuat, NextQuat, Alpha);
+			Result = DirectX::XMQuaternionNormalize(Result);
+			DirectX::XMFLOAT4 Stored;
+			DirectX::XMStoreFloat4(&Stored, Result);
+			OutValue[0] = Stored.x;
+			OutValue[1] = Stored.y;
+			OutValue[2] = Stored.z;
+			OutValue[3] = Stored.w;
+		}
+		else
+		{
+			const float* PrevValue = &Channel.Values[PrevIndex * 3u];
+			const float* NextValue = &Channel.Values[NextIndex * 3u];
+			for (size_t Component = 0u; Component < 3u; ++Component)
+			{
+				OutValue[Component] = PrevValue[Component] + (NextValue[Component] - PrevValue[Component]) * Alpha;
+			}
+		}
+	}
+
+	void EvaluateModelPose(
+		const std::vector<ModelNode>& Nodes,
+		const std::vector<ModelAnimation>& Animations,
+		int32_t AnimationIndex,
+		float TimeSeconds,
+		std::vector<Math::Matrix>& OutNodeWorldMatrices)
+	{
+		const size_t NodeCount = Nodes.size();
+		OutNodeWorldMatrices.resize(NodeCount);
+
+		if (NodeCount == 0u)
+		{
+			return;
+		}
+
+		std::vector<DirectX::XMFLOAT3> Translations(NodeCount);
+		std::vector<DirectX::XMFLOAT4> Rotations(NodeCount);
+		std::vector<DirectX::XMFLOAT3> Scales(NodeCount);
+
+		for (size_t Index = 0u; Index < NodeCount; ++Index)
+		{
+			const ModelNode& Node = Nodes[Index];
+			Translations[Index] = DirectX::XMFLOAT3(Node.Translation[0], Node.Translation[1], Node.Translation[2]);
+			Rotations[Index] = DirectX::XMFLOAT4(Node.Rotation[0], Node.Rotation[1], Node.Rotation[2], Node.Rotation[3]);
+			Scales[Index] = DirectX::XMFLOAT3(Node.Scale[0], Node.Scale[1], Node.Scale[2]);
+		}
+
+		if (AnimationIndex >= 0 && static_cast<size_t>(AnimationIndex) < Animations.size())
+		{
+			const ModelAnimation& Animation = Animations[static_cast<size_t>(AnimationIndex)];
+			for (const ModelAnimationChannel& Channel : Animation.Channels)
+			{
+				if (Channel.NodeIndex < 0 || static_cast<size_t>(Channel.NodeIndex) >= NodeCount)
+				{
+					continue;
+				}
+
+				float Value[4]{};
+				EvaluateChannel(Channel, TimeSeconds, Value);
+				const size_t Index = static_cast<size_t>(Channel.NodeIndex);
+				switch (Channel.Path)
+				{
+				case EModelAnimationPath::Translation:
+					Translations[Index] = DirectX::XMFLOAT3(Value[0], Value[1], Value[2]);
+					break;
+				case EModelAnimationPath::Rotation:
+					Rotations[Index] = DirectX::XMFLOAT4(Value[0], Value[1], Value[2], Value[3]);
+					break;
+				case EModelAnimationPath::Scale:
+					Scales[Index] = DirectX::XMFLOAT3(Value[0], Value[1], Value[2]);
+					break;
+				}
+			}
+		}
+
+		std::vector<DirectX::XMMATRIX> WorldMatrices(NodeCount);
+
+		for (size_t Index = 0u; Index < NodeCount; ++Index)
+		{
+			const DirectX::XMVECTOR Scale = DirectX::XMLoadFloat3(&Scales[Index]);
+			const DirectX::XMVECTOR Rotation = DirectX::XMQuaternionNormalize(DirectX::XMLoadFloat4(&Rotations[Index]));
+			const DirectX::XMVECTOR Translation = DirectX::XMLoadFloat3(&Translations[Index]);
+
+			const DirectX::XMMATRIX Local = DirectX::XMMatrixMultiply(
+				DirectX::XMMatrixMultiply(
+					DirectX::XMMatrixScalingFromVector(Scale),
+					DirectX::XMMatrixRotationQuaternion(Rotation)),
+				DirectX::XMMatrixTranslationFromVector(Translation));
+
+			const int32_t ParentIndex = Nodes[Index].Parent;
+			const DirectX::XMMATRIX ParentWorld = (ParentIndex >= 0 && static_cast<size_t>(ParentIndex) < Index)
+				? WorldMatrices[static_cast<size_t>(ParentIndex)]
+				: DirectX::XMMatrixIdentity();
+
+			WorldMatrices[Index] = DirectX::XMMatrixMultiply(Local, ParentWorld);
+			MATRIX_STORE(&OutNodeWorldMatrices[Index], WorldMatrices[Index]);
+		}
+	}
+
+	void TransformPoint(const Math::Matrix& Matrix, const float In[3], float Out[3])
+	{
+		Out[0] = In[0] * Matrix._11 + In[1] * Matrix._21 + In[2] * Matrix._31 + Matrix._41;
+		Out[1] = In[0] * Matrix._12 + In[1] * Matrix._22 + In[2] * Matrix._32 + Matrix._42;
+		Out[2] = In[0] * Matrix._13 + In[1] * Matrix._23 + In[2] * Matrix._33 + Matrix._43;
+	}
 }
 
 VulkanSceneViewport::VulkanSceneViewport(VulkanDevice& Device)
-	: m_Device(Device)
+	: Device(Device)
 {
 	if (!CreateShaderModules() ||
 		!CreateRenderPass() ||
@@ -77,77 +239,77 @@ VulkanSceneViewport::VulkanSceneViewport(VulkanDevice& Device)
 		return;
 	}
 
-	m_Initialized = true;
+	Initialized = true;
 }
 
 VulkanSceneViewport::~VulkanSceneViewport()
 {
-	m_Device.WaitIdle();
+	Device.WaitIdle();
 
 	DestroyModel();
 
-	for (RenderTarget& Target : m_RetiredTargets)
+	for (RenderTarget& Target : RetiredTargets)
 	{
 		DestroyRenderTarget(Target);
 	}
-	m_RetiredTargets.clear();
+	RetiredTargets.clear();
 
 	RenderTarget Current;
-	Current.ColorTexture = std::move(m_ColorTexture);
-	Current.DepthTexture = std::move(m_DepthTexture);
-	Current.ColorView = m_ColorView;
-	Current.DepthView = m_DepthView;
-	Current.FrameBuffer = m_FrameBuffer;
-	m_ColorView = nullptr;
-	m_DepthView = nullptr;
-	m_FrameBuffer = nullptr;
+	Current.ColorTexture = std::move(ColorTexture);
+	Current.DepthTexture = std::move(DepthTexture);
+	Current.ColorView = ColorView;
+	Current.DepthView = DepthView;
+	Current.FrameBuffer = FrameBuffer;
+	ColorView = nullptr;
+	DepthView = nullptr;
+	FrameBuffer = nullptr;
 	DestroyRenderTarget(Current);
 
-	const vk::Device NativeDevice = m_Device.GetNative();
+	const vk::Device NativeDevice = Device.GetNative();
 
-	if (m_DefaultMaterialPool)
+	if (DefaultMaterialPool)
 	{
-		NativeDevice.destroy(m_DefaultMaterialPool, VK_ALLOCATION_CALLBACKS);
-		m_DefaultMaterialPool = nullptr;
+		NativeDevice.destroy(DefaultMaterialPool, VK_ALLOCATION_CALLBACKS);
+		DefaultMaterialPool = nullptr;
 	}
-	m_DefaultMaterialSet = nullptr;
+	DefaultMaterialSet = nullptr;
 
-	if (m_WhiteTextureView)
+	if (DefaultTextureView)
 	{
-		NativeDevice.destroy(m_WhiteTextureView, VK_ALLOCATION_CALLBACKS);
-		m_WhiteTextureView = nullptr;
+		NativeDevice.destroy(DefaultTextureView, VK_ALLOCATION_CALLBACKS);
+		DefaultTextureView = nullptr;
 	}
-	m_WhiteTexture.reset();
-	m_Sampler.reset();
-	m_GridVertexBuffer.reset();
+	DefaultTexture.reset();
+	Sampler.reset();
+	GridVertexBuffer.reset();
 
-	if (m_ModelPipeline)
+	if (ModelPipeline)
 	{
-		NativeDevice.destroy(m_ModelPipeline, VK_ALLOCATION_CALLBACKS);
-		m_ModelPipeline = nullptr;
+		NativeDevice.destroy(ModelPipeline, VK_ALLOCATION_CALLBACKS);
+		ModelPipeline = nullptr;
 	}
-	if (m_GridPipeline)
+	if (GridPipeline)
 	{
-		NativeDevice.destroy(m_GridPipeline, VK_ALLOCATION_CALLBACKS);
-		m_GridPipeline = nullptr;
+		NativeDevice.destroy(GridPipeline, VK_ALLOCATION_CALLBACKS);
+		GridPipeline = nullptr;
 	}
-	if (m_PipelineLayout)
+	if (PipelineLayout)
 	{
-		NativeDevice.destroy(m_PipelineLayout, VK_ALLOCATION_CALLBACKS);
-		m_PipelineLayout = nullptr;
+		NativeDevice.destroy(PipelineLayout, VK_ALLOCATION_CALLBACKS);
+		PipelineLayout = nullptr;
 	}
-	if (m_MaterialSetLayout)
+	if (MaterialSetLayout)
 	{
-		NativeDevice.destroy(m_MaterialSetLayout, VK_ALLOCATION_CALLBACKS);
-		m_MaterialSetLayout = nullptr;
+		NativeDevice.destroy(MaterialSetLayout, VK_ALLOCATION_CALLBACKS);
+		MaterialSetLayout = nullptr;
 	}
-	if (m_RenderPass)
+	if (RenderPassHandle)
 	{
-		NativeDevice.destroy(m_RenderPass, VK_ALLOCATION_CALLBACKS);
-		m_RenderPass = nullptr;
+		NativeDevice.destroy(RenderPassHandle, VK_ALLOCATION_CALLBACKS);
+		RenderPassHandle = nullptr;
 	}
 
-	for (vk::ShaderModule* Module : {&m_ModelVertexShader, &m_ModelFragmentShader, &m_GridVertexShader, &m_GridFragmentShader})
+	for (vk::ShaderModule* Module : {&ModelVertexShader, &ModelFragmentShader, &GridVertexShader, &GridFragmentShader})
 	{
 		if (*Module)
 		{
@@ -159,44 +321,44 @@ VulkanSceneViewport::~VulkanSceneViewport()
 
 void VulkanSceneViewport::SetViewportSize(uint32_t Width, uint32_t Height)
 {
-	m_RequestedWidth = std::max(1u, Width);
-	m_RequestedHeight = std::max(1u, Height);
+	RequestedWidth = std::max(1u, Width);
+	RequestedHeight = std::max(1u, Height);
 }
 
 void VulkanSceneViewport::RequestModel(const std::filesystem::path& Path)
 {
-	if (!m_HasPendingModel || m_PendingModelPath != Path)
+	if (!HasPendingModel || PendingModelPath != Path)
 	{
-		m_PendingModelPath = Path;
-		m_HasPendingModel = true;
-		m_ModelLoadRequest = AssetLoadRequest();
-		m_ModelLoadPath.clear();
-		m_ModelLoadStarted = false;
+		PendingModelPath = Path;
+		HasPendingModel = true;
+		ModelLoadRequest = AssetLoadRequest();
+		ModelLoadPath.clear();
+		ModelLoadStarted = false;
 	}
 }
 
 void VulkanSceneViewport::Orbit(float DeltaX, float DeltaY)
 {
-	m_Yaw += DeltaX * 0.25f;
-	m_Pitch = Clamp(m_Pitch - DeltaY * 0.25f, -85.0f, 85.0f);
+	Yaw += DeltaX * 0.25f;
+	Pitch = Clamp(Pitch - DeltaY * 0.25f, -85.0f, 85.0f);
 }
 
 void VulkanSceneViewport::Zoom(float Delta)
 {
-	m_Distance = Clamp(
-		m_Distance * std::exp(-Delta * 0.15f),
-		m_Radius * 0.25f,
-		m_Radius * 50.0f);
+	Distance = Clamp(
+		Distance * std::exp(-Delta * 0.15f),
+		Radius * 0.25f,
+		Radius * 50.0f);
 }
 
 bool VulkanSceneViewport::HasRenderTarget() const
 {
-	return m_ColorTexture && m_FrameBuffer;
+	return ColorTexture && FrameBuffer;
 }
 
 const RHITexture* VulkanSceneViewport::GetColorTexture() const
 {
-	return m_ColorTexture.get();
+	return ColorTexture.get();
 }
 
 bool VulkanSceneViewport::CreateShaderModule(const std::filesystem::path& Path, vk::ShaderModule& OutModule)
@@ -211,23 +373,23 @@ bool VulkanSceneViewport::CreateShaderModule(const std::filesystem::path& Path, 
 	CreateInfo.setCodeSize(Spirv.size() * sizeof(uint32_t))
 		.setPCode(Spirv.data());
 
-	VERIFY_VK(m_Device.GetNative().createShaderModule(&CreateInfo, VK_ALLOCATION_CALLBACKS, &OutModule));
+	VERIFY_VK(Device.GetNative().createShaderModule(&CreateInfo, VK_ALLOCATION_CALLBACKS, &OutModule));
 	return true;
 }
 
 bool VulkanSceneViewport::CreateShaderModules()
 {
 	const std::filesystem::path ShaderPath = Paths::ShaderBinaryPath();
-	return CreateShaderModule(ShaderPath / "SceneModel.vert.spv", m_ModelVertexShader) &&
-		CreateShaderModule(ShaderPath / "SceneModel.frag.spv", m_ModelFragmentShader) &&
-		CreateShaderModule(ShaderPath / "SceneGrid.vert.spv", m_GridVertexShader) &&
-		CreateShaderModule(ShaderPath / "SceneGrid.frag.spv", m_GridFragmentShader);
+	return CreateShaderModule(ShaderPath / "SceneModel.vert.spv", ModelVertexShader) &&
+		CreateShaderModule(ShaderPath / "SceneModel.frag.spv", ModelFragmentShader) &&
+		CreateShaderModule(ShaderPath / "SceneGrid.vert.spv", GridVertexShader) &&
+		CreateShaderModule(ShaderPath / "SceneGrid.frag.spv", GridFragmentShader);
 }
 
 bool VulkanSceneViewport::CreateRenderPass()
 {
 	vk::AttachmentDescription ColorAttachment;
-	ColorAttachment.setFormat(m_ColorFormat)
+	ColorAttachment.setFormat(ColorFormat)
 		.setSamples(vk::SampleCountFlagBits::e1)
 		.setLoadOp(vk::AttachmentLoadOp::eClear)
 		.setStoreOp(vk::AttachmentStoreOp::eStore)
@@ -237,7 +399,7 @@ bool VulkanSceneViewport::CreateRenderPass()
 		.setFinalLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
 
 	vk::AttachmentDescription DepthAttachment;
-	DepthAttachment.setFormat(m_DepthFormat)
+	DepthAttachment.setFormat(DepthFormat)
 		.setSamples(vk::SampleCountFlagBits::e1)
 		.setLoadOp(vk::AttachmentLoadOp::eClear)
 		.setStoreOp(vk::AttachmentStoreOp::eDontCare)
@@ -280,7 +442,7 @@ bool VulkanSceneViewport::CreateRenderPass()
 		.setDependencyCount(1u)
 		.setPDependencies(&Dependency);
 
-	VERIFY_VK(m_Device.GetNative().createRenderPass(&CreateInfo, VK_ALLOCATION_CALLBACKS, &m_RenderPass));
+	VERIFY_VK(Device.GetNative().createRenderPass(&CreateInfo, VK_ALLOCATION_CALLBACKS, &RenderPassHandle));
 	return true;
 }
 
@@ -296,7 +458,7 @@ bool VulkanSceneViewport::CreateDescriptorSetLayout()
 	CreateInfo.setBindingCount(static_cast<uint32_t>(std::size(Bindings)))
 		.setPBindings(Bindings);
 
-	VERIFY_VK(m_Device.GetNative().createDescriptorSetLayout(&CreateInfo, VK_ALLOCATION_CALLBACKS, &m_MaterialSetLayout));
+	VERIFY_VK(Device.GetNative().createDescriptorSetLayout(&CreateInfo, VK_ALLOCATION_CALLBACKS, &MaterialSetLayout));
 	return true;
 }
 
@@ -309,11 +471,11 @@ bool VulkanSceneViewport::CreatePipelineLayout()
 
 	vk::PipelineLayoutCreateInfo CreateInfo;
 	CreateInfo.setSetLayoutCount(1u)
-		.setPSetLayouts(&m_MaterialSetLayout)
+		.setPSetLayouts(&MaterialSetLayout)
 		.setPushConstantRangeCount(1u)
 		.setPPushConstantRanges(&PushConstantRange);
 
-	VERIFY_VK(m_Device.GetNative().createPipelineLayout(&CreateInfo, VK_ALLOCATION_CALLBACKS, &m_PipelineLayout));
+	VERIFY_VK(Device.GetNative().createPipelineLayout(&CreateInfo, VK_ALLOCATION_CALLBACKS, &PipelineLayout));
 	return true;
 }
 
@@ -337,7 +499,7 @@ bool VulkanSceneViewport::CreatePipeline(vk::Pipeline& OutPipeline, vk::ShaderMo
 		VertexAttributes.emplace_back(0u, 0u, vk::Format::eR32G32B32Sfloat, static_cast<uint32_t>(offsetof(ModelVertex, Position)));
 		VertexAttributes.emplace_back(1u, 0u, vk::Format::eR32G32B32Sfloat, static_cast<uint32_t>(offsetof(ModelVertex, Normal)));
 		VertexAttributes.emplace_back(2u, 0u, vk::Format::eR32G32Sfloat, static_cast<uint32_t>(offsetof(ModelVertex, UV)));
-		VertexAttributes.emplace_back(3u, 0u, vk::Format::eR32G32B32A32Sfloat, static_cast<uint32_t>(offsetof(ModelVertex, Color)));
+		VertexAttributes.emplace_back(3u, 0u, vk::Format::eR32G32B32A32Sfloat, static_cast<uint32_t>(offsetof(ModelVertex, VertexColor)));
 	}
 
 	vk::PipelineVertexInputStateCreateInfo VertexInputState;
@@ -411,41 +573,41 @@ bool VulkanSceneViewport::CreatePipeline(vk::Pipeline& OutPipeline, vk::ShaderMo
 		.setPDepthStencilState(&DepthStencilState)
 		.setPColorBlendState(&BlendState)
 		.setPDynamicState(&DynamicState)
-		.setLayout(m_PipelineLayout)
-		.setRenderPass(m_RenderPass)
+		.setLayout(PipelineLayout)
+		.setRenderPass(RenderPassHandle)
 		.setSubpass(0u);
 
-	VERIFY_VK(m_Device.GetNative().createGraphicsPipelines(nullptr, 1u, &CreateInfo, VK_ALLOCATION_CALLBACKS, &OutPipeline));
+	VERIFY_VK(Device.GetNative().createGraphicsPipelines(nullptr, 1u, &CreateInfo, VK_ALLOCATION_CALLBACKS, &OutPipeline));
 	return true;
 }
 
 bool VulkanSceneViewport::CreatePipelines()
 {
-	return CreatePipeline(m_ModelPipeline, m_ModelVertexShader, m_ModelFragmentShader, false) &&
-		CreatePipeline(m_GridPipeline, m_GridVertexShader, m_GridFragmentShader, true);
+	return CreatePipeline(ModelPipeline, ModelVertexShader, ModelFragmentShader, false) &&
+		CreatePipeline(GridPipeline, GridVertexShader, GridFragmentShader, true);
 }
 
 void VulkanSceneViewport::WriteMaterialDescriptor(vk::DescriptorSet Set, vk::ImageView View) const
 {
-	const vk::Sampler Sampler = static_cast<const VulkanSampler*>(m_Sampler.get())->GetNative();
-	const vk::DescriptorImageInfo ImageInfo(Sampler, View, vk::ImageLayout::eShaderReadOnlyOptimal);
+	const vk::Sampler NativeSampler = static_cast<const VulkanSampler*>(this->Sampler.get())->GetNative();
+	const vk::DescriptorImageInfo ImageInfo(NativeSampler, View, vk::ImageLayout::eShaderReadOnlyOptimal);
 	const vk::WriteDescriptorSet Writes[]
 	{
 		vk::WriteDescriptorSet(Set, 0u, 0u, 1u, vk::DescriptorType::eSampledImage, &ImageInfo, nullptr, nullptr),
 		vk::WriteDescriptorSet(Set, 1u, 0u, 1u, vk::DescriptorType::eSampler, &ImageInfo, nullptr, nullptr)
 	};
 
-	m_Device.GetNative().updateDescriptorSets(static_cast<uint32_t>(std::size(Writes)), Writes, 0u, nullptr);
+	Device.GetNative().updateDescriptorSets(static_cast<uint32_t>(std::size(Writes)), Writes, 0u, nullptr);
 }
 
 bool VulkanSceneViewport::CreateDefaultMaterialDescriptor()
 {
-	if (m_DefaultMaterialPool)
+	if (DefaultMaterialPool)
 	{
-		m_Device.GetNative().destroy(m_DefaultMaterialPool, VK_ALLOCATION_CALLBACKS);
-		m_DefaultMaterialPool = nullptr;
+		Device.GetNative().destroy(DefaultMaterialPool, VK_ALLOCATION_CALLBACKS);
+		DefaultMaterialPool = nullptr;
 	}
-	m_DefaultMaterialSet = nullptr;
+	DefaultMaterialSet = nullptr;
 
 	const vk::DescriptorPoolSize PoolSizes[]
 	{
@@ -457,15 +619,15 @@ bool VulkanSceneViewport::CreateDefaultMaterialDescriptor()
 	PoolCreateInfo.setMaxSets(1u)
 		.setPoolSizeCount(static_cast<uint32_t>(std::size(PoolSizes)))
 		.setPPoolSizes(PoolSizes);
-	VERIFY_VK(m_Device.GetNative().createDescriptorPool(&PoolCreateInfo, VK_ALLOCATION_CALLBACKS, &m_DefaultMaterialPool));
+	VERIFY_VK(Device.GetNative().createDescriptorPool(&PoolCreateInfo, VK_ALLOCATION_CALLBACKS, &DefaultMaterialPool));
 
 	vk::DescriptorSetAllocateInfo AllocateInfo;
-	AllocateInfo.setDescriptorPool(m_DefaultMaterialPool)
+	AllocateInfo.setDescriptorPool(DefaultMaterialPool)
 		.setDescriptorSetCount(1u)
-		.setPSetLayouts(&m_MaterialSetLayout);
-	VERIFY_VK(m_Device.GetNative().allocateDescriptorSets(&AllocateInfo, &m_DefaultMaterialSet));
+		.setPSetLayouts(&MaterialSetLayout);
+	VERIFY_VK(Device.GetNative().allocateDescriptorSets(&AllocateInfo, &DefaultMaterialSet));
 
-	WriteMaterialDescriptor(m_DefaultMaterialSet, m_WhiteTextureView);
+	WriteMaterialDescriptor(DefaultMaterialSet, DefaultTextureView);
 	return true;
 }
 
@@ -479,8 +641,8 @@ bool VulkanSceneViewport::CreateDefaultResources()
 		.SetAddressModeW(ERHISamplerAddressMode::Repeat)
 		.SetCompareOp(ERHICompareFunc::Always)
 		.SetName("SceneViewportSampler");
-	m_Sampler = m_Device.CreateSampler(SamplerDesc);
-	if (!m_Sampler)
+	Sampler = Device.CreateSampler(SamplerDesc);
+	if (!Sampler)
 	{
 		LOG_ERROR(LogVulkan, "SceneViewport: failed to create the material sampler.");
 		return false;
@@ -499,16 +661,16 @@ bool VulkanSceneViewport::CreateDefaultResources()
 		.SetUsages(ERHIBufferUsageFlags::ShaderResource)
 		.SetPermanentState(ERHIResourceState::ShaderResource)
 		.SetBulkData(sizeof(WhitePixel), WhitePixel)
-		.SetName("SceneViewportWhiteTexture");
-	m_WhiteTexture = m_Device.CreateTexture(WhiteDesc);
-	if (!m_WhiteTexture)
+		.SetName("SceneViewportDefaultTexture");
+	DefaultTexture = Device.CreateTexture(WhiteDesc);
+	if (!DefaultTexture)
 	{
 		LOG_ERROR(LogVulkan, "SceneViewport: failed to create the default material texture.");
 		return false;
 	}
 
-	m_WhiteTextureView = CreateTextureView(*m_WhiteTexture, vk::Format::eR8G8B8A8Unorm, vk::ImageAspectFlagBits::eColor);
-	if (!m_WhiteTextureView)
+	DefaultTextureView = CreateTextureView(*DefaultTexture, vk::Format::eR8G8B8A8Unorm, vk::ImageAspectFlagBits::eColor);
+	if (!DefaultTextureView)
 	{
 		return false;
 	}
@@ -533,14 +695,14 @@ bool VulkanSceneViewport::CreateGridVertexBuffer()
 		.SetAccessFlags(ERHIDeviceAccessFlags::GpuRead)
 		.SetInitialData(Vertices)
 		.SetName("SceneViewportGridQuad");
-	m_GridVertexBuffer = m_Device.CreateBuffer(BufferDesc);
-	if (!m_GridVertexBuffer)
+	GridVertexBuffer = Device.CreateBuffer(BufferDesc);
+	if (!GridVertexBuffer)
 	{
 		LOG_ERROR(LogVulkan, "SceneViewport: failed to create the grid vertex buffer.");
 		return false;
 	}
 
-	m_Device.WaitIdle();
+	Device.WaitIdle();
 	return true;
 }
 
@@ -556,18 +718,18 @@ vk::ImageView VulkanSceneViewport::CreateTextureView(const RHITexture& Texture, 
 		.setSubresourceRange(vk::ImageSubresourceRange(Aspect, 0u, 1u, 0u, 1u));
 
 	vk::ImageView View;
-	VERIFY_VK(m_Device.GetNative().createImageView(&CreateInfo, VK_ALLOCATION_CALLBACKS, &View));
+	VERIFY_VK(Device.GetNative().createImageView(&CreateInfo, VK_ALLOCATION_CALLBACKS, &View));
 	return View;
 }
 
 bool VulkanSceneViewport::CreateModelDescriptorPool(uint32_t MaterialCount)
 {
-	if (m_ModelMaterialPool)
+	if (ModelMaterialPool)
 	{
-		m_Device.GetNative().destroy(m_ModelMaterialPool, VK_ALLOCATION_CALLBACKS);
-		m_ModelMaterialPool = nullptr;
+		Device.GetNative().destroy(ModelMaterialPool, VK_ALLOCATION_CALLBACKS);
+		ModelMaterialPool = nullptr;
 	}
-	m_MaterialSets.clear();
+	MaterialSets.clear();
 
 	if (MaterialCount == 0u)
 	{
@@ -584,159 +746,547 @@ bool VulkanSceneViewport::CreateModelDescriptorPool(uint32_t MaterialCount)
 	PoolCreateInfo.setMaxSets(MaterialCount)
 		.setPoolSizeCount(static_cast<uint32_t>(std::size(PoolSizes)))
 		.setPPoolSizes(PoolSizes);
-	VERIFY_VK(m_Device.GetNative().createDescriptorPool(&PoolCreateInfo, VK_ALLOCATION_CALLBACKS, &m_ModelMaterialPool));
+	VERIFY_VK(Device.GetNative().createDescriptorPool(&PoolCreateInfo, VK_ALLOCATION_CALLBACKS, &ModelMaterialPool));
 
-	std::vector<vk::DescriptorSetLayout> Layouts(MaterialCount, m_MaterialSetLayout);
+	std::vector<vk::DescriptorSetLayout> Layouts(MaterialCount, MaterialSetLayout);
 	vk::DescriptorSetAllocateInfo AllocateInfo;
-	AllocateInfo.setDescriptorPool(m_ModelMaterialPool)
+	AllocateInfo.setDescriptorPool(ModelMaterialPool)
 		.setDescriptorSetCount(MaterialCount)
 		.setPSetLayouts(Layouts.data());
 
-	m_MaterialSets.resize(MaterialCount);
-	VERIFY_VK(m_Device.GetNative().allocateDescriptorSets(&AllocateInfo, m_MaterialSets.data()));
+	MaterialSets.resize(MaterialCount);
+	VERIFY_VK(Device.GetNative().allocateDescriptorSets(&AllocateInfo, MaterialSets.data()));
 	return true;
 }
 
-bool VulkanSceneViewport::LoadModel(const std::filesystem::path& Path)
+bool VulkanSceneViewport::LoadScene(AssimpScene& Scene)
 {
-	ModelData Data;
-	std::string Error;
-	bool Loaded = false;
-	try
-	{
-		Loaded = ModelLoader::Load(Path, Data, Error);
-	}
-	catch (const std::exception& Exception)
-	{
-		Error = Exception.what();
-		Loaded = false;
-	}
-
-	if (!Loaded)
-	{
-		LOG_ERROR(LogDefault, "SceneViewport: failed to load model \"{}\": {}", PathToUtf8(Path), Error);
-		return false;
-	}
-	return LoadModelData(Data);
-}
-
-bool VulkanSceneViewport::LoadModelData(const ModelData& Data)
-{
-	m_Device.WaitIdle();
+	Device.WaitIdle();
 	DestroyModel();
 
-	UpdateCameraFromBounds(Data);
+	struct DrawBounds
+	{
+		float Min[3];
+		float Max[3];
+	};
+
+	std::vector<ModelVertex> Vertices;
+	std::vector<uint32_t> Indices;
+	std::vector<DrawBounds> DrawBoundsData;
+	std::unordered_map<EntityID, int32_t> NodeIndices;
+	std::unordered_map<const MaterialProperty*, uint32_t> MaterialIndices;
+
+	auto FindNodeIndex = [&](Entity* Entity) -> int32_t
+	{
+		while (Entity)
+		{
+			const auto It = NodeIndices.find(Entity->GetID());
+			if (It != NodeIndices.end())
+			{
+				return It->second;
+			}
+			if (!Entity->HasParent())
+			{
+				break;
+			}
+			Entity = Scene.GetEntity(Entity->GetParent());
+		}
+		return -1;
+	};
+
+	for (uint32_t EntityIndex = 0u; EntityIndex < Scene.GetNumEntity(); ++EntityIndex)
+	{
+		Entity* Entity = Scene.GetEntity(EntityID(EntityIndex));
+		if (!Entity || !Entity->IsAlive())
+		{
+			continue;
+		}
+
+		const auto TransformComp = Entity->GetComponent<TransformComponent>();
+		if (!TransformComp)
+		{
+			continue;
+		}
+
+		ModelNode Node;
+		Node.Parent = Entity->HasParent() ? FindNodeIndex(Scene.GetEntity(Entity->GetParent())) : -1;
+
+		const Math::Vector3 Translation = TransformComp->GetTranslation();
+		const Math::Vector3 Scale = TransformComp->GetScalling();
+		const Math::Quaternion Rotation = TransformComp->GetRotation();
+		Node.Translation[0] = Translation.x;
+		Node.Translation[1] = Translation.y;
+		Node.Translation[2] = Translation.z;
+		Node.Rotation[0] = Rotation.x;
+		Node.Rotation[1] = Rotation.y;
+		Node.Rotation[2] = Rotation.z;
+		Node.Rotation[3] = Rotation.w;
+		Node.Scale[0] = Scale.x;
+		Node.Scale[1] = Scale.y;
+		Node.Scale[2] = Scale.z;
+
+		NodeIndices.emplace(Entity->GetID(), static_cast<int32_t>(Nodes.size()));
+		Nodes.push_back(Node);
+	}
+
+	for (const SceneAnimationClip& Clip : Scene.Animations)
+	{
+		ModelAnimation Animation;
+		Animation.AnimationName = Clip.Name;
+		Animation.Duration = Clip.Duration;
+		for (const SceneAnimationChannel& Channel : Clip.Channels)
+		{
+			const auto NodeIt = NodeIndices.find(Channel.Target);
+			if (NodeIt == NodeIndices.end())
+			{
+				continue;
+			}
+
+			ModelAnimationChannel NewChannel;
+			NewChannel.NodeIndex = NodeIt->second;
+			NewChannel.Path = static_cast<EModelAnimationPath>(Channel.Path);
+			NewChannel.Interpolation = static_cast<EModelAnimationInterpolation>(Channel.Interpolation);
+			NewChannel.Times = Channel.Times;
+			NewChannel.Values = Channel.Values;
+			Animation.Channels.push_back(std::move(NewChannel));
+		}
+
+		if (!Animation.Channels.empty())
+		{
+			Animations.push_back(std::move(Animation));
+		}
+	}
+
+	auto GetMaterialBaseColor = [](const MaterialProperty* Material) -> Math::Color
+	{
+		return Material ? Material->Factors.BaseColor : Math::Color::White;
+	};
+
+	auto GetMaterialIndex = [&](const MaterialProperty* Material) -> uint32_t
+	{
+		const auto It = MaterialIndices.find(Material);
+		if (It != MaterialIndices.end())
+		{
+			return It->second;
+		}
+
+		const uint32_t Index = static_cast<uint32_t>(Materials.size());
+		const Math::Color BaseColor = GetMaterialBaseColor(Material);
+
+		ModelMaterial ViewportMaterial;
+		ViewportMaterial.BaseColor[0] = BaseColor.x;
+		ViewportMaterial.BaseColor[1] = BaseColor.y;
+		ViewportMaterial.BaseColor[2] = BaseColor.z;
+		ViewportMaterial.BaseColor[3] = BaseColor.w;
+		ViewportMaterial.MaterialName = Material ? Material->Name : std::string();
+		Materials.push_back(std::move(ViewportMaterial));
+
+		MaterialTextureState TextureState;
+		if (Material)
+		{
+			TextureState.Asset = Material->Textures[MaterialProperty::ETextureType::BaseColor];
+			if (!TextureState.Asset)
+			{
+				TextureState.Asset = Material->Textures[MaterialProperty::ETextureType::Diffuse];
+			}
+		}
+		MaterialTextureStates.push_back(std::move(TextureState));
+
+		MaterialIndices.emplace(Material, Index);
+		return Index;
+	};
+
+	for (uint32_t EntityIndex = 0u; EntityIndex < Scene.GetNumEntity(); ++EntityIndex)
+	{
+		Entity* Entity = Scene.GetEntity(EntityID(EntityIndex));
+		if (!Entity || !Entity->IsAlive())
+		{
+			continue;
+		}
+
+		const auto StaticMeshComp = Entity->GetComponent<StaticMeshComponent>();
+		if (!StaticMeshComp || !StaticMeshComp->HasMesh())
+		{
+			continue;
+		}
+
+		const int32_t NodeIndex = FindNodeIndex(Entity);
+		if (NodeIndex < 0)
+		{
+			continue;
+		}
+
+		const MeshData* MeshData = StaticMeshComp->GetMesh().GetMeshData();
+		if (!MeshData || MeshData->GetNumVertex() == 0u || MeshData->GetNumIndex() == 0u)
+		{
+			continue;
+		}
+
+		const MaterialProperty* Material = StaticMeshComp->HasMaterialProperty()
+			? &StaticMeshComp->GetMaterialProperty()
+			: nullptr;
+		const uint32_t MaterialIndex = GetMaterialIndex(Material);
+		const Math::Color BaseColor = GetMaterialBaseColor(Material);
+
+		const uint32_t NumVertex = MeshData->GetNumVertex();
+		const uint32_t BaseVertex = static_cast<uint32_t>(Vertices.size());
+		const uint32_t FirstIndex = static_cast<uint32_t>(Indices.size());
+
+		const auto* PositionData = reinterpret_cast<const Math::Vector3*>(
+			MeshData->VerticesData.GetRawData() + MeshData->GetPositionOffset());
+		const auto* NormalData = MeshData->HasNormal()
+			? reinterpret_cast<const Math::Vector3*>(
+				MeshData->VerticesData.GetRawData() + MeshData->GetNormalOffset())
+			: nullptr;
+		const auto* UV0Data = MeshData->HasUV0()
+			? reinterpret_cast<const Math::Vector3*>(
+				MeshData->VerticesData.GetRawData() + MeshData->GetUV0Offset())
+			: nullptr;
+		const auto* ColorData = MeshData->HasColor()
+			? reinterpret_cast<const Math::Color*>(
+				MeshData->VerticesData.GetRawData() + MeshData->GetColorOffset())
+			: nullptr;
+
+		DrawBounds Bounds;
+		Bounds.Min[0] = Bounds.Min[1] = Bounds.Min[2] = std::numeric_limits<float>::max();
+		Bounds.Max[0] = Bounds.Max[1] = Bounds.Max[2] = std::numeric_limits<float>::lowest();
+
+		for (uint32_t VertexIndex = 0u; VertexIndex < NumVertex; ++VertexIndex)
+		{
+			ModelVertex Vertex{};
+			const Math::Vector3& Position = PositionData[VertexIndex];
+			Vertex.Position[0] = Position.x;
+			Vertex.Position[1] = Position.y;
+			Vertex.Position[2] = Position.z;
+
+			const Math::Vector3 Normal = NormalData ? NormalData[VertexIndex] : Math::Vector3(0.0f, 1.0f, 0.0f);
+			Vertex.Normal[0] = Normal.x;
+			Vertex.Normal[1] = Normal.y;
+			Vertex.Normal[2] = Normal.z;
+
+			if (UV0Data)
+			{
+				Vertex.UV[0] = UV0Data[VertexIndex].x;
+				Vertex.UV[1] = UV0Data[VertexIndex].y;
+			}
+
+			Math::Color Color = BaseColor;
+			if (ColorData)
+			{
+				Color.x *= ColorData[VertexIndex].x;
+				Color.y *= ColorData[VertexIndex].y;
+				Color.z *= ColorData[VertexIndex].z;
+				Color.w *= ColorData[VertexIndex].w;
+			}
+			Vertex.VertexColor[0] = Color.x;
+			Vertex.VertexColor[1] = Color.y;
+			Vertex.VertexColor[2] = Color.z;
+			Vertex.VertexColor[3] = Color.w;
+
+			for (int32_t Axis = 0; Axis < 3; ++Axis)
+			{
+				Bounds.Min[Axis] = std::min(Bounds.Min[Axis], Vertex.Position[Axis]);
+				Bounds.Max[Axis] = std::max(Bounds.Max[Axis], Vertex.Position[Axis]);
+			}
+
+			Vertices.push_back(Vertex);
+		}
+
+		auto AppendIndex = [&](uint32_t Index)
+		{
+			if (Index < NumVertex)
+			{
+				Indices.push_back(BaseVertex + Index);
+			}
+		};
+
+		const auto* IndexData = reinterpret_cast<const uint8_t*>(MeshData->IndicesData.GetRawData());
+		if (MeshData->GetIndexFormat() == ERHIIndexFormat::UInt16)
+		{
+			const auto* Indices16 = reinterpret_cast<const uint16_t*>(IndexData);
+			for (uint32_t Index = 0u; Index < MeshData->GetNumIndex(); ++Index)
+			{
+				AppendIndex(Indices16[Index]);
+			}
+		}
+		else
+		{
+			const auto* Indices32 = reinterpret_cast<const uint32_t*>(IndexData);
+			for (uint32_t Index = 0u; Index < MeshData->GetNumIndex(); ++Index)
+			{
+				AppendIndex(Indices32[Index]);
+			}
+		}
+
+		const uint32_t IndexCount = static_cast<uint32_t>(Indices.size()) - FirstIndex;
+		if (IndexCount == 0u)
+		{
+			Vertices.resize(BaseVertex);
+			continue;
+		}
+
+		ModelDraw Draw;
+		Draw.FirstIndex = FirstIndex;
+		Draw.IndexCount = IndexCount;
+		Draw.MaterialIndex = MaterialIndex;
+		Draw.NodeIndex = NodeIndex;
+		Draws.push_back(Draw);
+		DrawBoundsData.push_back(Bounds);
+	}
+
+	if (Draws.empty())
+	{
+		LOG_WARNING(LogDefault, "SceneViewport: scene \"{}\" has no renderable triangle meshes.", PathToUtf8(Scene.GetPath()));
+		DestroyModel();
+		return false;
+	}
 
 	RHIBufferDesc VertexDesc;
-	VertexDesc.SetSize(Data.Vertices.size() * sizeof(ModelVertex))
+	VertexDesc.SetSize(Vertices.size() * sizeof(ModelVertex))
 		.SetUsages(ERHIBufferUsageFlags::VertexBuffer)
 		.SetAccessFlags(ERHIDeviceAccessFlags::GpuRead)
-		.SetInitialData(Data.Vertices.data())
+		.SetInitialData(Vertices.data())
 		.SetName("SceneViewportModelVertices");
-	m_VertexBuffer = m_Device.CreateBuffer(VertexDesc);
+	VertexBuffer = Device.CreateBuffer(VertexDesc);
 
 	RHIBufferDesc IndexDesc;
-	IndexDesc.SetSize(Data.Indices.size() * sizeof(uint32_t))
+	IndexDesc.SetSize(Indices.size() * sizeof(uint32_t))
 		.SetUsages(ERHIBufferUsageFlags::IndexBuffer)
 		.SetAccessFlags(ERHIDeviceAccessFlags::GpuRead)
-		.SetInitialData(Data.Indices.data())
+		.SetInitialData(Indices.data())
 		.SetName("SceneViewportModelIndices");
-	m_IndexBuffer = m_Device.CreateBuffer(IndexDesc);
+	IndexBuffer = Device.CreateBuffer(IndexDesc);
 
-	if (!m_VertexBuffer || !m_IndexBuffer)
+	if (!VertexBuffer || !IndexBuffer)
 	{
 		LOG_ERROR(LogDefault, "SceneViewport: failed to create model geometry buffers.");
 		DestroyModel();
 		return false;
 	}
 
-	m_ModelTextures.reserve(Data.Textures.size());
-	m_ModelTextureViews.reserve(Data.Textures.size());
-	for (const ModelTexture& Texture : Data.Textures)
-	{
-		RHITextureDesc TextureDesc;
-		TextureDesc.SetWidth(Texture.Width)
-			.SetHeight(Texture.Height)
-			.SetDepth(1u)
-			.SetNumArrayLayer(1u)
-			.SetNumMipLevel(1u)
-			.SetFormat(ERHIFormat::RGBA8_UNorm)
-			.SetDimension(ERHITextureDimension::T_2D)
-			.SetSampleCount(ERHISampleCount::Sample_1_Bit)
-			.SetUsages(ERHIBufferUsageFlags::ShaderResource)
-			.SetPermanentState(ERHIResourceState::ShaderResource)
-			.SetBulkData(Texture.Pixels.size(), Texture.Pixels.data())
-			.SetName("SceneViewportModelTexture");
-
-		RHITexturePtr CreatedTexture = m_Device.CreateTexture(TextureDesc);
-		if (!CreatedTexture)
-		{
-			LOG_WARNING(LogDefault, "SceneViewport: failed to upload model texture \"{}\".", Texture.Name.c_str());
-			continue;
-		}
-
-		m_ModelTextures.push_back(std::move(CreatedTexture));
-		m_ModelTextureViews.push_back(CreateTextureView(
-			*m_ModelTextures.back(),
-			vk::Format::eR8G8B8A8Unorm,
-			vk::ImageAspectFlagBits::eColor));
-	}
-
-	if (!CreateModelDescriptorPool(static_cast<uint32_t>(Data.Materials.size())))
+	if (!CreateModelDescriptorPool(static_cast<uint32_t>(Materials.size())))
 	{
 		DestroyModel();
 		return false;
 	}
 
-	for (uint32_t MaterialIndex = 0u; MaterialIndex < static_cast<uint32_t>(Data.Materials.size()); ++MaterialIndex)
+	MaterialTextureViews.assign(Materials.size(), DefaultTextureView);
+	for (uint32_t MaterialIndex = 0u; MaterialIndex < static_cast<uint32_t>(Materials.size()); ++MaterialIndex)
 	{
-		const ModelMaterial& Material = Data.Materials[MaterialIndex];
-		vk::ImageView View = m_WhiteTextureView;
-		if (Material.TextureIndex >= 0 &&
-			static_cast<size_t>(Material.TextureIndex) < m_ModelTextureViews.size())
-		{
-			View = m_ModelTextureViews[static_cast<size_t>(Material.TextureIndex)];
-		}
-		WriteMaterialDescriptor(m_MaterialSets[MaterialIndex], View);
+		WriteMaterialDescriptor(MaterialSets[MaterialIndex], DefaultTextureView);
 	}
 
-	m_Draws = Data.Draws;
-	m_Materials = Data.Materials;
-	m_Nodes = Data.Nodes;
-	m_Animations = Data.Animations;
-	m_PreviewOffset[0] = Data.PreviewOffset[0];
-	m_PreviewOffset[1] = Data.PreviewOffset[1];
-	m_PreviewOffset[2] = Data.PreviewOffset[2];
-	m_AnimationTime = 0.0f;
-	m_AnimationDuration = m_Animations.empty() ? 0.0f : m_Animations.front().Duration;
-	m_LastAnimationTime = std::chrono::steady_clock::now();
-	m_HasModel = true;
+	float Min[3] = {std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
+	float Max[3] = {std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest()};
+	bool HasBounds = false;
+	std::vector<Math::Matrix> LocalWorldMatrices;
 
-	m_Device.WaitIdle();
+	auto AccumulatePose = [&](int32_t AnimationIndex, float TimeSeconds)
+	{
+		EvaluateModelPose(Nodes, Animations, AnimationIndex, TimeSeconds, LocalWorldMatrices);
+		for (size_t DrawIndex = 0u; DrawIndex < Draws.size(); ++DrawIndex)
+		{
+			const ModelDraw& Draw = Draws[DrawIndex];
+			if (Draw.NodeIndex < 0 || static_cast<size_t>(Draw.NodeIndex) >= LocalWorldMatrices.size())
+			{
+				continue;
+			}
+
+			const Math::Matrix& World = LocalWorldMatrices[static_cast<size_t>(Draw.NodeIndex)];
+			const DrawBounds& Bounds = DrawBoundsData[DrawIndex];
+			for (int32_t Corner = 0; Corner < 8; ++Corner)
+			{
+				const float Local[3]
+				{
+					(Corner & 1) ? Bounds.Max[0] : Bounds.Min[0],
+					(Corner & 2) ? Bounds.Max[1] : Bounds.Min[1],
+					(Corner & 4) ? Bounds.Max[2] : Bounds.Min[2]
+				};
+				float Transformed[3];
+				TransformPoint(World, Local, Transformed);
+				for (int32_t Axis = 0; Axis < 3; ++Axis)
+				{
+					Min[Axis] = std::min(Min[Axis], Transformed[Axis]);
+					Max[Axis] = std::max(Max[Axis], Transformed[Axis]);
+				}
+				HasBounds = true;
+			}
+		}
+	};
+
+	AccumulatePose(-1, 0.0f);
+	for (int32_t AnimationIndex = 0; AnimationIndex < static_cast<int32_t>(Animations.size()); ++AnimationIndex)
+	{
+		const float Duration = Animations[static_cast<size_t>(AnimationIndex)].Duration;
+		if (Duration > 0.0f)
+		{
+			constexpr int32_t SampleCount = 24;
+			for (int32_t SampleIndex = 0; SampleIndex <= SampleCount; ++SampleIndex)
+			{
+				AccumulatePose(AnimationIndex, Duration * static_cast<float>(SampleIndex) / static_cast<float>(SampleCount));
+			}
+		}
+		else
+		{
+			AccumulatePose(AnimationIndex, 0.0f);
+		}
+	}
+
+	if (!HasBounds)
+	{
+		for (int32_t Axis = 0; Axis < 3; ++Axis)
+		{
+			Min[Axis] = Max[Axis] = 0.0f;
+		}
+	}
+
+	const float CenterX = (Min[0] + Max[0]) * 0.5f;
+	const float CenterZ = (Min[2] + Max[2]) * 0.5f;
+	const float GroundY = Min[1];
+	PreviewOffset[0] = -CenterX;
+	PreviewOffset[1] = -GroundY;
+	PreviewOffset[2] = -CenterZ;
+
+	const float ShiftedMin[3] = {Min[0] - CenterX, Min[1] - GroundY, Min[2] - CenterZ};
+	const float ShiftedMax[3] = {Max[0] - CenterX, Max[1] - GroundY, Max[2] - CenterZ};
+	UpdateCameraFromBounds(ShiftedMin, ShiftedMax);
+
+	AnimationTime = 0.0f;
+	AnimationDuration = Animations.empty() ? 0.0f : Animations.front().Duration;
+	LastAnimationTime = std::chrono::steady_clock::now();
+	HasModel = true;
+
+	LOG_INFO(LogDefault, "SceneViewport: built \"{}\" ({} vertices, {} indices, {} draws, {} materials, {} animations).",
+		PathToUtf8(Scene.GetPath()), Vertices.size(), Indices.size(), Draws.size(), Materials.size(), Animations.size());
+
+	UpdateMaterialTextures();
+	Device.WaitIdle();
+	return true;
+}
+
+void VulkanSceneViewport::UpdateMaterialTextures()
+{
+	bool AnyReady = false;
+	for (const MaterialTextureState& State : MaterialTextureStates)
+	{
+		if (State.Asset && !State.Uploaded && !State.Failed && State.Asset->IsReady())
+		{
+			AnyReady = true;
+			break;
+		}
+	}
+
+	if (AnyReady)
+	{
+		Device.WaitIdle();
+	}
+
+	for (uint32_t MaterialIndex = 0u; MaterialIndex < static_cast<uint32_t>(MaterialTextureStates.size()); ++MaterialIndex)
+	{
+		MaterialTextureState& State = MaterialTextureStates[MaterialIndex];
+		if (!State.Asset || State.Uploaded || State.Failed)
+		{
+			continue;
+		}
+
+		if (State.Asset->IsLoadFailed() || State.Asset->IsCanceled())
+		{
+			State.Failed = true;
+			LOG_WARNING(LogDefault, "SceneViewport: failed to load texture \"{}\".", PathToUtf8(State.Asset->GetPath()));
+			continue;
+		}
+
+		if (!State.Asset->IsReady())
+		{
+			continue;
+		}
+
+		RHITexturePtr UploadedTexture;
+		vk::ImageView UploadedView = nullptr;
+		if (!UploadTexture(*State.Asset, UploadedTexture, UploadedView))
+		{
+			State.Failed = true;
+			continue;
+		}
+
+		ModelTextures.push_back(std::move(UploadedTexture));
+		ModelTextureViews.push_back(UploadedView);
+		MaterialTextureViews[MaterialIndex] = UploadedView;
+		if (MaterialIndex < MaterialSets.size())
+		{
+			WriteMaterialDescriptor(MaterialSets[MaterialIndex], UploadedView);
+		}
+		State.Uploaded = true;
+		LOG_DEBUG(LogDefault, "SceneViewport: uploaded texture \"{}\" for material {}.",
+			PathToUtf8(State.Asset->GetPath()), MaterialIndex);
+	}
+}
+
+bool VulkanSceneViewport::UploadTexture(const TextureAsset& Asset, RHITexturePtr& OutTexture, vk::ImageView& OutView)
+{
+	if (Asset.GetFormat() == ERHIFormat::Unknown ||
+		Asset.GetDimension() != ERHITextureDimension::T_2D ||
+		Asset.GetWidth() == 0u ||
+		Asset.GetHeight() == 0u ||
+		!Asset.GetBulkData().IsValid())
+	{
+		LOG_WARNING(LogDefault, "SceneViewport: texture \"{}\" has an unsupported format or empty data.", PathToUtf8(Asset.GetPath()));
+		return false;
+	}
+
+	RHITextureDesc TextureDesc;
+	TextureDesc.SetWidth(Asset.GetWidth())
+		.SetHeight(Asset.GetHeight())
+		.SetDepth(Asset.GetDepth())
+		.SetNumArrayLayer(Asset.GetNumArrayLayers())
+		.SetNumMipLevel(Asset.GetNumMips())
+		.SetFormat(Asset.GetFormat())
+		.SetDimension(Asset.GetDimension())
+		.SetSampleCount(ERHISampleCount::Sample_1_Bit)
+		.SetUsages(ERHIBufferUsageFlags::ShaderResource)
+		.SetPermanentState(ERHIResourceState::ShaderResource)
+		.SetBulkData(Asset.GetBulkData().GetSize(), Asset.GetBulkData().GetRawData())
+		.SetName("SceneViewportModelTexture");
+
+	OutTexture = Device.CreateTexture(TextureDesc);
+	if (!OutTexture)
+	{
+		LOG_WARNING(LogDefault, "SceneViewport: failed to upload model texture \"{}\".", PathToUtf8(Asset.GetPath()));
+		return false;
+	}
+
+	OutView = CreateTextureView(*OutTexture, GetFormat(Asset.GetFormat()), vk::ImageAspectFlagBits::eColor);
+	if (!OutView)
+	{
+		OutTexture.reset();
+		return false;
+	}
 	return true;
 }
 
 void VulkanSceneViewport::DestroyModel()
 {
-	m_Device.WaitIdle();
+	Device.WaitIdle();
 
-	const vk::Device NativeDevice = m_Device.GetNative();
-	if (m_ModelMaterialPool)
+	const vk::Device NativeDevice = Device.GetNative();
+	if (ModelMaterialPool)
 	{
-		NativeDevice.destroy(m_ModelMaterialPool, VK_ALLOCATION_CALLBACKS);
-		m_ModelMaterialPool = nullptr;
+		NativeDevice.destroy(ModelMaterialPool, VK_ALLOCATION_CALLBACKS);
+		ModelMaterialPool = nullptr;
 	}
-	m_MaterialSets.clear();
-	m_Materials.clear();
-	m_Draws.clear();
-	m_Nodes.clear();
-	m_Animations.clear();
-	m_NodeWorldMatrices.clear();
-	m_PreviewOffset[0] = m_PreviewOffset[1] = m_PreviewOffset[2] = 0.0f;
-	m_AnimationTime = 0.0f;
-	m_AnimationDuration = 0.0f;
+	MaterialSets.clear();
+	Materials.clear();
+	MaterialTextureStates.clear();
+	MaterialTextureViews.clear();
+	Draws.clear();
+	Nodes.clear();
+	Animations.clear();
+	NodeWorldMatrices.clear();
+	PreviewOffset[0] = PreviewOffset[1] = PreviewOffset[2] = 0.0f;
+	AnimationTime = 0.0f;
+	AnimationDuration = 0.0f;
 
-	for (vk::ImageView& View : m_ModelTextureViews)
+	for (vk::ImageView& View : ModelTextureViews)
 	{
 		if (View)
 		{
@@ -744,32 +1294,32 @@ void VulkanSceneViewport::DestroyModel()
 			View = nullptr;
 		}
 	}
-	m_ModelTextureViews.clear();
-	m_ModelTextures.clear();
+	ModelTextureViews.clear();
+	ModelTextures.clear();
 
-	m_VertexBuffer.reset();
-	m_IndexBuffer.reset();
-	m_HasModel = false;
+	VertexBuffer.reset();
+	IndexBuffer.reset();
+	HasModel = false;
 }
 
-void VulkanSceneViewport::UpdateCameraFromBounds(const ModelData& Data)
+void VulkanSceneViewport::UpdateCameraFromBounds(const float Min[3], const float Max[3])
 {
-	const float SizeX = Data.Max[0] - Data.Min[0];
-	const float SizeY = Data.Max[1] - Data.Min[1];
-	const float SizeZ = Data.Max[2] - Data.Min[2];
-	m_Radius = std::max(0.001f, 0.5f * std::sqrt(SizeX * SizeX + SizeY * SizeY + SizeZ * SizeZ));
-	m_TargetX = (Data.Min[0] + Data.Max[0]) * 0.5f;
-	m_TargetY = (Data.Min[1] + Data.Max[1]) * 0.5f;
-	m_TargetZ = (Data.Min[2] + Data.Max[2]) * 0.5f;
+	const float SizeX = Max[0] - Min[0];
+	const float SizeY = Max[1] - Min[1];
+	const float SizeZ = Max[2] - Min[2];
+	Radius = std::max(0.001f, 0.5f * std::sqrt(SizeX * SizeX + SizeY * SizeY + SizeZ * SizeZ));
+	TargetX = (Min[0] + Max[0]) * 0.5f;
+	TargetY = (Min[1] + Max[1]) * 0.5f;
+	TargetZ = (Min[2] + Max[2]) * 0.5f;
 
-	m_Yaw = 45.0f;
-	m_Pitch = 25.0f;
-	m_Distance = m_Radius / std::sin(CameraFovRadians * 0.5f) * 1.15f;
-	m_NearPlane = std::max(m_Radius * 0.01f, 0.001f);
-	m_FarPlane = std::max(m_Radius * 100.0f, 10.0f);
-	m_GridSpacing = m_Radius / 10.0f;
-	m_GridFade = m_Radius * 30.0f;
-	m_GridExtent = m_GridFade * 1.5f;
+	Yaw = 45.0f;
+	Pitch = 25.0f;
+	Distance = Radius / std::sin(CameraFovRadians * 0.5f) * 1.15f;
+	NearPlane = std::max(Radius * 0.01f, 0.001f);
+	FarPlane = std::max(Radius * 100.0f, 10.0f);
+	GridSpacing = Radius / 10.0f;
+	GridFade = Radius * 30.0f;
+	GridExtent = GridFade * 1.5f;
 }
 
 bool VulkanSceneViewport::CreateRenderTarget(uint32_t Width, uint32_t Height)
@@ -786,7 +1336,7 @@ bool VulkanSceneViewport::CreateRenderTarget(uint32_t Width, uint32_t Height)
 		.SetUsages(ERHIBufferUsageFlags::RenderTarget | ERHIBufferUsageFlags::ShaderResource)
 		.SetPermanentState(ERHIResourceState::ShaderResource)
 		.SetName("SceneViewportColor");
-	m_ColorTexture = m_Device.CreateTexture(ColorDesc);
+	ColorTexture = Device.CreateTexture(ColorDesc);
 
 	RHITextureDesc DepthDesc;
 	DepthDesc.SetWidth(Width)
@@ -800,37 +1350,37 @@ bool VulkanSceneViewport::CreateRenderTarget(uint32_t Width, uint32_t Height)
 		.SetUsages(ERHIBufferUsageFlags::DepthStencil)
 		.SetPermanentState(ERHIResourceState::DepthWrite)
 		.SetName("SceneViewportDepth");
-	m_DepthTexture = m_Device.CreateTexture(DepthDesc);
+	DepthTexture = Device.CreateTexture(DepthDesc);
 
-	if (!m_ColorTexture || !m_DepthTexture)
+	if (!ColorTexture || !DepthTexture)
 	{
 		LOG_ERROR(LogVulkan, "SceneViewport: failed to allocate the {}x{} render target.", Width, Height);
-		m_ColorTexture.reset();
-		m_DepthTexture.reset();
+		ColorTexture.reset();
+		DepthTexture.reset();
 		return false;
 	}
 
-	m_ColorView = CreateTextureView(*m_ColorTexture, m_ColorFormat, vk::ImageAspectFlagBits::eColor);
-	m_DepthView = CreateTextureView(*m_DepthTexture, m_DepthFormat, vk::ImageAspectFlagBits::eDepth);
+	ColorView = CreateTextureView(*ColorTexture, ColorFormat, vk::ImageAspectFlagBits::eColor);
+	DepthView = CreateTextureView(*DepthTexture, DepthFormat, vk::ImageAspectFlagBits::eDepth);
 
-	vk::ImageView Attachments[]{m_ColorView, m_DepthView};
+	vk::ImageView Attachments[]{ColorView, DepthView};
 	vk::FramebufferCreateInfo FrameBufferInfo;
-	FrameBufferInfo.setRenderPass(m_RenderPass)
+	FrameBufferInfo.setRenderPass(RenderPassHandle)
 		.setAttachmentCount(static_cast<uint32_t>(std::size(Attachments)))
 		.setPAttachments(Attachments)
 		.setWidth(Width)
 		.setHeight(Height)
 		.setLayers(1u);
-	VERIFY_VK(m_Device.GetNative().createFramebuffer(&FrameBufferInfo, VK_ALLOCATION_CALLBACKS, &m_FrameBuffer));
+	VERIFY_VK(Device.GetNative().createFramebuffer(&FrameBufferInfo, VK_ALLOCATION_CALLBACKS, &FrameBuffer));
 
-	m_TargetWidth = Width;
-	m_TargetHeight = Height;
+	TargetWidth = Width;
+	TargetHeight = Height;
 	return true;
 }
 
 void VulkanSceneViewport::DestroyRenderTarget(RenderTarget& Target)
 {
-	const vk::Device NativeDevice = m_Device.GetNative();
+	const vk::Device NativeDevice = Device.GetNative();
 	if (Target.FrameBuffer)
 	{
 		NativeDevice.destroy(Target.FrameBuffer, VK_ALLOCATION_CALLBACKS);
@@ -856,56 +1406,56 @@ void VulkanSceneViewport::DestroyRenderTarget(RenderTarget& Target)
 void VulkanSceneViewport::RetireCurrentTarget()
 {
 	RenderTarget Target;
-	Target.ColorTexture = std::move(m_ColorTexture);
-	Target.DepthTexture = std::move(m_DepthTexture);
-	Target.ColorView = m_ColorView;
-	Target.DepthView = m_DepthView;
-	Target.FrameBuffer = m_FrameBuffer;
-	Target.Width = m_TargetWidth;
-	Target.Height = m_TargetHeight;
+	Target.ColorTexture = std::move(ColorTexture);
+	Target.DepthTexture = std::move(DepthTexture);
+	Target.ColorView = ColorView;
+	Target.DepthView = DepthView;
+	Target.FrameBuffer = FrameBuffer;
+	Target.Width = TargetWidth;
+	Target.Height = TargetHeight;
 
-	m_ColorView = nullptr;
-	m_DepthView = nullptr;
-	m_FrameBuffer = nullptr;
-	m_TargetWidth = 0u;
-	m_TargetHeight = 0u;
+	ColorView = nullptr;
+	DepthView = nullptr;
+	FrameBuffer = nullptr;
+	TargetWidth = 0u;
+	TargetHeight = 0u;
 
 	if (Target.ColorTexture || Target.FrameBuffer)
 	{
-		m_RetiredTargets.push_back(std::move(Target));
+		RetiredTargets.push_back(std::move(Target));
 	}
 }
 
 void VulkanSceneViewport::RecordScene(vk::CommandBuffer Command, uint32_t Width, uint32_t Height)
 {
-	const float Yaw = m_Yaw * Pi / 180.0f;
-	const float Pitch = m_Pitch * Pi / 180.0f;
-	const float CosPitch = std::cos(Pitch);
-	const float EyeX = m_TargetX + m_Distance * CosPitch * std::sin(Yaw);
-	const float EyeY = m_TargetY + m_Distance * std::sin(Pitch);
-	const float EyeZ = m_TargetZ + m_Distance * CosPitch * std::cos(Yaw);
+	const float YawRadians = this->Yaw * Pi / 180.0f;
+	const float PitchRadians = this->Pitch * Pi / 180.0f;
+	const float CosPitch = std::cos(PitchRadians);
+	const float EyeX = TargetX + Distance * CosPitch * std::sin(YawRadians);
+	const float EyeY = TargetY + Distance * std::sin(PitchRadians);
+	const float EyeZ = TargetZ + Distance * CosPitch * std::cos(YawRadians);
 
-	if (!m_Animations.empty() && m_AnimationDuration > 0.0f)
+	if (!Animations.empty() && AnimationDuration > 0.0f)
 	{
 		const auto Now = std::chrono::steady_clock::now();
-		const float Elapsed = std::chrono::duration<float>(Now - m_LastAnimationTime).count();
-		m_LastAnimationTime = Now;
-		m_AnimationTime += std::clamp(Elapsed, 0.0f, 0.1f);
-		if (m_AnimationTime >= m_AnimationDuration)
+		const float Elapsed = std::chrono::duration<float>(Now - LastAnimationTime).count();
+		LastAnimationTime = Now;
+		AnimationTime += std::clamp(Elapsed, 0.0f, 0.1f);
+		if (AnimationTime >= AnimationDuration)
 		{
-			m_AnimationTime = std::fmod(m_AnimationTime, m_AnimationDuration);
+			AnimationTime = std::fmod(AnimationTime, AnimationDuration);
 		}
 	}
 
-	const int32_t AnimationIndex = m_Animations.empty() ? -1 : 0;
-	ModelLoader::EvaluatePose(m_Nodes, m_Animations, AnimationIndex, m_AnimationTime, m_NodeWorldMatrices);
-	if (!m_NodeWorldMatrices.empty())
+	const int32_t AnimationIndex = Animations.empty() ? -1 : 0;
+	EvaluateModelPose(Nodes, Animations, AnimationIndex, AnimationTime, NodeWorldMatrices);
+	if (!NodeWorldMatrices.empty())
 	{
 		const Math::Matrix OffsetMatrix = Math::Matrix::Translation(
-			m_PreviewOffset[0],
-			m_PreviewOffset[1],
-			m_PreviewOffset[2]);
-		for (Math::Matrix& Matrix : m_NodeWorldMatrices)
+			PreviewOffset[0],
+			PreviewOffset[1],
+			PreviewOffset[2]);
+		for (Math::Matrix& Matrix : NodeWorldMatrices)
 		{
 			Matrix = Matrix * OffsetMatrix;
 		}
@@ -913,13 +1463,13 @@ void VulkanSceneViewport::RecordScene(vk::CommandBuffer Command, uint32_t Width,
 
 	const Math::Matrix View = Math::Matrix::LookAtRH(
 		Math::Vector3(EyeX, EyeY, EyeZ),
-		Math::Vector3(m_TargetX, m_TargetY, m_TargetZ),
+		Math::Vector3(TargetX, TargetY, TargetZ),
 		Math::Vector3(0.0f, 1.0f, 0.0f));
 	const Math::Matrix Projection = Math::Matrix::PerspectiveFovRH(
 		CameraFovRadians,
 		static_cast<float>(Width) / static_cast<float>(Height),
-		m_NearPlane,
-		m_FarPlane);
+		NearPlane,
+		FarPlane);
 	const Math::Matrix ViewProjection = View * Projection;
 
 	PushConstants Constants{};
@@ -945,8 +1495,8 @@ void VulkanSceneViewport::RecordScene(vk::CommandBuffer Command, uint32_t Width,
 	ClearValues[1].depthStencil = vk::ClearDepthStencilValue(1.0f, 0u);
 
 	vk::RenderPassBeginInfo BeginInfo;
-	BeginInfo.setRenderPass(m_RenderPass)
-		.setFramebuffer(m_FrameBuffer)
+	BeginInfo.setRenderPass(RenderPassHandle)
+		.setFramebuffer(FrameBuffer)
 		.setRenderArea(vk::Rect2D(vk::Offset2D(0, 0), vk::Extent2D(Width, Height)))
 		.setClearValueCount(static_cast<uint32_t>(std::size(ClearValues)))
 		.setPClearValues(ClearValues);
@@ -960,26 +1510,26 @@ void VulkanSceneViewport::RecordScene(vk::CommandBuffer Command, uint32_t Width,
 
 	const vk::DeviceSize BufferOffset = 0ull;
 
-	if (m_HasModel && m_VertexBuffer && m_IndexBuffer && !m_Draws.empty() &&
-		!m_Materials.empty() && !m_MaterialSets.empty())
+	if (HasModel && this->VertexBuffer && this->IndexBuffer && !Draws.empty() &&
+		!Materials.empty() && !MaterialSets.empty())
 	{
-		Command.bindPipeline(vk::PipelineBindPoint::eGraphics, m_ModelPipeline);
+		Command.bindPipeline(vk::PipelineBindPoint::eGraphics, ModelPipeline);
 
-		const vk::Buffer VertexBuffer = static_cast<const VulkanBuffer*>(m_VertexBuffer.get())->GetNative();
-		const vk::Buffer IndexBuffer = static_cast<const VulkanBuffer*>(m_IndexBuffer.get())->GetNative();
-		Command.bindVertexBuffers(0u, 1u, &VertexBuffer, &BufferOffset);
-		Command.bindIndexBuffer(IndexBuffer, 0ull, vk::IndexType::eUint32);
+		const vk::Buffer NativeVertexBuffer = static_cast<const VulkanBuffer*>(this->VertexBuffer.get())->GetNative();
+		const vk::Buffer NativeIndexBuffer = static_cast<const VulkanBuffer*>(this->IndexBuffer.get())->GetNative();
+		Command.bindVertexBuffers(0u, 1u, &NativeVertexBuffer, &BufferOffset);
+		Command.bindIndexBuffer(NativeIndexBuffer, 0ull, vk::IndexType::eUint32);
 
-		for (const ModelDraw& Draw : m_Draws)
+		for (const ModelDraw& Draw : Draws)
 		{
-			if (Draw.NodeIndex < 0 || static_cast<size_t>(Draw.NodeIndex) >= m_NodeWorldMatrices.size())
+			if (Draw.NodeIndex < 0 || static_cast<size_t>(Draw.NodeIndex) >= NodeWorldMatrices.size())
 			{
 				continue;
 			}
 			const uint32_t MaterialIndex = std::min<uint32_t>(
 				Draw.MaterialIndex,
-				static_cast<uint32_t>(m_Materials.size()) - 1u);
-			const Math::Matrix& ModelMatrix = m_NodeWorldMatrices[static_cast<size_t>(Draw.NodeIndex)];
+				static_cast<uint32_t>(Materials.size()) - 1u);
+			const Math::Matrix& ModelMatrix = NodeWorldMatrices[static_cast<size_t>(Draw.NodeIndex)];
 			Constants.Model0[0] = ModelMatrix._11;
 			Constants.Model0[1] = ModelMatrix._21;
 			Constants.Model0[2] = ModelMatrix._31;
@@ -998,16 +1548,16 @@ void VulkanSceneViewport::RecordScene(vk::CommandBuffer Command, uint32_t Width,
 			Constants.Model3[3] = ModelMatrix._44;
 
 			Command.pushConstants(
-				m_PipelineLayout,
+				PipelineLayout,
 				vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment,
 				0u,
 				sizeof(Constants),
 				&Constants);
 
-			const vk::DescriptorSet MaterialSet = m_MaterialSets[MaterialIndex];
+			const vk::DescriptorSet MaterialSet = MaterialSets[MaterialIndex];
 			Command.bindDescriptorSets(
 				vk::PipelineBindPoint::eGraphics,
-				m_PipelineLayout,
+				PipelineLayout,
 				0u,
 				1u,
 				&MaterialSet,
@@ -1023,10 +1573,10 @@ void VulkanSceneViewport::RecordScene(vk::CommandBuffer Command, uint32_t Width,
 		}
 	}
 
-	Command.bindPipeline(vk::PipelineBindPoint::eGraphics, m_GridPipeline);
-	Constants.Model0[0] = m_GridSpacing;
-	Constants.Model0[1] = m_GridFade;
-	Constants.Model0[2] = m_GridExtent;
+	Command.bindPipeline(vk::PipelineBindPoint::eGraphics, GridPipeline);
+	Constants.Model0[0] = GridSpacing;
+	Constants.Model0[1] = GridFade;
+	Constants.Model0[2] = GridExtent;
 	Constants.Model0[3] = 0.0f;
 	Constants.Model1[0] = EyeX;
 	Constants.Model1[1] = EyeY;
@@ -1036,7 +1586,7 @@ void VulkanSceneViewport::RecordScene(vk::CommandBuffer Command, uint32_t Width,
 	Constants.Model3[0] = Constants.Model3[1] = Constants.Model3[2] = Constants.Model3[3] = 0.0f;
 
 	Command.pushConstants(
-		m_PipelineLayout,
+		PipelineLayout,
 		vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment,
 		0u,
 		sizeof(Constants),
@@ -1044,20 +1594,20 @@ void VulkanSceneViewport::RecordScene(vk::CommandBuffer Command, uint32_t Width,
 
 	Command.bindDescriptorSets(
 		vk::PipelineBindPoint::eGraphics,
-		m_PipelineLayout,
+		PipelineLayout,
 		0u,
 		1u,
-		&m_DefaultMaterialSet,
+		&DefaultMaterialSet,
 		0u,
 		nullptr);
 
-	const vk::Buffer GridVertexBuffer = static_cast<const VulkanBuffer*>(m_GridVertexBuffer.get())->GetNative();
-	Command.bindVertexBuffers(0u, 1u, &GridVertexBuffer, &BufferOffset);
+	const vk::Buffer NativeGridVertexBuffer = static_cast<const VulkanBuffer*>(this->GridVertexBuffer.get())->GetNative();
+	Command.bindVertexBuffers(0u, 1u, &NativeGridVertexBuffer, &BufferOffset);
 	Command.draw(6u, 1u, 0u, 0u);
 
 	Command.endRenderPass();
 
-	const vk::Image ColorImage = static_cast<const VulkanTexture*>(m_ColorTexture.get())->GetNative();
+	const vk::Image ColorImage = static_cast<const VulkanTexture*>(ColorTexture.get())->GetNative();
 	vk::ImageMemoryBarrier Barrier;
 	Barrier.setSrcAccessMask(vk::AccessFlagBits::eColorAttachmentWrite)
 		.setDstAccessMask(vk::AccessFlagBits::eShaderRead)
@@ -1082,78 +1632,78 @@ void VulkanSceneViewport::RecordScene(vk::CommandBuffer Command, uint32_t Width,
 
 void VulkanSceneViewport::Render(RHICommandBuffer* CommandBuffer)
 {
-	if (!m_Initialized || !CommandBuffer)
+	if (!Initialized || !CommandBuffer)
 	{
 		return;
 	}
 
-	if (!m_RetiredTargets.empty())
+	if (!RetiredTargets.empty())
 	{
-		m_Device.WaitIdle();
-		for (RenderTarget& Target : m_RetiredTargets)
+		Device.WaitIdle();
+		for (RenderTarget& Target : RetiredTargets)
 		{
 			DestroyRenderTarget(Target);
 		}
-		m_RetiredTargets.clear();
+		RetiredTargets.clear();
 	}
 
-	if (m_HasPendingModel)
+	if (HasPendingModel)
 	{
-		if (!m_ModelLoadStarted || m_ModelLoadPath != m_PendingModelPath)
+		if (!ModelLoadStarted || ModelLoadPath != PendingModelPath)
 		{
-			m_ModelLoadPath = m_PendingModelPath;
-			m_ModelLoadStarted = true;
-			m_ModelLoadRequest = AssetLoadRequest();
-			m_ModelLoadRequest.Path = PathToUtf8(m_PendingModelPath);
-			m_ModelLoadRequest.Async = true;
-			AssetDatabase::Get().RequestLoad(m_ModelLoadRequest);
+			ModelLoadPath = PendingModelPath;
+			ModelLoadStarted = true;
+			ModelLoadRequest = AssetLoadRequest();
+			ModelLoadRequest.Path = PathToUtf8(PendingModelPath);
+			ModelLoadRequest.Async = true;
+			AssetDatabase::Get().RequestLoad(ModelLoadRequest);
 		}
 
-		const bool AssetFailed = !m_ModelLoadRequest.Target ||
-			m_ModelLoadRequest.Target->IsLoadFailed() ||
-			m_ModelLoadRequest.Target->IsCanceled();
+		const bool AssetFailed = !ModelLoadRequest.Target ||
+			ModelLoadRequest.Target->IsLoadFailed() ||
+			ModelLoadRequest.Target->IsCanceled();
 
 		if (AssetFailed)
 		{
-			LOG_WARNING(LogDefault, "SceneViewport: asset import failed for \"{}\", falling back to the direct loader.", PathToUtf8(m_PendingModelPath));
-			LoadModel(m_PendingModelPath);
-			m_HasPendingModel = false;
-			m_ModelLoadStarted = false;
-			m_ModelLoadRequest = AssetLoadRequest();
+			LOG_ERROR(LogDefault, "SceneViewport: asset import failed for \"{}\".", PathToUtf8(PendingModelPath));
+			HasPendingModel = false;
+			ModelLoadStarted = false;
+			ModelLoadRequest = AssetLoadRequest();
 		}
-		else if (m_ModelLoadRequest.Target->IsReady())
+		else if (ModelLoadRequest.Target->IsReady())
 		{
-			const auto* LoadedScene = dynamic_cast<const AssimpScene*>(m_ModelLoadRequest.Target.get());
-			if (LoadedScene && LoadedScene->PreviewModel)
+			auto* LoadedScene = dynamic_cast<AssimpScene*>(ModelLoadRequest.Target.get());
+			if (LoadedScene)
 			{
-				LoadModelData(*LoadedScene->PreviewModel);
+				LoadScene(*LoadedScene);
 			}
 			else
 			{
-				LOG_WARNING(LogDefault, "SceneViewport: imported asset has no preview data for \"{}\", falling back to the direct loader.", PathToUtf8(m_PendingModelPath));
-				LoadModel(m_PendingModelPath);
+				LOG_ERROR(LogDefault, "SceneViewport: imported asset \"{}\" is not an Assimp scene.", PathToUtf8(PendingModelPath));
 			}
 
-			m_HasPendingModel = false;
-			m_ModelLoadStarted = false;
-			m_ModelLoadRequest = AssetLoadRequest();
+			HasPendingModel = false;
+			ModelLoadStarted = false;
+			ModelLoadRequest = AssetLoadRequest();
 		}
 	}
 
-	if (m_RequestedWidth == 0u || m_RequestedHeight == 0u)
+	if (RequestedWidth == 0u || RequestedHeight == 0u)
 	{
 		return;
 	}
 
-	if (!m_ColorTexture || m_TargetWidth != m_RequestedWidth || m_TargetHeight != m_RequestedHeight)
+	if (!ColorTexture || TargetWidth != RequestedWidth || TargetHeight != RequestedHeight)
 	{
 		RetireCurrentTarget();
-		if (!CreateRenderTarget(m_RequestedWidth, m_RequestedHeight))
+		if (!CreateRenderTarget(RequestedWidth, RequestedHeight))
 		{
 			return;
 		}
 	}
 
+	UpdateMaterialTextures();
+
 	auto VulkanCommand = static_cast<VulkanCommandBuffer*>(CommandBuffer);
-	RecordScene(VulkanCommand->GetNative(), m_TargetWidth, m_TargetHeight);
+	RecordScene(VulkanCommand->GetNative(), TargetWidth, TargetHeight);
 }

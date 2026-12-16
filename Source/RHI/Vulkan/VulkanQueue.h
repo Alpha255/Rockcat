@@ -10,14 +10,14 @@ public:
 
 	~VulkanQueue();
 
-	const uint32_t GetFamilyIndex() const { return m_FamilyIndex; }
-	const ERHIDeviceQueue GetType() const { return m_Type; }
+	const uint32_t GetFamilyIndex() const { return FamilyIndex; }
+	const ERHIDeviceQueue GetType() const { return Type; }
 
 	void Submit(class VulkanCommandBuffer* CommandBuffer, uint32_t NumSignalSemaphores, class VulkanSemaphore* SignalSemaphores) const;
 
 	void WaitIdle() const;
 protected:
 private:
-	ERHIDeviceQueue m_Type = ERHIDeviceQueue::Num;
-	uint32_t m_FamilyIndex = ~0u;
+	ERHIDeviceQueue Type = ERHIDeviceQueue::Num;
+	uint32_t FamilyIndex = ~0u;
 };

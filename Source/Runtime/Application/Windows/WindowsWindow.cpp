@@ -96,15 +96,15 @@ WindowsWindow::WindowsWindow(HINSTANCE HInstance, uint32_t Width, uint32_t Heigh
 	{ 
 		0l, 
 		0l, 
-		static_cast<long>(m_Width), 
-		static_cast<long>(m_Height) 
+		static_cast<long>(this->Width), 
+		static_cast<long>(this->Height) 
 	};
 	VERIFY_WITH_SYSTEM_MESSAGE(::AdjustWindowRect(&Rect, WS_OVERLAPPEDWINDOW, false) != 0);
 
 	std::wstring WindowTitle = Title ? string(Title).to_wide() : WindowClassName.data();
 
 	uint32_t ExtraWindowStyle = 0u;
-	::HWND Handle = ::CreateWindowExW(
+	::HWND WindowHandle = ::CreateWindowExW(
 		0,
 		WindowClassName.data(),
 		WindowTitle.c_str(),
@@ -117,71 +117,71 @@ WindowsWindow::WindowsWindow(HINSTANCE HInstance, uint32_t Width, uint32_t Heigh
 		nullptr,
 		HInstance,
 		nullptr);
-	VERIFY_WITH_SYSTEM_MESSAGE(Handle);
+	VERIFY_WITH_SYSTEM_MESSAGE(WindowHandle);
 
-	::ShowWindow(Handle, SW_SHOWDEFAULT);
-	VERIFY_WITH_SYSTEM_MESSAGE(::UpdateWindow(Handle) != 0);
+	::ShowWindow(WindowHandle, SW_SHOWDEFAULT);
+	VERIFY_WITH_SYSTEM_MESSAGE(::UpdateWindow(WindowHandle) != 0);
 
-	m_Handle = reinterpret_cast<void*>(Handle);
+	this->Handle = reinterpret_cast<void*>(WindowHandle);
 
 	Window::SetTitle(string::from_wide(WindowTitle).c_str());
-	SetMode(m_Mode);
+	SetMode(Mode);
 }
 
 float WindowsWindow::GetDpiScale() const
 {
-	return QueryDpiScale(reinterpret_cast<::HWND>(m_Handle));
+	return QueryDpiScale(reinterpret_cast<::HWND>(Handle));
 }
 
-void WindowsWindow::SetTitle(const char* Title)
+void WindowsWindow::SetTitle(const char* InTitle)
 {
-	if (Title)
+	if (InTitle)
 	{
-		std::wstring WindowTitle = string(Title).to_wide();
+		std::wstring WindowTitle = string(InTitle).to_wide();
 		if (!WindowTitle.empty())
 		{
-			VERIFY_WITH_SYSTEM_MESSAGE(::SetWindowTextW(reinterpret_cast<::HWND>(m_Handle), WindowTitle.c_str()));
-			Window::SetTitle(Title);
+			VERIFY_WITH_SYSTEM_MESSAGE(::SetWindowTextW(reinterpret_cast<::HWND>(Handle), WindowTitle.c_str()));
+			Window::SetTitle(InTitle);
 		}
 	}
 }
 
-void WindowsWindow::OnResize(uint32_t Width, uint32_t Height)
+void WindowsWindow::OnResize(uint32_t InWidth, uint32_t InHeight)
 {
-	if (Width == 0 || Height == 0)
+	if (InWidth == 0 || InHeight == 0)
 	{
 		::RECT Rect{};
-		VERIFY_WITH_SYSTEM_MESSAGE(::GetClientRect(reinterpret_cast<::HWND>(m_Handle), &Rect) != 0);
-		Width = Rect.right - Rect.left;
-		Height = Rect.bottom - Rect.top;
+		VERIFY_WITH_SYSTEM_MESSAGE(::GetClientRect(reinterpret_cast<::HWND>(Handle), &Rect) != 0);
+		InWidth = Rect.right - Rect.left;
+		InHeight = Rect.bottom - Rect.top;
 	}
 
-	if (m_Width != Width || m_Height != Height)
+	if (this->Width != InWidth || this->Height != InHeight)
 	{
-		LOG_DEBUG(LogDefault, "Set window mode to \"{}\", Window resized from @{}x{} to @{}x{}", magic_enum::enum_name(m_Mode), m_Width, m_Height, Width, Height);
-		m_Width = Width;
-		m_Height = Height;
+		LOG_DEBUG(LogDefault, "Set window mode to \"{}\", Window resized from @{}x{} to @{}x{}", magic_enum::enum_name(Mode), this->Width, this->Height, InWidth, InHeight);
+		this->Width = InWidth;
+		this->Height = InHeight;
 	}
 }
 
-void WindowsWindow::SetMode(EWindowMode Mode)
+void WindowsWindow::SetMode(EWindowMode InMode)
 {
-	if (m_Mode == Mode)
+	if (this->Mode == InMode)
 	{
 		return;
 	}
 
 	static ::WINDOWPLACEMENT s_PreFullscreenWindowPlacement{};
 
-	EWindowMode PreviousMode = m_Mode;
-	m_Mode = Mode;
+	EWindowMode PreviousMode = this->Mode;
+	this->Mode = InMode;
 
-	::HWND hWnd = reinterpret_cast<::HWND>(m_Handle);
+	::HWND hWnd = reinterpret_cast<::HWND>(Handle);
 	const long WindowedStyle = WS_OVERLAPPEDWINDOW;
 	const long FullscreenStyle = WS_POPUP;
 	long WindowStyle = ::GetWindowLong(hWnd, GWL_STYLE);
 
-	if (Mode == EWindowMode::Windowed)
+	if (InMode == EWindowMode::Windowed)
 	{
 		WindowStyle &= ~FullscreenStyle;
 		WindowStyle |= WindowedStyle;
@@ -201,7 +201,7 @@ void WindowsWindow::SetMode(EWindowMode Mode)
 
 		OnResize(0u, 0u);
 	}
-	else if (Mode == EWindowMode::BorderlessFullscreen || Mode == EWindowMode::ExclusiveFullscreen)
+	else if (InMode == EWindowMode::BorderlessFullscreen || InMode == EWindowMode::ExclusiveFullscreen)
 	{
 		if (PreviousMode == EWindowMode::Windowed)
 		{
@@ -215,7 +215,7 @@ void WindowsWindow::SetMode(EWindowMode Mode)
 		::SetWindowLong(hWnd, GWL_STYLE, WindowStyle);
 		::SetWindowPos(hWnd, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
 
-		if (Mode == EWindowMode::BorderlessFullscreen)
+		if (InMode == EWindowMode::BorderlessFullscreen)
 		{
 			::ShowWindow(hWnd, SW_RESTORE);
 		}
@@ -223,22 +223,22 @@ void WindowsWindow::SetMode(EWindowMode Mode)
 		::RECT ClientRect{};
 		::GetClientRect(hWnd, &ClientRect);
 
-		::HMONITOR Monitor = ::MonitorFromWindow(hWnd, Mode == EWindowMode::ExclusiveFullscreen ? MONITOR_DEFAULTTOPRIMARY : MONITOR_DEFAULTTONEAREST);
+		::HMONITOR Monitor = ::MonitorFromWindow(hWnd, InMode == EWindowMode::ExclusiveFullscreen ? MONITOR_DEFAULTTOPRIMARY : MONITOR_DEFAULTTONEAREST);
 		::MONITORINFO MonitorInfo{ sizeof(::MONITORINFO) };
 		::GetMonitorInfo(Monitor, &MonitorInfo);
 
 		long MonitorWidth = MonitorInfo.rcMonitor.right - MonitorInfo.rcMonitor.left;
-		long TargetClientWidth = Mode == EWindowMode::ExclusiveFullscreen ?
+		long TargetClientWidth = InMode == EWindowMode::ExclusiveFullscreen ?
 			std::min<long>(MonitorWidth, ClientRect.right - ClientRect.left) :
 			MonitorWidth;
 
 		long MonitorHeight = MonitorInfo.rcMonitor.bottom - MonitorInfo.rcMonitor.top;
-		long TargetClientHeight = Mode == EWindowMode::ExclusiveFullscreen ?
+		long TargetClientHeight = InMode == EWindowMode::ExclusiveFullscreen ?
 			std::min<long>(MonitorHeight, ClientRect.bottom - ClientRect.top) :
 			MonitorHeight;
 
 		::SetWindowPos(hWnd, nullptr, MonitorInfo.rcMonitor.left, MonitorInfo.rcMonitor.top, TargetClientWidth, TargetClientHeight, 
-			SWP_NOZORDER | SWP_NOACTIVATE | ((m_Mode == EWindowMode::ExclusiveFullscreen) ? SWP_NOSENDCHANGING : 0));
+			SWP_NOZORDER | SWP_NOACTIVATE | ((this->Mode == EWindowMode::ExclusiveFullscreen) ? SWP_NOSENDCHANGING : 0));
 
 		OnResize(TargetClientWidth, TargetClientHeight);
 	}

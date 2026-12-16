@@ -29,11 +29,11 @@ public:
 
 	virtual float GetDpiScale() const override final;
 
-	virtual void SetMode(EWindowMode Mode);
+	virtual void SetMode(EWindowMode InMode);
 
-	virtual void OnResize(uint32_t Width, uint32_t Height);
+	virtual void OnResize(uint32_t InWidth, uint32_t InHeight);
 
-	virtual void SetTitle(const char* Title);
+	virtual void SetTitle(const char* InTitle);
 
 	static const std::wstring_view WindowClassName;
 };

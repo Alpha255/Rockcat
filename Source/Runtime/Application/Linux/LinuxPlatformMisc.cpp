@@ -366,19 +366,19 @@ namespace PlatformMisc
 	SharedLibrary::SharedLibrary(const char* LibraryName)
 	{
 		const string LibraryPath = string::format("{}{}", LibraryName, ".so");
-		m_Handle = ::dlopen(LibraryPath.c_str(), RTLD_NOW | RTLD_LOCAL);
-		VERIFY_WITH_SYSTEM_MESSAGE(m_Handle);
+		Handle = ::dlopen(LibraryPath.c_str(), RTLD_NOW | RTLD_LOCAL);
+		VERIFY_WITH_SYSTEM_MESSAGE(Handle);
 	}
 
 	void* SharedLibrary::GetProcAddress(const char* FunctionName)
 	{
-		assert(m_Handle);
-		return ::dlsym(m_Handle, FunctionName);
+		assert(Handle);
+		return ::dlsym(Handle, FunctionName);
 	}
 
 	SharedLibrary::~SharedLibrary()
 	{
-		VERIFY_WITH_SYSTEM_MESSAGE(::dlclose(m_Handle) == 0);
+		VERIFY_WITH_SYSTEM_MESSAGE(::dlclose(Handle) == 0);
 	}
 }
 

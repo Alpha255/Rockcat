@@ -77,18 +77,18 @@ private:
 private:
 	/// Windows seen through MakeWindow, held weakly: the caller owns them, and the pump drops an
 	/// entry as soon as the last owner goes away.
-	std::vector<std::weak_ptr<LinuxWindow>> m_Windows;
+	std::vector<std::weak_ptr<LinuxWindow>> Windows;
 
-	FKeyMap m_KeyMap;
+	FKeyMap KeyMap;
 
 	/// Every keycode seen down. 256 entries because XCB keycodes are a uint8_t.
-	std::array<bool, 256> m_PressedKeys{};
+	std::array<bool, 256> PressedKeys{};
 
 	/// Last press of each mouse button, for the double click above. Indexed by the EMouseButton
 	/// value itself, which is Left, Right, Middle - the order only matters for being distinct.
-	std::array<uint32_t, 3> m_LastClickTime{};
-	std::array<int16_t, 3> m_LastClickPositionX{};
-	std::array<int16_t, 3> m_LastClickPositionY{};
+	std::array<uint32_t, 3> LastClickTime{};
+	std::array<int16_t, 3> LastClickPositionX{};
+	std::array<int16_t, 3> LastClickPositionY{};
 };
 
 #endif // PLATFORM_LINUX

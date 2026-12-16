@@ -45,13 +45,13 @@ void TFTaskExecutorManager::Initialize()
 		CVarNumForegroundThreads.Get()
 	};
 
-	m_Executors.reserve(WorkersInExecutor.size());
+	Executors.reserve(WorkersInExecutor.size());
 
 	for (auto& NumWorkers : WorkersInExecutor)
 	{
 		if (NumWorkers > 0u)
 		{
-			m_Executors.emplace_back(std::make_shared<tf::Executor>(NumWorkers));
+			Executors.emplace_back(std::make_shared<tf::Executor>(NumWorkers));
 		}
 	}
 
@@ -87,7 +87,7 @@ void TFTaskExecutorManager::Initialize()
 
 uint32_t TFTaskExecutorManager::GetNumWorkerThreads()
 {
-	if (!m_NumWorkerThreads)
+	if (!NumWorkerThreads)
 	{
 		const uint32_t NumTotalThreads = Application::GetNumHardwareConcurrencyThreads(CVarUseHyperThreading.Get());
 
@@ -96,10 +96,10 @@ uint32_t TFTaskExecutorManager::GetNumWorkerThreads()
 		NumSeperateThreads += CVarUseSeperateRenderThread.Get() ? 1u : 0u;
 		NumSeperateThreads += CVarNumForegroundThreads.Get();
 
-		m_NumWorkerThreads = NumTotalThreads > NumSeperateThreads ? NumTotalThreads - NumSeperateThreads : 0u;
+		NumWorkerThreads = NumTotalThreads > NumSeperateThreads ? NumTotalThreads - NumSeperateThreads : 0u;
 	}
 
-	return m_NumWorkerThreads;
+	return NumWorkerThreads;
 }
 
 tf::Executor* TFTaskExecutorManager::GetExecutor(ETFTaskThread Thread, ETFTaskPriority Priority)
@@ -120,9 +120,9 @@ tf::Executor* TFTaskExecutorManager::GetExecutor(ETFTaskThread Thread, ETFTaskPr
 		(Thread == ETFTaskThread::RenderThread && !CVarUseSeperateRenderThread.Get());
 
 	const size_t ExecutorIndex = s_ExecutorIndices[ThreadIndex] + (IsHighPriority ? 1u : 0u);
-	assert(ExecutorIndex < m_Executors.size());
+	assert(ExecutorIndex < Executors.size());
 
-	return m_Executors[ExecutorIndex].get();
+	return Executors[ExecutorIndex].get();
 }
 
 void TFTaskExecutorManager::InitializeThreadTags()
@@ -146,7 +146,7 @@ void TFTaskExecutorManager::InitializeThreadTags()
 
 void TFTaskExecutorManager::Finalize()
 {
-	for (auto& Executor : m_Executors)
+	for (auto& Executor : Executors)
 	{
 		if (Executor)
 		{
@@ -155,7 +155,7 @@ void TFTaskExecutorManager::Finalize()
 		}
 	}
 
-	m_Executors.clear();
+	Executors.clear();
 }
 
 bool TFTask::IsGameThread()

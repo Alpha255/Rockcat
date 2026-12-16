@@ -3,15 +3,15 @@
 
 ImGuiPanel::ImGuiPanel(const char* Title, const char* Icon, const ImGuiWidget* Parent, int32_t WindowsFlags)
 	: ImGuiWidget(Title, Parent)
-	, m_WindowFlags(WindowsFlags | ImGuiWindowFlags_NoCollapse)
-	, m_Title(Title)
-	, m_TitleWithIcon(string::format("{}{}{}###{}", Icon ? Icon : "", Icon ? " " : "", Title, string(Title).lowercase().c_str()))
+	, WindowFlags(WindowsFlags | ImGuiWindowFlags_NoCollapse)
+	, Title(Title)
+	, TitleWithIcon(string::format("{}{}{}###{}", Icon ? Icon : "", Icon ? " " : "", Title, string(Title).lowercase().c_str()))
 {
 }
 
 void ImGuiPanel::Draw()
 {
-	if (ImGui::Begin(m_TitleWithIcon.c_str(), &m_Show, m_WindowFlags))
+	if (ImGui::Begin(TitleWithIcon.c_str(), &Show, WindowFlags))
 	{
 		OnDraw();
 	}

@@ -14,11 +14,11 @@ public:
 	virtual void RenderScene() override;
 protected:
 private:
-	Geometry::Mesh m_Room;
+	Geometry::Mesh Room;
 
-	D3DVertexShader m_VertexShader;
-	D3DPixelShader m_PixelShader;
-	D3DBuffer m_CBufferVS;
+	D3DVertexShader VertexShader;
+	D3DPixelShader PixelShader;
+	D3DBuffer CBufferVS;
 
-	D3DShaderResourceView m_DiffuseTex;
+	D3DShaderResourceView DiffuseTex;
 };

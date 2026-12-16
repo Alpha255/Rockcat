@@ -8,7 +8,7 @@ void SkyDome::RecreateVertexBuffer(uint32_t width, uint32_t height)
 {
 	static Ref<ID3D11Buffer> NullBuffer;
 
-	m_Res.VertexBuffer = NullBuffer;
+	Res.VertexBuffer = NullBuffer;
 
 	/// Map texels to pixels
 	float highW = -1.0f - 1.0f / width;
@@ -21,12 +21,12 @@ void SkyDome::RecreateVertexBuffer(uint32_t width, uint32_t height)
 	vertices[1] = { lowW, highH, 1.0f, 1.0f };
 	vertices[2] = { highW, lowH, 1.0f, 1.0f };
 	vertices[3] = { highW, highH, 1.0f, 1.0f };
-	g_Renderer->CreateVertexBuffer(m_Res.VertexBuffer, sizeof(Vec4) * 4U, D3D11_USAGE_IMMUTABLE, vertices);
+	g_Renderer->CreateVertexBuffer(Res.VertexBuffer, sizeof(Vec4) * 4U, D3D11_USAGE_IMMUTABLE, vertices);
 }
 
 void SkyDome::Create(uint32_t width, uint32_t height)
 {
-	assert(g_Renderer && !m_bInited);
+	assert(g_Renderer && !bInited);
 
 	const D3D11_INPUT_ELEMENT_DESC layout[] =
 	{
@@ -34,18 +34,18 @@ void SkyDome::Create(uint32_t width, uint32_t height)
 	};
 
 	const char *c_ShaderFile = "SkyDome.hlsl";
-	g_Renderer->CreateVertexShaderAndInputLayout(m_Res.VertexShader, m_Res.InputLayout, layout,
+	g_Renderer->CreateVertexShaderAndInputLayout(Res.VertexShader, Res.InputLayout, layout,
 		ARRAYSIZE(layout), c_ShaderFile, "VSMain");
-	g_Renderer->CreatePixelShader(m_Res.PixelShader, c_ShaderFile, "PSMain");
+	g_Renderer->CreatePixelShader(Res.PixelShader, c_ShaderFile, "PSMain");
 
 	RecreateVertexBuffer(width, height);
 
-	g_Renderer->CreateConstantBuffer(m_Res.ConstantsBuffer, sizeof(Matrix), D3D11_USAGE_DYNAMIC,
+	g_Renderer->CreateConstantBuffer(Res.ConstantsBuffer, sizeof(Matrix), D3D11_USAGE_DYNAMIC,
 		nullptr, D3D11_CPU_ACCESS_WRITE);
 
-	g_Renderer->CreateShaderResourceView(m_Res.Cubemap, "sky_cube.dds");
+	g_Renderer->CreateShaderResourceView(Res.Cubemap, "sky_cube.dds");
 
-	g_Renderer->CreateSamplerState(m_Res.LinearSampler, D3D11_FILTER_MIN_MAG_MIP_LINEAR, D3D11_TEXTURE_ADDRESS_WRAP, 0.0f, D3D11_COMPARISON_ALWAYS);
+	g_Renderer->CreateSamplerState(Res.LinearSampler, D3D11_FILTER_MIN_MAG_MIP_LINEAR, D3D11_TEXTURE_ADDRESS_WRAP, 0.0f, D3D11_COMPARISON_ALWAYS);
 
 	D3D11_DEPTH_STENCIL_DESC dsDesc;
 	memset(&dsDesc, 0, sizeof(D3D11_DEPTH_STENCIL_DESC));
@@ -53,9 +53,9 @@ void SkyDome::Create(uint32_t width, uint32_t height)
 	dsDesc.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ALL;
 	dsDesc.DepthFunc = D3D11_COMPARISON_LESS;
 	dsDesc.StencilEnable = false;
-	g_Renderer->CreateDepthStencilState(m_Res.DisableDepthStencil, &dsDesc);
+	g_Renderer->CreateDepthStencilState(Res.DisableDepthStencil, &dsDesc);
 
-	m_bInited = true;
+	bInited = true;
 }
 
 void SkyDome::Resize(uint32_t width, uint32_t height)
@@ -85,21 +85,21 @@ void SkyDome::Draw(const Camera &cam)
 	Matrix view = cam.GetViewMatrix();
 	Matrix proj = cam.GetProjMatrix();
 	Matrix wvpTranspose = (world * view * proj).Transpose();
-	g_Renderer->UpdateBuffer(m_Res.ConstantsBuffer, &wvpTranspose, sizeof(Matrix));
+	g_Renderer->UpdateBuffer(Res.ConstantsBuffer, &wvpTranspose, sizeof(Matrix));
 
-	g_Renderer->SetInputLayout(m_Res.InputLayout);
-	g_Renderer->SetVertexBuffer(m_Res.VertexBuffer, sizeof(Vec4), 0U);
+	g_Renderer->SetInputLayout(Res.InputLayout);
+	g_Renderer->SetVertexBuffer(Res.VertexBuffer, sizeof(Vec4), 0U);
 	
-	g_Renderer->SetVertexShader(m_Res.VertexShader);
-	g_Renderer->SetPixelShader(m_Res.PixelShader);
+	g_Renderer->SetVertexShader(Res.VertexShader);
+	g_Renderer->SetPixelShader(Res.PixelShader);
 
-	g_Renderer->SetShaderResource(m_Res.Cubemap, 0U, D3DGraphic::ePixelShader);
+	g_Renderer->SetShaderResource(Res.Cubemap, 0U, D3DGraphic::ePixelShader);
 
-	g_Renderer->SetConstantBuffer(m_Res.ConstantsBuffer, 0U, D3DGraphic::eVertexShader);
+	g_Renderer->SetConstantBuffer(Res.ConstantsBuffer, 0U, D3DGraphic::eVertexShader);
 
-	g_Renderer->SetSamplerStates(m_Res.LinearSampler, 0U, D3DGraphic::ePixelShader);
+	g_Renderer->SetSamplerStates(Res.LinearSampler, 0U, D3DGraphic::ePixelShader);
 	
-	g_Renderer->SetDepthStencilState(m_Res.DisableDepthStencil, 0U);
+	g_Renderer->SetDepthStencilState(Res.DisableDepthStencil, 0U);
 
 	g_Renderer->Draw(4U, 0U, D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
 }

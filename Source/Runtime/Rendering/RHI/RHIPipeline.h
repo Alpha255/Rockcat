@@ -87,31 +87,31 @@ public:
 class RHIPipeline
 {
 public:
-	RHIPipelineState* GetPipelineState() const { return m_PipelineState.get(); }
+	RHIPipelineState* GetPipelineState() const { return PipelineState.get(); }
 protected:
-	std::shared_ptr<RHIPipelineState> m_PipelineState;
+	std::shared_ptr<RHIPipelineState> PipelineState;
 };
 
 class RHIGraphicsPipeline : public RHIPipeline
 {
 public:
 	RHIGraphicsPipeline(const RHIGraphicsPipelineDesc& Desc)
-		: m_Desc(Desc)
+		: Desc(Desc)
 	{
 	}
 private:
-	RHIGraphicsPipelineDesc m_Desc;
+	RHIGraphicsPipelineDesc Desc;
 };
 
 class RHIComputePipeline : public RHIPipeline
 {
 public:
 	RHIComputePipeline(const RHIComputePipelineDesc& Desc)
-		: m_Desc(Desc)
+		: Desc(Desc)
 	{
 	}
 private:
-	RHIComputePipelineDesc m_Desc;
+	RHIComputePipelineDesc Desc;
 };
 
 namespace std

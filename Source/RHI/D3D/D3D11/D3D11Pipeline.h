@@ -27,9 +27,9 @@ public:
 	D3D11GraphicsPipeline(const class D3D11Device& Device, RHIGraphicsPipelineDesc& Desc);
 protected:
 private:
-	std::unique_ptr<D3D11RasterizerState> m_RasterizerState = nullptr;
-	std::unique_ptr<D3D11BlendState> m_BlendState = nullptr;
-	std::unique_ptr<D3D11DepthStencilState> m_DepthStencilState = nullptr;
+	std::unique_ptr<D3D11RasterizerState> RasterizerState = nullptr;
+	std::unique_ptr<D3D11BlendState> BlendState = nullptr;
+	std::unique_ptr<D3D11DepthStencilState> DepthStencilState = nullptr;
 };
 
 class D3D11ComputePipeline

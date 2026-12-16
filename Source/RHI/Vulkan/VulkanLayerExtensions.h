@@ -22,23 +22,23 @@ public:
 	using OnDeviceCreation = std::function<void(const VulkanExtensionSettings&, vk::DeviceCreateInfo&)>;
 
 	VulkanLayer(const char* Name, bool Supported, bool Needed, bool* EnabledInConfig)
-		: m_Name(Name)
-		, m_Supported(Supported)
-		, m_Needed(Needed)
-		, m_EnabledInConfig(EnabledInConfig)
+		: LayerName(Name)
+		, Supported(Supported)
+		, Needed(Needed)
+		, EnabledInConfig(EnabledInConfig)
 	{
 	}
 
-	inline bool IsEnabled() const { return m_EnabledInConfig ? (*m_EnabledInConfig && m_Supported) : m_Supported; }
-	inline bool IsSupported() const { return m_Supported; }
-	inline bool IsNeeded() const { return m_Needed; }
-	inline uint32_t GetSpecVersion() const { return m_SpecVersion; }
-	inline const char* GetName() const { return m_Name.data(); }
-	inline OnInstanceCreation& GetOnInstanceCreation() { return m_OnInstanceCreation; }
-	inline OnDeviceCreation& GetOnDeviceCreation() { return m_OnDeviceCreation; }
+	inline bool IsEnabled() const { return EnabledInConfig ? (*EnabledInConfig && Supported) : Supported; }
+	inline bool IsSupported() const { return Supported; }
+	inline bool IsNeeded() const { return Needed; }
+	inline uint32_t GetSpecVersion() const { return SpecVersion; }
+	inline const char* GetName() const { return LayerName.data(); }
+	inline OnInstanceCreation& GetOnInstanceCreation() { return InstanceCreationCallback; }
+	inline OnDeviceCreation& GetOnDeviceCreation() { return DeviceCreationCallback; }
 
-	inline void SetOnInstanceCreation(OnInstanceCreation&& Func) { m_OnInstanceCreation = std::move(Func); }
-	inline void SetOnDeviceCreation(OnDeviceCreation&& Func) { m_OnDeviceCreation = std::move(Func); }
+	inline void SetOnInstanceCreation(OnInstanceCreation&& Func) { InstanceCreationCallback = std::move(Func); }
+	inline void SetOnDeviceCreation(OnDeviceCreation&& Func) { DeviceCreationCallback = std::move(Func); }
 
 	static VulkanLayerArray GetWantedInstanceLayers(VulkanExtensionSettings& Configs);
 	static VulkanLayerArray GetWantedDeviceLayers(VulkanExtensionSettings& Configs);
@@ -46,16 +46,16 @@ protected:
 	friend class VulkanInstance;
 	friend class VulkanDevice;
 
-	void SetEnabledInConfig(bool Enabled) { if (m_EnabledInConfig) { *m_EnabledInConfig = Enabled; } }
-	void SetSpecVersion(uint32_t Version) { m_SpecVersion = Version; }
+	void SetEnabledInConfig(bool Enabled) { if (EnabledInConfig) { *EnabledInConfig = Enabled; } }
+	void SetSpecVersion(uint32_t Version) { SpecVersion = Version; }
 private:
-	std::string_view m_Name;
-	bool m_Supported = false;
-	bool m_Needed = false;
-	uint32_t m_SpecVersion = 0u;
-	bool* m_EnabledInConfig = nullptr;
-	OnInstanceCreation m_OnInstanceCreation;
-	OnDeviceCreation m_OnDeviceCreation;
+	std::string_view LayerName;
+	bool Supported = false;
+	bool Needed = false;
+	uint32_t SpecVersion = 0u;
+	bool* EnabledInConfig = nullptr;
+	OnInstanceCreation InstanceCreationCallback;
+	OnDeviceCreation DeviceCreationCallback;
 };
 
 class VulkanExtension : public VulkanLayer

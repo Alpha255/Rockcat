@@ -24,7 +24,7 @@ void Application::Loop()
 			continue;
 		}
 
-		Tick(m_Timer->GetElapsedSeconds());
+		Tick(Timer->GetElapsedSeconds());
 		Render();
 	}
 
@@ -42,9 +42,9 @@ void Application::Initialize()
 	AssetDatabase::Get().Initialize();
 
 	auto Settings = ApplicationSettings::Load("ApplicationSettings.json");
-	m_MainWindow = MakeWindow(Settings->WindowWidth, Settings->WindowHeight, Settings->WindowMode, nullptr);
+	MainWindow = MakeWindow(Settings->WindowWidth, Settings->WindowHeight, Settings->WindowMode, nullptr);
 
-	m_Timer->Start();
+	Timer->Start();
 }
 
 void Application::Finalize()
@@ -60,9 +60,9 @@ void Application::Tick(float ElapsedSeconds)
 	AssetDatabase::Get().Tick();
 
 #if WITH_EDITOR
-	//m_Editor->Tick(ElapsedSeconds);
+	//Editor->Tick(ElapsedSeconds);
 #else
-	//m_GameInstance->Tick(ElapsedSeconds);
+	//GameInstance->Tick(ElapsedSeconds);
 #endif
 }
 
@@ -73,9 +73,9 @@ void Application::Render()
 void Application::AddMessageHandler(MessageHandler* Handler)
 {
 	if (Handler &&
-		std::find(m_MessageHandlers.begin(), m_MessageHandlers.end(), Handler) == m_MessageHandlers.end())
+		std::find(MessageHandlers.begin(), MessageHandlers.end(), Handler) == MessageHandlers.end())
 	{
-		m_MessageHandlers.push_back(Handler);
+		MessageHandlers.push_back(Handler);
 	}
 }
 
@@ -83,17 +83,17 @@ void Application::RemoveMessageHandler(MessageHandler* Handler)
 {
 	if (Handler)
 	{
-		auto It = std::find(m_MessageHandlers.begin(), m_MessageHandlers.end(), Handler);
-		if (It != m_MessageHandlers.end())
+		auto It = std::find(MessageHandlers.begin(), MessageHandlers.end(), Handler);
+		if (It != MessageHandlers.end())
 		{
-			m_MessageHandlers.erase(It);
+			MessageHandlers.erase(It);
 		}
 	}
 }
 
 void Application::DispatchKeyUpMessage(const KeyEvent& Event, const KeyModifiers& Modifiers)
 {
-	std::for_each(m_MessageHandlers.begin(), m_MessageHandlers.end(), [&Event, &Modifiers, this](auto Handler) {
+	std::for_each(MessageHandlers.begin(), MessageHandlers.end(), [&Event, &Modifiers, this](auto Handler) {
 		if (Handler)
 		{
 			Handler->OnKeyUp(Event, Modifiers);
@@ -103,7 +103,7 @@ void Application::DispatchKeyUpMessage(const KeyEvent& Event, const KeyModifiers
 
 void Application::DispatchKeyDownMessage(const KeyEvent& Event, const KeyModifiers& Modifiers)
 {
-	std::for_each(m_MessageHandlers.begin(), m_MessageHandlers.end(), [&Event, &Modifiers, this](auto Handler) {
+	std::for_each(MessageHandlers.begin(), MessageHandlers.end(), [&Event, &Modifiers, this](auto Handler) {
 		if (Handler)
 		{
 			Handler->OnKeyDown(Event, Modifiers);
@@ -113,7 +113,7 @@ void Application::DispatchKeyDownMessage(const KeyEvent& Event, const KeyModifie
 
 void Application::DispatchKeyCharMessage(const char Character)
 {
-	std::for_each(m_MessageHandlers.begin(), m_MessageHandlers.end(), [&Character](auto Handler) {
+	std::for_each(MessageHandlers.begin(), MessageHandlers.end(), [&Character](auto Handler) {
 		if (Handler)
 		{
 			Handler->OnKeyChar(Character);
@@ -123,7 +123,7 @@ void Application::DispatchKeyCharMessage(const char Character)
 
 void Application::DispatchMouseButtonUpMessage(const EMouseButton Button)
 {
-	std::for_each(m_MessageHandlers.begin(), m_MessageHandlers.end(), [&Button](auto Handler) {
+	std::for_each(MessageHandlers.begin(), MessageHandlers.end(), [&Button](auto Handler) {
 		if (Handler)
 		{
 			Handler->OnMouseButtonUp(Button);
@@ -133,7 +133,7 @@ void Application::DispatchMouseButtonUpMessage(const EMouseButton Button)
 
 void Application::DispatchMouseButtonDownMessage(const EMouseButton Button, const Math::Vector2& CursorPos)
 {
-	std::for_each(m_MessageHandlers.begin(), m_MessageHandlers.end(), [&Button, &CursorPos](auto Handler) {
+	std::for_each(MessageHandlers.begin(), MessageHandlers.end(), [&Button, &CursorPos](auto Handler) {
 		if (Handler)
 		{
 			Handler->OnMouseButtonDown(Button, CursorPos);
@@ -143,7 +143,7 @@ void Application::DispatchMouseButtonDownMessage(const EMouseButton Button, cons
 
 void Application::DispatchMouseButtonDoubleClickMessage(const EMouseButton Button, const Math::Vector2& CursorPos)
 {
-	std::for_each(m_MessageHandlers.begin(), m_MessageHandlers.end(), [&Button, &CursorPos](auto Handler) {
+	std::for_each(MessageHandlers.begin(), MessageHandlers.end(), [&Button, &CursorPos](auto Handler) {
 		if (Handler)
 		{
 			Handler->OnMouseButtonDoubleClick(Button, CursorPos);
@@ -153,7 +153,7 @@ void Application::DispatchMouseButtonDoubleClickMessage(const EMouseButton Butto
 
 void Application::DispatchMouseMoveMessage(const Math::Vector2& CursorPos)
 {
-	std::for_each(m_MessageHandlers.begin(), m_MessageHandlers.end(), [&CursorPos](auto Handler) {
+	std::for_each(MessageHandlers.begin(), MessageHandlers.end(), [&CursorPos](auto Handler) {
 		if (Handler)
 		{
 			Handler->OnMouseMove(CursorPos);
@@ -163,7 +163,7 @@ void Application::DispatchMouseMoveMessage(const Math::Vector2& CursorPos)
 
 void Application::DispatchMouseWheelMessage(float WheelDelta, const Math::Vector2& CursorPos)
 {
-	std::for_each(m_MessageHandlers.begin(), m_MessageHandlers.end(), [&WheelDelta, &CursorPos](auto Handler) {
+	std::for_each(MessageHandlers.begin(), MessageHandlers.end(), [&WheelDelta, &CursorPos](auto Handler) {
 		if (Handler)
 		{
 			Handler->OnMouseWheel(WheelDelta, CursorPos);
@@ -173,7 +173,7 @@ void Application::DispatchMouseWheelMessage(float WheelDelta, const Math::Vector
 
 void Application::DispatchMainWindowResizedMessage(uint32_t Width, uint32_t Height)
 {
-	std::for_each(m_MessageHandlers.begin(), m_MessageHandlers.end(), [&Width, &Height](auto Handler) {
+	std::for_each(MessageHandlers.begin(), MessageHandlers.end(), [&Width, &Height](auto Handler) {
 		if (Handler)
 		{
 			Handler->OnMainWindowResized(Width, Height);
@@ -183,9 +183,9 @@ void Application::DispatchMainWindowResizedMessage(uint32_t Width, uint32_t Heig
 
 void Application::DispatchAppActiveMessage()
 {
-	m_Timer->Start();
+	Timer->Start();
 
-	std::for_each(m_MessageHandlers.begin(), m_MessageHandlers.end(), [](auto Handler) {
+	std::for_each(MessageHandlers.begin(), MessageHandlers.end(), [](auto Handler) {
 		if (Handler)
 		{
 			Handler->OnAppActive();
@@ -195,9 +195,9 @@ void Application::DispatchAppActiveMessage()
 
 void Application::DispatchAppInactiveMessage()
 {
-	m_Timer->Pause();
+	Timer->Pause();
 
-	std::for_each(m_MessageHandlers.begin(), m_MessageHandlers.end(), [](auto Handler) {
+	std::for_each(MessageHandlers.begin(), MessageHandlers.end(), [](auto Handler) {
 		if (Handler)
 		{
 			Handler->OnAppInactive();
@@ -207,7 +207,7 @@ void Application::DispatchAppInactiveMessage()
 
 void Application::DispatchAppQuitMessage()
 {
-	std::for_each(m_MessageHandlers.begin(), m_MessageHandlers.end(), [](auto Handler) {
+	std::for_each(MessageHandlers.begin(), MessageHandlers.end(), [](auto Handler) {
 		if (Handler)
 		{
 			Handler->OnAppQuit();
@@ -263,8 +263,8 @@ bool Application::RegisterApplication(FApplicationFactory Factory)
 
 Application::Application()
 {
-	m_Handle = PlatformMisc::GetApplicationHandle();
-	m_Timer = std::make_shared<CpuTimer>(1.0f, false);
+	Handle = PlatformMisc::GetApplicationHandle();
+	Timer = std::make_shared<CpuTimer>(1.0f, false);
 }
 
 string Application::GetSystemErrorMessage(uint32_t ErrorCode)

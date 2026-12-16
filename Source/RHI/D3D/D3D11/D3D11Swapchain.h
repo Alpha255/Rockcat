@@ -16,6 +16,6 @@ public:
 		bool sRGB);
 protected:
 private:
-	bool m_FullScreen = false;
-	bool m_VSync = false;
+	bool FullScreen = false;
+	bool VSync = false;
 };

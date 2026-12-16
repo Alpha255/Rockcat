@@ -3,20 +3,20 @@
         "class Serializable<class Scene>": {
             "class Asset": {
                 "class File": {
-                    "m_LastWriteTime": 1766659912
+                    "LastWriteTime": 1766659912
                 }
             }
         },
         "class SceneGraph": {
-            "m_Root": {
-                "m_Index": 4294967295
+            "Root": {
+                "Index": 4294967295
             },
-            "m_Entities": []
+            "Entities": []
         },
-        "m_AssimpScenes": [
+        "AssimpScenes": [
             "BoxTextured\\glTF\\BoxTextured.gltf"
         ],
-        "m_Cameras": [],
-        "m_Components": []
+        "Cameras": [],
+        "Components": []
     }
 }

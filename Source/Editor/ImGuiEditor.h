@@ -34,8 +34,8 @@ private:
 
 	void DrawMenuBar();
 
-	std::shared_ptr<ImGuiConfiguration> m_Configs;
-	std::vector<std::shared_ptr<class ImGuiPanel>> m_Panels;
-	std::vector<std::string> m_RecentScenes;
-	bool m_ShowThemeEditor = false;
+	std::shared_ptr<ImGuiConfiguration> Configs;
+	std::vector<std::shared_ptr<class ImGuiPanel>> Panels;
+	std::vector<std::string> RecentScenes;
+	bool ShowThemeEditor = false;
 };

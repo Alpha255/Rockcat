@@ -11,8 +11,8 @@ class RHIUploadManager : public LazySingleton<RHIUploadManager>
 public:
 	~RHIUploadManager();
 
-	inline size_t GetAllocatedMemorySize() const { return m_AllocatedMemorySize.load(); }
-	inline size_t GetUsedMemorySize() const { return m_UsedMemorySize.load(); }
+	inline size_t GetAllocatedMemorySize() const { return AllocatedMemorySize.load(); }
+	inline size_t GetUsedMemorySize() const { return UsedMemorySize.load(); }
 
 	void QueueUploadBuffer(const RHIBuffer* Buffer, const void* Data, size_t Size, size_t SrcOffset = 0u);
 	void QueueUploadTexture(const RHITexture* Texture, const void* Data, size_t Size, size_t SrcOffset = 0u);
@@ -21,7 +21,7 @@ public:
 	void FlushPendingFreeStagingBuffers();
 protected:
 	RHIUploadManager(RHIDevice& Device)
-		: m_Device(Device)
+		: Device(Device)
 	{
 	}
 private:
@@ -52,13 +52,13 @@ private:
 
 	inline void OnStagingBufferAllocated(size_t UsedSize)
 	{
-		m_AllocatedMemorySize.fetch_add(GetDefaultBlockSize(), std::memory_order_relaxed);
-		m_UsedMemorySize.fetch_add(UsedSize, std::memory_order_relaxed);
+		AllocatedMemorySize.fetch_add(GetDefaultBlockSize(), std::memory_order_relaxed);
+		UsedMemorySize.fetch_add(UsedSize, std::memory_order_relaxed);
 	}
 
 	inline void OnStagingBufferFreed(size_t FreedSize)
 	{
-		m_UsedMemorySize.fetch_sub(FreedSize, std::memory_order_relaxed);
+		UsedMemorySize.fetch_sub(FreedSize, std::memory_order_relaxed);
 	}
 
 	RHICommandBuffer* GetUploadCommandBuffer();
@@ -66,13 +66,13 @@ private:
 	void QueueReleaseStagingBuffer(StagingBuffer& Buffer);
 	void QueueSubmitUploadCommandBuffer(RHICommandBuffer* UploadCommandBuffer);
 
-	RHIDevice& m_Device;
+	RHIDevice& Device;
 
-	std::mutex m_StagingBlockListLock;
-	std::mutex m_PendingFreeLock;
-	std::list<StagingBufferBlock> m_StagingBlockList;
-	std::list<StagingBuffer> m_PendingFreeStagingBufferList;
+	std::mutex StagingBlockListLock;
+	std::mutex PendingFreeLock;
+	std::list<StagingBufferBlock> StagingBlockList;
+	std::list<StagingBuffer> PendingFreeStagingBufferList;
 
-	std::atomic<size_t> m_AllocatedMemorySize = 0u;
-	std::atomic<size_t> m_UsedMemorySize = 0u;
+	std::atomic<size_t> AllocatedMemorySize = 0u;
+	std::atomic<size_t> UsedMemorySize = 0u;
 };

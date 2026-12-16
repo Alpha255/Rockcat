@@ -51,13 +51,13 @@ private:
 #endif
 	}
 
-	std::mutex m_Lock;
-	std::mutex m_RedirectLock;
-	spdlog::sink_ptr m_DebugSink;
-	spdlog::sink_ptr m_FileSink;
-	spdlog::sink_ptr m_RedirectSink;
-	std::vector<std::weak_ptr<LogRedirector>> m_Redirectors;
-	std::unordered_map<Name, std::shared_ptr<spdlog::logger>> m_Loggers;
+	std::mutex Lock;
+	std::mutex RedirectLock;
+	spdlog::sink_ptr DebugSink;
+	spdlog::sink_ptr FileSink;
+	spdlog::sink_ptr RedirectSinkPtr;
+	std::vector<std::weak_ptr<LogRedirector>> Redirectors;
+	std::unordered_map<Name, std::shared_ptr<spdlog::logger>> Loggers;
 };
 
 #define DECLARE_LOGGER_CATEGORY(Category) \

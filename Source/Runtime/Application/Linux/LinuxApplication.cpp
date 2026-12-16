@@ -139,9 +139,9 @@ const LinuxApplication::FKeyMap* LinuxApplication::GetKeyMap(xcb_connection_t* C
 		return nullptr;
 	}
 
-	if (m_KeyMap.Connection == Connection && !m_KeyMap.Keysyms.empty())
+	if (KeyMap.Connection == Connection && !KeyMap.Keysyms.empty())
 	{
-		return &m_KeyMap;
+		return &KeyMap;
 	}
 
 	const xcb_setup_t* Setup = ::xcb_get_setup(Connection);
@@ -167,13 +167,13 @@ const LinuxApplication::FKeyMap* LinuxApplication::GetKeyMap(xcb_connection_t* C
 	const xcb_keysym_t* Keysyms = ::xcb_get_keyboard_mapping_keysyms(Reply);
 	const int Length = ::xcb_get_keyboard_mapping_keysyms_length(Reply);
 
-	m_KeyMap.Connection = Connection;
-	m_KeyMap.FirstKeyCode = Reply->first_keycode;
-	m_KeyMap.KeysymsPerKeyCode = Reply->keysyms_per_keycode;
-	m_KeyMap.Keysyms.assign(Keysyms, Keysyms + Length);
+	KeyMap.Connection = Connection;
+	KeyMap.FirstKeyCode = Reply->first_keycode;
+	KeyMap.KeysymsPerKeyCode = Reply->keysyms_per_keycode;
+	KeyMap.Keysyms.assign(Keysyms, Keysyms + Length);
 
 	::free(Reply);
-	return &m_KeyMap;
+	return &KeyMap;
 }
 
 std::shared_ptr<Window> LinuxApplication::MakeWindow(uint32_t Width, uint32_t Height, EWindowMode /*WindowMode*/, const char* Title)
@@ -182,7 +182,7 @@ std::shared_ptr<Window> LinuxApplication::MakeWindow(uint32_t Width, uint32_t He
 
 	/// Ownership stays with the caller: only the events of this window are of interest afterwards,
 	/// and the pump drops the entry as soon as the last owner goes away.
-	m_Windows.push_back(NewWindow);
+	Windows.push_back(NewWindow);
 
 	/// Fetch the mapping now rather than on the first key press, so a dead connection is noticed
 	/// before anything is asked of it.
@@ -196,12 +196,12 @@ void LinuxApplication::PumpMessages()
 	/// Drained instead of a single event per frame, for the same reason WindowsApplication drains
 	/// its queue: a key press alone is already several events (press, release, and the modifier
 	/// churn around them), and handling one per frame makes input lag behind the presentation.
-	for (size_t Index = 0u; Index < m_Windows.size();)
+	for (size_t Index = 0u; Index < Windows.size();)
 	{
-		std::shared_ptr<LinuxWindow> Window = m_Windows[Index].lock();
+		std::shared_ptr<LinuxWindow> Window = Windows[Index].lock();
 		if (!Window)
 		{
-			m_Windows.erase(m_Windows.begin() + static_cast<std::ptrdiff_t>(Index));
+			Windows.erase(Windows.begin() + static_cast<std::ptrdiff_t>(Index));
 			continue;
 		}
 
@@ -295,7 +295,7 @@ void LinuxApplication::HandleKey(LinuxWindow& Window, const xcb_key_press_event_
 	/// it, and still as down on the event that releases it.
 	if (bPressed)
 	{
-		m_PressedKeys[Event.detail] = true;
+		PressedKeys[Event.detail] = true;
 	}
 
 	KeyModifiers Modifiers;
@@ -308,7 +308,7 @@ void LinuxApplication::HandleKey(LinuxWindow& Window, const xcb_key_press_event_
 		/// Translated for the printable ASCII subset only. Anything beyond it - dead keys,
 		/// compose sequences, IME input, non Latin scripts - needs XKB or an input method, which
 		/// is a separate piece of work and deliberately not guessed at here.
-		const uint32_t Keysym = m_KeyMap.GetKeysym(Event.detail, (Event.state & XCB_MOD_MASK_SHIFT) != 0);
+		const uint32_t Keysym = KeyMap.GetKeysym(Event.detail, (Event.state & XCB_MOD_MASK_SHIFT) != 0);
 		if (Keysym >= ' ' && Keysym <= '~')
 		{
 			DispatchKeyCharMessage(static_cast<char>(Keysym));
@@ -317,7 +317,7 @@ void LinuxApplication::HandleKey(LinuxWindow& Window, const xcb_key_press_event_
 	else
 	{
 		DispatchKeyUpMessage(KeyEvent{ Key, Event.detail }, Modifiers);
-		m_PressedKeys[Event.detail] = false;
+		PressedKeys[Event.detail] = false;
 	}
 }
 
@@ -415,7 +415,7 @@ EKeyboardKey LinuxApplication::DecodeKeyboardKey(uint64_t KeyCode, int64_t Mask,
 	CollectModifiers(static_cast<uint32_t>(Mask), Modifiers);
 
 	const bool bShifted = (static_cast<uint32_t>(Mask) & XCB_MOD_MASK_SHIFT) != 0;
-	const uint32_t Keysym = m_KeyMap.GetKeysym(static_cast<uint8_t>(KeyCode), bShifted);
+	const uint32_t Keysym = KeyMap.GetKeysym(static_cast<uint8_t>(KeyCode), bShifted);
 
 	return TranslateKeysym(Keysym);
 }
@@ -426,14 +426,14 @@ void LinuxApplication::CollectModifiers(uint32_t State, KeyModifiers& Modifiers)
 
 	/// The left/right split is only knowable from which keycode is actually down; the state mask
 	/// below says nothing beyond "some shift".
-	for (size_t KeyCode = 0u; KeyCode < m_PressedKeys.size(); ++KeyCode)
+	for (size_t KeyCode = 0u; KeyCode < PressedKeys.size(); ++KeyCode)
 	{
-		if (!m_PressedKeys[KeyCode])
+		if (!PressedKeys[KeyCode])
 		{
 			continue;
 		}
 
-		switch (m_KeyMap.GetKeysym(static_cast<uint8_t>(KeyCode), false))
+		switch (KeyMap.GetKeysym(static_cast<uint8_t>(KeyCode), false))
 		{
 		case XK_Shift_L:   Modifiers.LeftShift = true; break;
 		case XK_Shift_R:   Modifiers.RightShift = true; break;
@@ -476,18 +476,18 @@ void LinuxApplication::CollectModifiers(uint32_t State, KeyModifiers& Modifiers)
 
 bool LinuxApplication::IsDoubleClick(size_t ButtonIndex, uint32_t Time, int16_t X, int16_t Y)
 {
-	const uint32_t Previous = m_LastClickTime[ButtonIndex];
+	const uint32_t Previous = LastClickTime[ButtonIndex];
 	const bool bDouble =
 		Previous != 0u &&
 		Time > Previous &&
 		(Time - Previous) <= kDoubleClickMilliseconds &&
-		std::abs(static_cast<int>(X) - static_cast<int>(m_LastClickPositionX[ButtonIndex])) <= kDoubleClickSlop &&
-		std::abs(static_cast<int>(Y) - static_cast<int>(m_LastClickPositionY[ButtonIndex])) <= kDoubleClickSlop;
+		std::abs(static_cast<int>(X) - static_cast<int>(LastClickPositionX[ButtonIndex])) <= kDoubleClickSlop &&
+		std::abs(static_cast<int>(Y) - static_cast<int>(LastClickPositionY[ButtonIndex])) <= kDoubleClickSlop;
 
 	/// A double click consumes its press, so a third click does not start another pair.
-	m_LastClickTime[ButtonIndex] = bDouble ? 0u : Time;
-	m_LastClickPositionX[ButtonIndex] = X;
-	m_LastClickPositionY[ButtonIndex] = Y;
+	LastClickTime[ButtonIndex] = bDouble ? 0u : Time;
+	LastClickPositionX[ButtonIndex] = X;
+	LastClickPositionY[ButtonIndex] = Y;
 
 	return bDouble;
 }

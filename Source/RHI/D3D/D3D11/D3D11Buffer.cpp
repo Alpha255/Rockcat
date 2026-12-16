@@ -52,7 +52,7 @@ D3D11Buffer::D3D11Buffer(const D3D11Device& Device, const RHIBufferDesc& Desc)
 	{
 		HeapProperties.Type = D3D11_HEAP_TYPE_READBACK;
 		States = D3D11_RESOURCE_STATE_COPY_DEST;
-		m_HostVisible = true;
+		HostVisible = true;
 	}
 	if (EnumHasAnyFlags(Desc.AccessFlags, ERHIDeviceAccessFlags::CpuWrite) || EnumHasAnyFlags(Desc.AccessFlags, ERHIDeviceAccessFlags::GpuReadCpuWrite))
 	{
@@ -60,7 +60,7 @@ D3D11Buffer::D3D11Buffer(const D3D11Device& Device, const RHIBufferDesc& Desc)
 		States = D3D11_RESOURCE_STATE_GENERIC_READ;
 	}
 
-	m_Size = CreateDesc.Width;
+	Size = CreateDesc.Width;
 
 	/// https://docs.microsoft.com/en-us/windows/win32/api/D3D11/ne-D3D11-D3D11_resource_states
 	/// Creates both a resource and an implicit heap, 
@@ -79,7 +79,7 @@ D3D11Buffer::D3D11Buffer(const D3D11Device& Device, const RHIBufferDesc& Desc)
 void* D3D11Buffer::Map(size_t Size, size_t Offset)
 {
 #if 0
-	assert(m_HostVisible && m_MappedMemory == nullptr && (Size == RHI_WHOLE_SIZE || Offset + Size <= m_Size));
+	assert(HostVisible && MappedMemory == nullptr && (Size == RHI_WHOLE_SIZE || Offset + Size <= this->Size));
 
 	D3D11_RANGE Range
 	{
@@ -87,20 +87,20 @@ void* D3D11Buffer::Map(size_t Size, size_t Offset)
 		Offset + Size
 	};
 
-	VERIFY_D3D(GetNative()->Map(0u, &Range, &m_MappedMemory));
+	VERIFY_D3D(GetNative()->Map(0u, &Range, &MappedMemory));
 #endif
 
-	return m_MappedMemory;
+	return MappedMemory;
 }
 
 void D3D11Buffer::Unmap()
 {
 #if 0
-	assert(m_HostVisible && m_MappedMemory);
+	assert(HostVisible && MappedMemory);
 
 	GetNative()->Unmap(0u, nullptr);
 
-	m_MappedMemory = nullptr;
+	MappedMemory = nullptr;
 #endif
 }
 
@@ -121,17 +121,17 @@ void D3D11Buffer::InvalidateMappedRange(size_t Size, size_t Offset)
 bool D3D11Buffer::Update(const void* Data, size_t Size, size_t SrcOffset, size_t DstOffset)
 {
 #if 0
-	assert(Data && Size && Size <= m_Size);
+	assert(Data && Size && Size <= this->Size);
 
-	if (m_MappedMemory)
+	if (MappedMemory)
 	{
 		VERIFY(memcpy_s(
-			reinterpret_cast<uint8_t*>(m_MappedMemory) + DstOffset,
+			reinterpret_cast<uint8_t*>(MappedMemory) + DstOffset,
 			Size,
 			reinterpret_cast<const uint8_t*>(Data) + SrcOffset,
 			Size) == 0);
 
-		if (!m_HostVisible)
+		if (!HostVisible)
 		{
 			FlushMappedRange(Size, DstOffset);
 		}
@@ -145,7 +145,7 @@ bool D3D11Buffer::Update(const void* Data, size_t Size, size_t SrcOffset, size_t
 
 D3D11Buffer::~D3D11Buffer()
 {
-	if (m_MappedMemory)
+	if (MappedMemory)
 	{
 		Unmap();
 	}

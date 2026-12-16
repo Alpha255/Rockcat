@@ -4,8 +4,8 @@
 #if 0
 void D3D12Swapchain::Resize(uint32_t Width, uint32_t Height)
 {
-	VERIFY_D3D12(m_Object->ResizeBuffers(
-		m_bTripleBuffer ? 3u : 2u,
+	VERIFY_D3D12(Object->ResizeBuffers(
+		bTripleBuffer ? 3u : 2u,
 		width, 
 		height,
 		DXGI_FORMAT_R8G8B8A8_UNORM,
@@ -24,7 +24,7 @@ D3D12Swapchain::D3D12Swapchain(
 	bool Fullscreen, 
 	bool VSync, 
 	bool sRGB)
-	: m_ColorFormat(sRGB ? DXGI_FORMAT_R8G8B8A8_UNORM_SRGB : DXGI_FORMAT_R8G8B8A8_UNORM)
+	: ColorFormat(sRGB ? DXGI_FORMAT_R8G8B8A8_UNORM_SRGB : DXGI_FORMAT_R8G8B8A8_UNORM)
 {
 	/// Microsoft DirectX Graphics Infrastructure (DXGI)
 	/// IDXGISwapChain1: Provides presentation capabilities that are enhanced from IDXGISwapChain. 
@@ -78,7 +78,7 @@ D3D12Swapchain::D3D12Swapchain(
 		{
 			.Width = Width,
 			.Height = Height,
-			.Format = m_ColorFormat,
+			.Format = ColorFormat,
 			.Stereo = false,
 			.SampleDesc = SampleDesc,
 			.BufferUsage = DXGI_USAGE_SHADER_INPUT | DXGI_USAGE_RENDER_TARGET_OUTPUT,
@@ -104,13 +104,13 @@ D3D12Swapchain::D3D12Swapchain(
 			&Desc1,
 			&FullscreenDesc,
 			nullptr,
-			m_Swapchain1.Reference()));
+			Swapchain1.Reference()));
 
-		if (FAILED(m_Swapchain1->QueryInterface(m_Swapchain4.Reference())))
+		if (FAILED(Swapchain1->QueryInterface(Swapchain4.Reference())))
 		{
-			if (FAILED(m_Swapchain1->QueryInterface(m_Swapchain3.Reference())))
+			if (FAILED(Swapchain1->QueryInterface(Swapchain3.Reference())))
 			{
-				m_Swapchain1->QueryInterface(m_Swapchain2.Reference());
+				Swapchain1->QueryInterface(Swapchain2.Reference());
 			}
 		}
 	}
@@ -121,7 +121,7 @@ D3D12Swapchain::D3D12Swapchain(
 			.Width = Width,
 			.Height = Height,
 			.RefreshRate = DXGIRational,
-			.Format = m_ColorFormat,
+			.Format = ColorFormat,
 			.ScanlineOrdering = DXGI_MODE_SCANLINE_ORDER_PROGRESSIVE,
 			.Scaling = DXGI_MODE_SCALING_UNSPECIFIED
 		};
@@ -144,13 +144,13 @@ D3D12Swapchain::D3D12Swapchain(
 			&Desc,
 			Reference()));
 
-		if (FAILED(GetNative()->QueryInterface(m_Swapchain4.Reference())))
+		if (FAILED(GetNative()->QueryInterface(Swapchain4.Reference())))
 		{
-			if (FAILED(GetNative()->QueryInterface(m_Swapchain3.Reference())))
+			if (FAILED(GetNative()->QueryInterface(Swapchain3.Reference())))
 			{
-				if (FAILED(GetNative()->QueryInterface(m_Swapchain2.Reference())))
+				if (FAILED(GetNative()->QueryInterface(Swapchain2.Reference())))
 				{
-					GetNative()->QueryInterface(m_Swapchain1.Reference());
+					GetNative()->QueryInterface(Swapchain1.Reference());
 				}
 			}
 		}

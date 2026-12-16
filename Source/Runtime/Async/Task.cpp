@@ -40,35 +40,35 @@ void TFTask::AddPrerequisite(TFTask& Prerequisite)
 {
 	assert(IsSameExecutor(*this, Prerequisite) || !IsDispatched());
 
-	std::scoped_lock Locker(m_Lock, Prerequisite.m_Lock);
+	std::scoped_lock Locker(Lock, Prerequisite.Lock);
 
-	m_Prerequisites.insert(&Prerequisite);
+	Prerequisites.insert(&Prerequisite);
 
 	if (!IsSameExecutor(*this, Prerequisite))
 	{
-		Prerequisite.m_Subsequents.insert(this);
+		Prerequisite.Subsequents.insert(this);
 		AddRef();
 	}
 }
 
 void TFTask::Execute()
 {
-	if (m_TaskFunc)
+	if (TaskFunc)
 	{
-		m_TaskFunc();
+		TaskFunc();
 	}
 }
 
 void TFTask::TriggerSubsequents()
 {
-	std::vector<TFTask*> Subsequents;
+	std::vector<TFTask*> LocalSubsequents;
 
 	{
-		std::lock_guard<std::mutex> Locker(m_Lock);
-		Subsequents.assign(m_Subsequents.begin(), m_Subsequents.end());
+		std::lock_guard<std::mutex> Locker(Lock);
+		LocalSubsequents.assign(this->Subsequents.begin(), this->Subsequents.end());
 	}
 
-	for (auto Subsequent : Subsequents)
+	for (auto Subsequent : LocalSubsequents)
 	{
 		if (Subsequent && Subsequent->ReleaseRef())
 		{
@@ -85,14 +85,14 @@ bool TFTask::Restart()
 	}
 
 	{
-		std::lock_guard<std::mutex> Locker(m_Lock);
-		m_AsyncTask.reset();
-		m_Future.reset();
+		std::lock_guard<std::mutex> Locker(Lock);
+		AsyncTask.reset();
+		Future.reset();
 	}
 
 	SetCanceled(false);
-	m_Completed.store(false, std::memory_order_release);
-	m_Dispatched.store(false, std::memory_order_release);
+	Completed.store(false, std::memory_order_release);
+	Dispatched.store(false, std::memory_order_release);
 
 	return Trigger();
 }
@@ -100,34 +100,34 @@ bool TFTask::Restart()
 bool TFTask::Trigger()
 {
 	bool Expected = false;
-	if (!m_Dispatched.compare_exchange_strong(Expected, true, std::memory_order_acq_rel, std::memory_order_acquire))
+	if (!Dispatched.compare_exchange_strong(Expected, true, std::memory_order_acq_rel, std::memory_order_acquire))
 	{
 		return false;
 	}
 
 	if (IsCanceled() || HasAnyRef())
 	{
-		m_Dispatched.store(false, std::memory_order_release);
+		Dispatched.store(false, std::memory_order_release);
 		return false;
 	}
 
-	auto Executor = TFTaskExecutorManager::Get().GetExecutor(m_Thread, m_Priority);
+	auto Executor = TFTaskExecutorManager::Get().GetExecutor(Thread, Priority);
 	if (!Executor)
 	{
-		m_Dispatched.store(false, std::memory_order_release);
+		Dispatched.store(false, std::memory_order_release);
 		return false;
 	}
 
-	std::vector<TFTask*> Prerequisites;
+	std::vector<TFTask*> LocalPrerequisites;
 	{
-		std::lock_guard<std::mutex> Locker(m_Lock);
-		Prerequisites.assign(m_Prerequisites.begin(), m_Prerequisites.end());
+		std::lock_guard<std::mutex> Locker(Lock);
+		LocalPrerequisites.assign(this->Prerequisites.begin(), this->Prerequisites.end());
 	}
 
 	std::vector<tf::AsyncTask> PrerequisiteTasks;
-	PrerequisiteTasks.reserve(Prerequisites.size());
+	PrerequisiteTasks.reserve(LocalPrerequisites.size());
 
-	for (auto Prerequisite : Prerequisites)
+	for (auto Prerequisite : LocalPrerequisites)
 	{
 		if (!Prerequisite)
 		{
@@ -161,15 +161,15 @@ bool TFTask::Trigger()
 		// Publish the completion as soon as our own work is done. TriggerSubsequents() runs
 		// afterwards and can dispatch (and wait on) downstream tasks, which would otherwise keep
 		// this task reporting "not completed" long after it actually finished.
-		m_Completed.store(true, std::memory_order_release);
+		Completed.store(true, std::memory_order_release);
 
 		TriggerSubsequents();
 	}, PrerequisiteTasks.begin(), PrerequisiteTasks.end());
 
 	{
-		std::lock_guard<std::mutex> Locker(m_Lock);
-		m_AsyncTask = std::move(Result.first);
-		m_Future = std::make_shared<std::future<void>>(std::move(Result.second));
+		std::lock_guard<std::mutex> Locker(Lock);
+		AsyncTask = std::move(Result.first);
+		Future = std::make_shared<std::future<void>>(std::move(Result.second));
 	}
 
 	return true;
@@ -177,23 +177,23 @@ bool TFTask::Trigger()
 
 bool TFTask::Wait()
 {
-	std::shared_ptr<std::future<void>> Future;
+	std::shared_ptr<std::future<void>> LocalFuture;
 	{
-		std::lock_guard<std::mutex> Locker(m_Lock);
-		Future = m_Future;
+		std::lock_guard<std::mutex> Locker(Lock);
+		LocalFuture = this->Future;
 	}
 
-	if (!Future)
+	if (!LocalFuture)
 	{
 		return false;
 	}
 
-	if (!Future->valid())
+	if (!LocalFuture->valid())
 	{
-		return m_Completed.load(std::memory_order_acquire);
+		return Completed.load(std::memory_order_acquire);
 	}
 
-	Future->get();
+	LocalFuture->get();
 	return true;
 }
 
@@ -204,23 +204,23 @@ bool TFTask::WaitForSeconds(size_t Seconds)
 
 bool TFTask::WaitForMilliseconds(size_t Milliseconds)
 {
-	std::shared_ptr<std::future<void>> Future;
+	std::shared_ptr<std::future<void>> LocalFuture;
 	{
-		std::lock_guard<std::mutex> Locker(m_Lock);
-		Future = m_Future;
+		std::lock_guard<std::mutex> Locker(Lock);
+		LocalFuture = this->Future;
 	}
 
-	if (!Future)
+	if (!LocalFuture)
 	{
 		return false;
 	}
 
-	if (!Future->valid())
+	if (!LocalFuture->valid())
 	{
-		return m_Completed.load(std::memory_order_acquire);
+		return Completed.load(std::memory_order_acquire);
 	}
 
-	return Future->wait_for(std::chrono::milliseconds(Milliseconds)) == std::future_status::ready;
+	return LocalFuture->wait_for(std::chrono::milliseconds(Milliseconds)) == std::future_status::ready;
 }
 
 bool TFTask::TryCancel()
@@ -257,7 +257,7 @@ TFTask::~TFTask()
 
 //void TaskFlow::FrameSync(bool AllowOneFrameLag)
 //{
-//	if (m_SeparateRenderThread)
+//	if (SeparateRenderThread)
 //	{
 //		struct FrameSyncTask : public Task
 //		{
@@ -266,16 +266,16 @@ TFTask::~TFTask()
 //		};
 //		static FrameSyncTask s_FrameSyncTask;
 //
-//		m_ThreadSyncEvents[m_ThreadEventIndex] = DispatchTask(s_FrameSyncTask, ETFTaskThread::RenderThread);
+//		ThreadSyncEvents[ThreadEventIndex] = DispatchTask(s_FrameSyncTask, ETFTaskThread::RenderThread);
 //
 //		if (AllowOneFrameLag)
 //		{
-//			m_ThreadEventIndex = (m_ThreadEventIndex + 1u) % m_ThreadSyncEvents.size();
+//			ThreadEventIndex = (ThreadEventIndex + 1u) % ThreadSyncEvents.size();
 //		}
 //
-//		if (m_ThreadSyncEvents[m_ThreadEventIndex])
+//		if (ThreadSyncEvents[ThreadEventIndex])
 //		{
-//			if (m_SeparateGameThread)
+//			if (SeparateGameThread)
 //			{
 //				auto GameThreadCompledEvent = DispatchTask(s_FrameSyncTask, ETFTaskThread::GameThread);
 //				do {
@@ -283,8 +283,8 @@ TFTask::~TFTask()
 //				} while (!GameThreadCompledEvent->IsCompleted());
 //			}
 //
-//			m_ThreadSyncEvents[m_ThreadEventIndex]->Wait();
-//			m_ThreadSyncEvents[m_ThreadEventIndex].reset();
+//			ThreadSyncEvents[ThreadEventIndex]->Wait();
+//			ThreadSyncEvents[ThreadEventIndex].reset();
 //		}
 //	}
 //}

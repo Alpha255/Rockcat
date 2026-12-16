@@ -5,14 +5,14 @@ void Merge(SceneGraph& Dest, const SceneGraph& Src)
 	if (Dest.IsEmpty())
 	{
 		Dest.SetRoot(*Src.GetRoot());
-		Dest.m_Entities.insert(Dest.m_Entities.end(), Src.m_Entities.begin(), Src.m_Entities.end());
+		Dest.Entities.insert(Dest.Entities.end(), Src.Entities.begin(), Src.Entities.end());
 	}
 	else
 	{
 		const auto Offset = Dest.GetNumEntity();
-		auto Start = Dest.m_Entities.insert(Dest.m_Entities.end(), Src.m_Entities.begin(), Src.m_Entities.end());
+		auto Start = Dest.Entities.insert(Dest.Entities.end(), Src.Entities.begin(), Src.Entities.end());
 
-		for (auto It = Start; It != Dest.m_Entities.end(); ++It)
+		for (auto It = Start; It != Dest.Entities.end(); ++It)
 		{
 			Dest.SetEntityID(*It, EntityID(It->GetID() + Offset));
 		}
@@ -24,7 +24,7 @@ void Integrate(SceneGraph& Dest, SceneGraph& Src)
 	if (Dest.IsEmpty())
 	{
 		Dest.SetRoot(*Src.GetRoot());
-		Dest.m_Entities = std::move(Src.m_Entities);
+		Dest.Entities = std::move(Src.Entities);
 	}
 	else
 	{
@@ -34,6 +34,6 @@ void Integrate(SceneGraph& Dest, SceneGraph& Src)
 			Src.SetEntityID(Node, EntityID(Node.GetID() + Offset));
 		}
 
-		Dest.m_Entities.insert(Dest.m_Entities.end(), Src.m_Entities.begin(), Src.m_Entities.end());
+		Dest.Entities.insert(Dest.Entities.end(), Src.Entities.begin(), Src.Entities.end());
 	}
 }

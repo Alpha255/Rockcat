@@ -12,6 +12,7 @@ using DXGI_FORMAT = uint32_t;
 
 #pragma warning(push)
 #pragma warning(disable:4244)
+#define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
 #pragma warning(pop)
 
@@ -162,14 +163,14 @@ bool TextureLoader::Load(Asset& Target)
 		return false;
 	}
 
-	Image.m_BulkData = *FileData;
+	Image.BulkData = *FileData;
 	return IsDDSTexture(Target.GetExtension()) ? LoadDDS(Image) : LoadStb(Image);
 }
 
 bool TextureLoader::LoadStb(TextureAsset& Image)
 {
-	const int32_t DataSize = static_cast<int32_t>(Image.m_BulkData.GetSize());
-	const stbi_uc* Data = reinterpret_cast<const stbi_uc*>(Image.m_BulkData.GetRawData());
+	const int32_t DataSize = static_cast<int32_t>(Image.BulkData.GetSize());
+	const stbi_uc* Data = reinterpret_cast<const stbi_uc*>(Image.BulkData.GetRawData());
 
 	int32_t Width = 0;
 	int32_t Height = 0;
@@ -192,15 +193,15 @@ bool TextureLoader::LoadStb(TextureAsset& Image)
 			return false;
 		}
 
-		Image.m_Width = static_cast<uint32_t>(Width);
-		Image.m_Height = static_cast<uint32_t>(Height);
-		Image.m_Depth = 1u;
-		Image.m_NumArrayLayers = 1u;
-		Image.m_NumMips = 1u;
-		Image.m_Dimension = ERHITextureDimension::T_2D;
-		Image.m_Format = ERHIFormat::RGBA32_Float;
+		Image.Width = static_cast<uint32_t>(Width);
+		Image.Height = static_cast<uint32_t>(Height);
+		Image.Depth = 1u;
+		Image.NumArrayLayers = 1u;
+		Image.NumMips = 1u;
+		Image.Dimension = ERHITextureDimension::T_2D;
+		Image.Format = ERHIFormat::RGBA32_Float;
 		const size_t PixelCount = static_cast<size_t>(Width) * static_cast<size_t>(Height);
-		Image.m_BulkData = DataBlock(PixelCount * 4u * sizeof(float), Pixels);
+		Image.BulkData = DataBlock(PixelCount * 4u * sizeof(float), Pixels);
 		stbi_image_free(Pixels);
 		return true;
 	}
@@ -213,15 +214,15 @@ bool TextureLoader::LoadStb(TextureAsset& Image)
 		return false;
 	}
 
-	Image.m_Width = static_cast<uint32_t>(Width);
-	Image.m_Height = static_cast<uint32_t>(Height);
-	Image.m_Depth = 1u;
-	Image.m_NumArrayLayers = 1u;
-	Image.m_NumMips = 1u;
-	Image.m_Dimension = ERHITextureDimension::T_2D;
-	Image.m_Format = ERHIFormat::RGBA8_UNorm_SRGB;
+	Image.Width = static_cast<uint32_t>(Width);
+	Image.Height = static_cast<uint32_t>(Height);
+	Image.Depth = 1u;
+	Image.NumArrayLayers = 1u;
+	Image.NumMips = 1u;
+	Image.Dimension = ERHITextureDimension::T_2D;
+	Image.Format = ERHIFormat::RGBA8_UNorm_SRGB;
 	const size_t PixelCount = static_cast<size_t>(Width) * static_cast<size_t>(Height);
-	Image.m_BulkData = DataBlock(PixelCount * 4u, Pixels);
+	Image.BulkData = DataBlock(PixelCount * 4u, Pixels);
 	stbi_image_free(Pixels);
 	return true;
 }
@@ -232,8 +233,8 @@ bool TextureLoader::LoadDDS(TextureAsset& Image)
 	LOG_ERROR(LogAsset, "DDS textures are not supported on this platform: \"{}\"", Image.GetPath().string());
 	return false;
 #else
-	const size_t DataSize = Image.m_BulkData.GetSize();
-	const uint8_t* Data = reinterpret_cast<const uint8_t*>(Image.m_BulkData.GetRawData());
+	const size_t DataSize = Image.BulkData.GetSize();
+	const uint8_t* Data = reinterpret_cast<const uint8_t*>(Image.BulkData.GetRawData());
 
 	if (!Data || DataSize < sizeof(uint32_t) + sizeof(DirectX::DDS_HEADER))
 	{
@@ -269,41 +270,41 @@ bool TextureLoader::LoadDDS(TextureAsset& Image)
 		return false;
 	}
 
-	Image.m_Width = Header->width;
-	Image.m_Height = Header->height;
-	Image.m_Depth = Header->depth == 0u ? 1u : Header->depth;
-	Image.m_NumMips = Header->mipMapCount == 0u ? 1u : Header->mipMapCount;
-	Image.m_NumArrayLayers = 1u;
-	Image.m_Dimension = ERHITextureDimension::T_2D;
+	Image.Width = Header->width;
+	Image.Height = Header->height;
+	Image.Depth = Header->depth == 0u ? 1u : Header->depth;
+	Image.NumMips = Header->mipMapCount == 0u ? 1u : Header->mipMapCount;
+	Image.NumArrayLayers = 1u;
+	Image.Dimension = ERHITextureDimension::T_2D;
 
 	ERHIFormat Format = ERHIFormat::Unknown;
 	if (DXT10Header)
 	{
 		const DirectX::DDS_HEADER_DXT10* DXTHeader = reinterpret_cast<const DirectX::DDS_HEADER_DXT10*>(Data + sizeof(uint32_t) + sizeof(DirectX::DDS_HEADER));
-		Image.m_NumArrayLayers = DXTHeader->arraySize == 0u ? 1u : DXTHeader->arraySize;
+		Image.NumArrayLayers = DXTHeader->arraySize == 0u ? 1u : DXTHeader->arraySize;
 		Format = RHI::DXGIFormatToRHIFormat(DXTHeader->dxgiFormat);
 
 		switch (DXTHeader->resourceDimension)
 		{
 		case 2u: /// D3D11_RESOURCE_DIMENSION_TEXTURE1D
-			Image.m_Height = 1u;
-			Image.m_Depth = 1u;
-			Image.m_Dimension = Image.m_NumArrayLayers > 1u ? ERHITextureDimension::T_1D_Array : ERHITextureDimension::T_1D;
+			Image.Height = 1u;
+			Image.Depth = 1u;
+			Image.Dimension = Image.NumArrayLayers > 1u ? ERHITextureDimension::T_1D_Array : ERHITextureDimension::T_1D;
 			break;
 		case 3u: /// D3D11_RESOURCE_DIMENSION_TEXTURE2D
 			if (DXTHeader->miscFlag & 0x4u) /// D3D11_RESOURCE_MISC_TEXTURECUBE
 			{
-				Image.m_Dimension = Image.m_NumArrayLayers > 1u ? ERHITextureDimension::T_Cube_Array : ERHITextureDimension::T_Cube;
-				Image.m_NumArrayLayers *= 6u;
+				Image.Dimension = Image.NumArrayLayers > 1u ? ERHITextureDimension::T_Cube_Array : ERHITextureDimension::T_Cube;
+				Image.NumArrayLayers *= 6u;
 			}
 			else
 			{
-				Image.m_Dimension = Image.m_NumArrayLayers > 1u ? ERHITextureDimension::T_2D_Array : ERHITextureDimension::T_2D;
+				Image.Dimension = Image.NumArrayLayers > 1u ? ERHITextureDimension::T_2D_Array : ERHITextureDimension::T_2D;
 			}
-			Image.m_Depth = 1u;
+			Image.Depth = 1u;
 			break;
 		case 4u: /// D3D11_RESOURCE_DIMENSION_TEXTURE3D
-			Image.m_Dimension = ERHITextureDimension::T_3D;
+			Image.Dimension = ERHITextureDimension::T_3D;
 			break;
 		default:
 			LOG_ERROR(LogAsset, "Unsupported DDS resource dimension in \"{}\"", Image.GetPath().string());
@@ -315,7 +316,7 @@ bool TextureLoader::LoadDDS(TextureAsset& Image)
 		Format = RHI::DXGIFormatToRHIFormat(static_cast<uint32_t>(GetDXGIFormat(Header->ddspf)));
 		if (Header->flags & DDS_HEADER_FLAGS_VOLUME)
 		{
-			Image.m_Dimension = ERHITextureDimension::T_3D;
+			Image.Dimension = ERHITextureDimension::T_3D;
 		}
 		else if (Header->caps2 & DDS_CUBEMAP)
 		{
@@ -325,8 +326,8 @@ bool TextureLoader::LoadDDS(TextureAsset& Image)
 				return false;
 			}
 
-			Image.m_Dimension = ERHITextureDimension::T_Cube;
-			Image.m_NumArrayLayers = 6u;
+			Image.Dimension = ERHITextureDimension::T_Cube;
+			Image.NumArrayLayers = 6u;
 		}
 	}
 
@@ -336,8 +337,8 @@ bool TextureLoader::LoadDDS(TextureAsset& Image)
 		return false;
 	}
 
-	Image.m_Format = Format;
-	Image.m_BulkData = DataBlock(DataSize - Offset, Data + Offset);
+	Image.Format = Format;
+	Image.BulkData = DataBlock(DataSize - Offset, Data + Offset);
 	return true;
 #endif
 }

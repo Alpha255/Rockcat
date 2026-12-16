@@ -18,11 +18,11 @@
 
 	Usage:
 
-		m_ImGuiRenderer.Init(GetRenderDevice(), SwapchainColorFormat);
+		ImGuiRenderer.Init(GetRenderDevice(), SwapchainColorFormat);
 		...
 		ImGui::NewFrame();
 		ImGui::Render();
-		m_ImGuiRenderer.RenderDrawData(CommandBuffer, Swapchain->GetBackBuffer());
+		ImGuiRenderer.RenderDrawData(CommandBuffer, Swapchain->GetBackBuffer());
 		Swapchain->TransitionToPresent(CommandBuffer);
 ***************************************************************************************************/
 class VulkanImGuiRenderer
@@ -31,7 +31,7 @@ public:
 	~VulkanImGuiRenderer();
 
 	/// ColorFormat is the VkFormat of the swap chain images the UI is drawn into.
-	bool Init(const class RHIDevice& Device, vk::Format ColorFormat);
+	bool Init(const class RHIDevice& InDevice, vk::Format InColorFormat);
 
 	void Shutdown();
 
@@ -44,7 +44,7 @@ public:
 	/// Re-reads the atlas ImGui rebuilt - which is what a density change does - and puts it back on
 	/// the GPU. Has to run between frames, never inside one, since it drops what this frame draws
 	/// the text with.
-	bool RebuildFontAtlas(const class RHIDevice& Device);
+	bool RebuildFontAtlas(const class RHIDevice& InDevice);
 
 	/// Registers (or updates) an RHI texture that ImGui draw commands can reference by the given
 	/// ImTextureID. The renderer samples it with the same descriptor layout as the font atlas.
@@ -55,13 +55,13 @@ public:
 	/// run before anything rebuilds the chain.
 	void InvalidateBackBufferCache();
 
-	inline bool IsInitialized() const { return m_Pipeline != nullptr; }
+	inline bool IsInitialized() const { return Pipeline != nullptr; }
 
 private:
 	bool CreateShaderModules();
 	void CreateLayouts();
 	void CreateRenderPass();
-	bool CreateFontResources(const class RHIDevice& Device);
+	bool CreateFontResources(const class RHIDevice& InDevice);
 	void DestroyFontResources();
 	bool CreatePipeline();
 
@@ -93,35 +93,35 @@ private:
 
 	const vk::Device& GetNativeDevice() const;
 
-	const class VulkanDevice* m_Device = nullptr;
+	const class VulkanDevice* Device = nullptr;
 
-	vk::Format m_ColorFormat = vk::Format::eUndefined;
+	vk::Format ColorFormat = vk::Format::eUndefined;
 
-	vk::ShaderModule m_VertexShaderModule;
-	vk::ShaderModule m_FragmentShaderModule;
+	vk::ShaderModule VertexShaderModule;
+	vk::ShaderModule FragmentShaderModule;
 
-	vk::DescriptorSetLayout m_DescriptorSetLayout;
-	vk::PipelineLayout m_PipelineLayout;
-	vk::RenderPass m_RenderPass;
-	vk::Pipeline m_Pipeline;
+	vk::DescriptorSetLayout DescriptorSetLayout;
+	vk::PipelineLayout PipelineLayout;
+	vk::RenderPass RenderPassHandle;
+	vk::Pipeline Pipeline;
 
-	RHISamplerPtr m_FontSampler;
-	RHITexturePtr m_FontTexture;
-	vk::ImageView m_FontImageView;
-	RHISamplerPtr m_ExternalSampler;
+	RHISamplerPtr FontSampler;
+	RHITexturePtr FontTexture;
+	vk::ImageView FontImageView;
+	RHISamplerPtr ExternalSampler;
 
-	vk::DescriptorPool m_DescriptorPool;
-	vk::DescriptorSet m_DescriptorSet;
+	vk::DescriptorPool DescriptorPool;
+	vk::DescriptorSet DescriptorSet;
 
-	vk::DescriptorPool m_ExternalDescriptorPool;
-	std::unordered_map<uint64_t, ExternalTexture> m_ExternalTextures;
+	vk::DescriptorPool ExternalDescriptorPool;
+	std::unordered_map<uint64_t, ExternalTexture> ExternalTextures;
 
 	/// Host visible + host coherent: the draw data is memcpy'd in every frame and read once by the
 	/// GPU, so there is nothing to gain from an extra staging copy.
-	RHIBufferPtr m_VertexBuffer;
-	RHIBufferPtr m_IndexBuffer;
-	size_t m_VertexBufferBytes = 0ull;
-	size_t m_IndexBufferBytes = 0ull;
+	RHIBufferPtr VertexBuffer;
+	RHIBufferPtr IndexBuffer;
+	size_t VertexBufferBytes = 0ull;
+	size_t IndexBufferBytes = 0ull;
 
-	std::unordered_map<const RHITexture*, BackBufferTarget> m_BackBufferTargets;
+	std::unordered_map<const RHITexture*, BackBufferTarget> BackBufferTargets;
 };

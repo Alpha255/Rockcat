@@ -17,20 +17,20 @@ public:
 
 		ElementID() = default;
 
-		bool IsValid() const { return m_NodeIndex != NullIndex; }
-		NodeIndex GetNodeIndex() const { return m_NodeIndex; }
+		bool IsValid() const { return NodeIndex != NullIndex; }
+		NodeIndex GetNodeIndex() const { return NodeIndex; }
 	private:
 		ElementID(NodeIndex InNodeIndex, uint32_t InElementIndex)
-			: m_NodeIndex(InNodeIndex)
-			, m_ElementIndex(InElementIndex)
+			: NodeIndex(InNodeIndex)
+			, ElementIndex(InElementIndex)
 		{
 		}
 
-		NodeIndex m_NodeIndex = NullIndex;
-		uint32_t m_ElementIndex = std::numeric_limits<uint32_t>::max();
+		NodeIndex NodeIndex = NullIndex;
+		uint32_t ElementIndex = std::numeric_limits<uint32_t>::max();
 	};
 
-	size_t GetNumNodes() const { return m_Nodes.size(); }
+	size_t GetNumNodes() const { return Nodes.size(); }
 
 	void AddElement(const T& Element)
 	{
@@ -50,7 +50,7 @@ private:
 		bool IsLeaf() const { return ChildNodes == NullIndex; }
 	};
 
-	std::vector<Node> m_Nodes;
-	std::vector<ElementList> m_Elements;
-	std::vector<NodeIndex> m_ParentLinks;
+	std::vector<Node> Nodes;
+	std::vector<ElementList> Elements;
+	std::vector<NodeIndex> ParentLinks;
 };

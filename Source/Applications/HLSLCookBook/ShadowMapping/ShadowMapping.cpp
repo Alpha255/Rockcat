@@ -9,5 +9,5 @@ void ShadowMapping::PrepareScene()
 void ShadowMapping::RenderScene()
 {
 	REngine::Instance().ResetDefaultRenderSurfaces();
-	REngine::Instance().SetViewport(RViewport(0.0f, 0.0f, (float)m_WindowSize.first, (float)m_WindowSize.second));
+	REngine::Instance().SetViewport(RViewport(0.0f, 0.0f, (float)WindowSize.first, (float)WindowSize.second));
 }

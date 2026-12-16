@@ -7,7 +7,7 @@ ITickable::ITickable()
 
 void TickManager::TickObjects(float ElapsedSeconds)
 {
-	for (auto& Tickable : m_TickableObjets)
+	for (auto& Tickable : TickableObjets)
 	{
 		if (!Tickable)
 		{

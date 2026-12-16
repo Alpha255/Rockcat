@@ -11,7 +11,7 @@ public:
 
 	void Tick(float ElapsedSeconds) override final;
 
-	const WorldSettings& GetWorldSettings() const { assert(m_Settings); return *m_Settings; }
+	const WorldSettings& GetWorldSettings() const { assert(Settings); return *Settings; }
 private:
-	std::shared_ptr<WorldSettings> m_Settings;
+	std::shared_ptr<WorldSettings> Settings;
 };

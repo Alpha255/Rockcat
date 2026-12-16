@@ -20,10 +20,10 @@ public:
 
 	virtual bool IsTickable() const { return true; }
 
-	ETickType GetTickType() const { return m_TickType; }
-	void SetTickType(ETickType TickType) { m_TickType = TickType; }
+	ETickType GetTickType() const { return TickType; }
+	void SetTickType(ETickType InTickType) { this->TickType = InTickType; }
 protected:
-	ETickType m_TickType = ETickType::Always;
+	ETickType TickType = ETickType::Always;
 };
 
 class TickManager : public Singleton<TickManager>
@@ -32,19 +32,19 @@ public:
 	void AddTickableObject(ITickable* Tickable)
 	{
 		assert(Tickable);
-		m_TickableObjets.emplace(Tickable);
+		TickableObjets.emplace(Tickable);
 	}
 
 	void RemoveTickableObject(ITickable* Tickable)
 	{
 		assert(Tickable);
-		m_TickableObjets.erase(Tickable);
+		TickableObjets.erase(Tickable);
 	}
 
 	void TickObjects(float ElapsedSeconds);
 
 	void EnqueueAsyncTickableObject(ITickable*);
 private:
-	std::unordered_set<ITickable*> m_TickableObjets;
+	std::unordered_set<ITickable*> TickableObjets;
 };
 

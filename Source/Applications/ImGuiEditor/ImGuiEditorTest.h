@@ -23,5 +23,5 @@ public:
 protected:
 	void RenderGUI() override final;
 private:
-	std::shared_ptr<class ImGuiEditor> m_Editor;
+	std::shared_ptr<class ImGuiEditor> Editor;
 };

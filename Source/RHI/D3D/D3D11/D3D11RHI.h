@@ -14,5 +14,5 @@ public:
 protected:
 	void Initialize() override final;
 private:
-	std::unique_ptr<class D3D11Device> m_Device;
+	std::unique_ptr<class D3D11Device> Device;
 };

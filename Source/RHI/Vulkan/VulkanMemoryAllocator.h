@@ -18,7 +18,7 @@ protected:
 
 	VulkanDeviceMemory Allocate(const vk::MemoryRequirements &Requirements, ERHIDeviceAccessFlags AccessFlags);
 private:
-	vk::PhysicalDeviceMemoryProperties m_MemoryProperties;
+	vk::PhysicalDeviceMemoryProperties MemoryProperties;
 
 	static constexpr uint32_t InvalidMemTypeIndex = ~0u;
 };

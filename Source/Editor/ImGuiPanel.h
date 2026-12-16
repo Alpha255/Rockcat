@@ -19,13 +19,13 @@ public:
 
 	ImGuiPanel(const char* Title, const char* Icon = nullptr, const ImGuiWidget* Parent = nullptr, int32_t WindowsFlags = 0);
 
-	bool IsOpened() const { return EnumHasAnyFlags(m_Status, EStatus::Opened); }
-	bool IsClosed() const { return EnumHasAnyFlags(m_Status, EStatus::Closed); }
-	bool IsDocked() const { return EnumHasAnyFlags(m_Status, EStatus::Docked); }
-	bool IsMinimized() const { return EnumHasAnyFlags(m_Status, EStatus::Minimized); }
-	bool IsMaximized() const { return EnumHasAnyFlags(m_Status, EStatus::Maximized); }
-	bool IsCollapsed() const { return EnumHasAnyFlags(m_Status, EStatus::Collapsed); }
-	bool IsLocked() const { return EnumHasAnyFlags(m_Status, EStatus::Locked); }
+	bool IsOpened() const { return EnumHasAnyFlags(Status, EStatus::Opened); }
+	bool IsClosed() const { return EnumHasAnyFlags(Status, EStatus::Closed); }
+	bool IsDocked() const { return EnumHasAnyFlags(Status, EStatus::Docked); }
+	bool IsMinimized() const { return EnumHasAnyFlags(Status, EStatus::Minimized); }
+	bool IsMaximized() const { return EnumHasAnyFlags(Status, EStatus::Maximized); }
+	bool IsCollapsed() const { return EnumHasAnyFlags(Status, EStatus::Collapsed); }
+	bool IsLocked() const { return EnumHasAnyFlags(Status, EStatus::Locked); }
 
 	virtual void OnOpen() {}
 	virtual void OnClose() {}
@@ -35,16 +35,16 @@ public:
 
 	void Draw() override;
 
-	const char* const GetTitle() const { return m_Title.data(); }
-	const char* const GetWindowName() const { return m_TitleWithIcon.c_str(); }
+	const char* const GetTitle() const { return Title.data(); }
+	const char* const GetWindowName() const { return TitleWithIcon.c_str(); }
 protected:
 	virtual void OnDraw() {}
 private:
-	EStatus m_Status = EStatus::Opened;
-	bool m_Show = true;
-	int32_t m_WindowFlags = 0;
-	std::string_view m_Title;
-	string m_TitleWithIcon;
+	EStatus Status = EStatus::Opened;
+	bool Show = true;
+	int32_t WindowFlags = 0;
+	std::string_view Title;
+	string TitleWithIcon;
 };
 
 ENUM_FLAG_OPERATORS(ImGuiPanel::EStatus)

@@ -83,22 +83,22 @@ namespace
 
 AssetBrowserPanel::AssetBrowserPanel()
 	: ImGuiPanel("Assets", ICON_ASSET_BROWSER)
-	, m_RootDirectory(Paths::AssetPath().lexically_normal())
-	, m_CurrentDirectory(m_RootDirectory)
+	, RootDirectory(Paths::AssetPath().lexically_normal())
+	, CurrentDirectory(RootDirectory)
 {
 }
 
 void AssetBrowserPanel::SetOnSelectionChanged(FOnSelectionChanged&& Callback)
 {
-	m_OnSelectionChanged = std::move(Callback);
+	OnSelectionChanged = std::move(Callback);
 }
 
 void AssetBrowserPanel::OnDraw()
 {
-	if (m_DirectoryDirty)
+	if (DirectoryDirty)
 	{
 		RefreshDirectory();
-		m_DirectoryDirty = false;
+		DirectoryDirty = false;
 	}
 
 	DrawToolBar();
@@ -125,10 +125,10 @@ void AssetBrowserPanel::DrawToolBar()
 {
 	ImGui::AlignTextToFramePadding();
 
-	ImGui::BeginDisabled(m_CurrentDirectory == m_RootDirectory);
+	ImGui::BeginDisabled(CurrentDirectory == RootDirectory);
 	if (ImGui::Button(ICON_ASSET_UP))
 	{
-		NavigateTo(m_CurrentDirectory.parent_path());
+		NavigateTo(CurrentDirectory.parent_path());
 	}
 	ImGui::EndDisabled();
 	ImGui::DrawToolTip("Up");
@@ -136,31 +136,31 @@ void AssetBrowserPanel::DrawToolBar()
 	ImGui::SameLine();
 	if (ImGui::Button(ICON_ASSET_REFRESH))
 	{
-		m_DirectoryDirty = true;
+		DirectoryDirty = true;
 	}
 	ImGui::DrawToolTip("Refresh");
 
 	ImGui::SameLine();
 	ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
-	if (ImGui::InputTextWithHint("###AssetSearch", "Search...", m_SearchFilter.InputBuf, sizeof(m_SearchFilter.InputBuf)))
+	if (ImGui::InputTextWithHint("###AssetSearch", "Search...", SearchFilter.InputBuf, sizeof(SearchFilter.InputBuf)))
 	{
-		m_SearchFilter.Build();
+		SearchFilter.Build();
 	}
 }
 
 void AssetBrowserPanel::DrawBreadcrumb()
 {
-	const string RootName = GetDirectoryName(m_RootDirectory);
+	const string RootName = GetDirectoryName(RootDirectory);
 	if (ImGui::SmallButton(RootName.c_str()))
 	{
-		NavigateTo(m_RootDirectory);
+		NavigateTo(RootDirectory);
 	}
 
 	std::error_code Error;
-	const std::filesystem::path RelativePath = std::filesystem::relative(m_CurrentDirectory, m_RootDirectory, Error);
+	const std::filesystem::path RelativePath = std::filesystem::relative(CurrentDirectory, RootDirectory, Error);
 	if (!Error && !RelativePath.empty() && RelativePath != ".")
 	{
-		std::filesystem::path AccumulatedPath = m_RootDirectory;
+		std::filesystem::path AccumulatedPath = RootDirectory;
 		int32_t ComponentIndex = 0;
 		for (const std::filesystem::path& Part : RelativePath)
 		{
@@ -181,7 +181,7 @@ void AssetBrowserPanel::DrawBreadcrumb()
 
 void AssetBrowserPanel::DrawDirectoryTree()
 {
-	DrawDirectoryNode(m_RootDirectory);
+	DrawDirectoryNode(RootDirectory);
 }
 
 void AssetBrowserPanel::DrawDirectoryNode(const std::filesystem::path& Directory)
@@ -189,17 +189,17 @@ void AssetBrowserPanel::DrawDirectoryNode(const std::filesystem::path& Directory
 	ImGuiTreeNodeFlags NodeFlags = ImGuiTreeNodeFlags_OpenOnArrow |
 		ImGuiTreeNodeFlags_OpenOnDoubleClick |
 		ImGuiTreeNodeFlags_SpanAvailWidth;
-	if (Directory == m_CurrentDirectory)
+	if (Directory == CurrentDirectory)
 	{
 		NodeFlags |= ImGuiTreeNodeFlags_Selected;
 	}
-	if (IsDescendantOf(m_CurrentDirectory, Directory) && m_CurrentDirectory != Directory)
+	if (IsDescendantOf(CurrentDirectory, Directory) && CurrentDirectory != Directory)
 	{
 		ImGui::SetNextItemOpen(true);
 	}
 
-	const std::vector<std::filesystem::path>& SubDirectories = GetSubDirectories(Directory);
-	if (SubDirectories.empty())
+	const std::vector<std::filesystem::path>& ChildDirectories = GetSubDirectories(Directory);
+	if (ChildDirectories.empty())
 	{
 		NodeFlags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
 	}
@@ -211,9 +211,9 @@ void AssetBrowserPanel::DrawDirectoryNode(const std::filesystem::path& Directory
 		NavigateTo(Directory);
 	}
 
-	if (IsOpen && !SubDirectories.empty())
+	if (IsOpen && !ChildDirectories.empty())
 	{
-		for (const std::filesystem::path& SubDirectory : SubDirectories)
+		for (const std::filesystem::path& SubDirectory : ChildDirectories)
 		{
 			DrawDirectoryNode(SubDirectory);
 		}
@@ -223,13 +223,13 @@ void AssetBrowserPanel::DrawDirectoryNode(const std::filesystem::path& Directory
 
 void AssetBrowserPanel::DrawContent()
 {
-	if (m_SearchFilter.IsActive() && (m_SearchCacheDirty || m_SearchDirectory != m_CurrentDirectory))
+	if (SearchFilter.IsActive() && (SearchCacheDirty || SearchDirectory != CurrentDirectory))
 	{
 		RefreshSearchEntries();
 	}
 
 	bool HasVisibleEntry = false;
-	const std::vector<DirectoryEntry>& Entries = m_SearchFilter.IsActive() ? m_SearchEntries : m_Entries;
+	const std::vector<DirectoryEntry>& VisibleEntries = SearchFilter.IsActive() ? SearchEntries : this->Entries;
 
 	if (ImGui::BeginTable("AssetBrowserEntries", 3,
 		ImGuiTableFlags_NoSavedSettings |
@@ -244,10 +244,10 @@ void AssetBrowserPanel::DrawContent()
 		ImGui::TableSetupColumn("Size", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 4.0f);
 		ImGui::TableHeadersRow();
 
-		for (size_t Index = 0u; Index < Entries.size(); ++Index)
+		for (size_t Index = 0u; Index < VisibleEntries.size(); ++Index)
 		{
-			const DirectoryEntry& Entry = Entries[Index];
-			if (m_SearchFilter.IsActive() && !m_SearchFilter.PassFilter(Entry.Name.c_str()))
+			const DirectoryEntry& Entry = VisibleEntries[Index];
+			if (SearchFilter.IsActive() && !SearchFilter.PassFilter(Entry.Name.c_str()))
 			{
 				continue;
 			}
@@ -257,7 +257,7 @@ void AssetBrowserPanel::DrawContent()
 			ImGui::TableSetColumnIndex(0);
 			IMGUI_SCOPED_ID(static_cast<int32_t>(Index));
 
-			const bool IsSelected = Entry.Path == m_SelectedPath;
+			const bool IsSelected = Entry.Path == SelectedPath;
 			const string Label = string::format("{} {}", GetEntryIcon(Entry.IsDirectory, Entry.Extension), Entry.Name.c_str());
 			if (ImGui::Selectable(Label.c_str(), IsSelected, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick))
 			{
@@ -287,28 +287,28 @@ void AssetBrowserPanel::DrawContent()
 
 	if (!HasVisibleEntry)
 	{
-		ImGui::TextDisabled("%s", m_SearchFilter.IsActive() ? "No matching assets." : "This folder is empty.");
+		ImGui::TextDisabled("%s", SearchFilter.IsActive() ? "No matching assets." : "This folder is empty.");
 	}
 }
 
 void AssetBrowserPanel::RefreshDirectory()
 {
-	m_SubDirectories.clear();
+	SubDirectories.clear();
 
 	std::error_code Error;
-	if (!std::filesystem::is_directory(m_CurrentDirectory, Error))
+	if (!std::filesystem::is_directory(CurrentDirectory, Error))
 	{
-		m_CurrentDirectory = m_RootDirectory;
+		CurrentDirectory = RootDirectory;
 	}
 
-	if (!std::filesystem::is_directory(m_CurrentDirectory, Error))
+	if (!std::filesystem::is_directory(CurrentDirectory, Error))
 	{
-		m_Entries.clear();
-		m_SearchEntries.clear();
-		m_SearchCacheDirty = true;
-		if (!m_SelectedPath.empty())
+		Entries.clear();
+		SearchEntries.clear();
+		SearchCacheDirty = true;
+		if (!SelectedPath.empty())
 		{
-			m_SelectedPath.clear();
+			SelectedPath.clear();
 			NotifySelectionChanged();
 		}
 		return;
@@ -316,7 +316,7 @@ void AssetBrowserPanel::RefreshDirectory()
 
 	std::vector<DirectoryEntry> DirectoryEntries;
 	std::vector<DirectoryEntry> FileEntries;
-	std::filesystem::directory_iterator Iterator(m_CurrentDirectory, std::filesystem::directory_options::skip_permission_denied, Error);
+	std::filesystem::directory_iterator Iterator(CurrentDirectory, std::filesystem::directory_options::skip_permission_denied, Error);
 	const std::filesystem::directory_iterator End;
 	while (!Error && Iterator != End)
 	{
@@ -346,24 +346,24 @@ void AssetBrowserPanel::RefreshDirectory()
 	SortEntries(DirectoryEntries);
 	SortEntries(FileEntries);
 
-	m_Entries.clear();
-	m_Entries.reserve(DirectoryEntries.size() + FileEntries.size());
+	Entries.clear();
+	Entries.reserve(DirectoryEntries.size() + FileEntries.size());
 	for (auto& Entry : DirectoryEntries)
 	{
-		m_Entries.push_back(std::move(Entry));
+		Entries.push_back(std::move(Entry));
 	}
 	for (auto& Entry : FileEntries)
 	{
-		m_Entries.push_back(std::move(Entry));
+		Entries.push_back(std::move(Entry));
 	}
-	m_SearchCacheDirty = true;
+	SearchCacheDirty = true;
 
-	if (!m_SelectedPath.empty())
+	if (!SelectedPath.empty())
 	{
 		std::error_code SelectedError;
-		if (!std::filesystem::exists(m_SelectedPath, SelectedError) || m_SelectedPath.parent_path() != m_CurrentDirectory)
+		if (!std::filesystem::exists(SelectedPath, SelectedError) || SelectedPath.parent_path() != CurrentDirectory)
 		{
-			m_SelectedPath.clear();
+			SelectedPath.clear();
 			NotifySelectionChanged();
 		}
 	}
@@ -371,11 +371,11 @@ void AssetBrowserPanel::RefreshDirectory()
 
 void AssetBrowserPanel::RefreshSearchEntries()
 {
-	m_SearchEntries.clear();
+	SearchEntries.clear();
 
 	std::error_code Error;
 	std::filesystem::recursive_directory_iterator Iterator(
-		m_CurrentDirectory,
+		CurrentDirectory,
 		std::filesystem::directory_options::skip_permission_denied,
 		Error);
 	const std::filesystem::recursive_directory_iterator End;
@@ -384,67 +384,67 @@ void AssetBrowserPanel::RefreshSearchEntries()
 		DirectoryEntry Entry;
 		if (CreateDirectoryEntry(*Iterator, Entry) && !Entry.IsDirectory)
 		{
-			m_SearchEntries.push_back(std::move(Entry));
+			SearchEntries.push_back(std::move(Entry));
 		}
 
 		Iterator.increment(Error);
 	}
 
-	std::sort(m_SearchEntries.begin(), m_SearchEntries.end(), [](const DirectoryEntry& Left, const DirectoryEntry& Right)
+	std::sort(SearchEntries.begin(), SearchEntries.end(), [](const DirectoryEntry& Left, const DirectoryEntry& Right)
 	{
 		return Left.Path.generic_string() < Right.Path.generic_string();
 	});
 
-	m_SearchDirectory = m_CurrentDirectory;
-	m_SearchCacheDirty = false;
+	SearchDirectory = CurrentDirectory;
+	SearchCacheDirty = false;
 }
 
 void AssetBrowserPanel::NavigateTo(const std::filesystem::path& Directory)
 {
 	const std::filesystem::path NormalizedDirectory = Directory.lexically_normal();
-	if (NormalizedDirectory == m_CurrentDirectory)
+	if (NormalizedDirectory == CurrentDirectory)
 	{
 		return;
 	}
 
-	m_CurrentDirectory = NormalizedDirectory;
-	m_DirectoryDirty = true;
-	m_SearchCacheDirty = true;
+	CurrentDirectory = NormalizedDirectory;
+	DirectoryDirty = true;
+	SearchCacheDirty = true;
 
-	if (!m_SelectedPath.empty())
+	if (!SelectedPath.empty())
 	{
-		m_SelectedPath.clear();
+		SelectedPath.clear();
 		NotifySelectionChanged();
 	}
 }
 
 void AssetBrowserPanel::Select(const std::filesystem::path& Path)
 {
-	if (m_SelectedPath == Path)
+	if (SelectedPath == Path)
 	{
 		return;
 	}
 
-	m_SelectedPath = Path;
+	SelectedPath = Path;
 	NotifySelectionChanged();
 }
 
 void AssetBrowserPanel::NotifySelectionChanged()
 {
-	if (m_OnSelectionChanged)
+	if (OnSelectionChanged)
 	{
-		m_OnSelectionChanged(m_SelectedPath);
+		OnSelectionChanged(SelectedPath);
 	}
 }
 
 const std::vector<std::filesystem::path>& AssetBrowserPanel::GetSubDirectories(const std::filesystem::path& Directory)
 {
-	if (const auto It = m_SubDirectories.find(Directory); It != m_SubDirectories.end())
+	if (const auto It = this->SubDirectories.find(Directory); It != this->SubDirectories.end())
 	{
 		return It->second;
 	}
 
-	std::vector<std::filesystem::path> SubDirectories;
+	std::vector<std::filesystem::path> ChildDirectories;
 	std::error_code Error;
 	std::filesystem::directory_iterator Iterator(Directory, std::filesystem::directory_options::skip_permission_denied, Error);
 	const std::filesystem::directory_iterator End;
@@ -453,17 +453,17 @@ const std::vector<std::filesystem::path>& AssetBrowserPanel::GetSubDirectories(c
 		std::error_code EntryError;
 		if (Iterator->is_directory(EntryError) && !EntryError)
 		{
-			SubDirectories.push_back(Iterator->path());
+			ChildDirectories.push_back(Iterator->path());
 		}
 		Iterator.increment(Error);
 	}
 
-	std::sort(SubDirectories.begin(), SubDirectories.end(), [](const std::filesystem::path& Left, const std::filesystem::path& Right)
+	std::sort(ChildDirectories.begin(), ChildDirectories.end(), [](const std::filesystem::path& Left, const std::filesystem::path& Right)
 	{
 		return Left.filename().generic_string() < Right.filename().generic_string();
 	});
 
-	return m_SubDirectories.emplace(Directory, std::move(SubDirectories)).first->second;
+	return this->SubDirectories.emplace(Directory, std::move(ChildDirectories)).first->second;
 }
 
 bool AssetBrowserPanel::CreateDirectoryEntry(const std::filesystem::directory_entry& Entry, DirectoryEntry& Result) const

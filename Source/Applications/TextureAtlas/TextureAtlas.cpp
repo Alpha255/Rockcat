@@ -11,14 +11,14 @@ namespace RayTracer
 		Rect result = FindTheRectangle(Rect(a_width, a_height), score1, score2);
 
 
-		if (result.m_height == 0.0f)
+		if (result.height == 0.0f)
 			return result;
 
-		for (auto i = 0; i < m_emptyRects.size(); ++i)
+		for (auto i = 0; i < emptyRects.size(); ++i)
 		{
-			if (CheckTheSplit(result, m_emptyRects[i]))
+			if (CheckTheSplit(result, emptyRects[i]))
 			{
-				m_emptyRects.erase(m_emptyRects.begin() + i);
+				emptyRects.erase(emptyRects.begin() + i);
 				--i;
 			}
 		}
@@ -31,7 +31,7 @@ namespace RayTracer
 	void TextureAtlas::Insert(std::vector<Rect>& a_textures, std::vector<Rect>& a_destination)
 	{
 		//  Maximal Rectangles Algorithms
-		if (m_AllowReorder)
+		if (AllowReorder)
 		{
 			//std::sort(a_textures.begin(), a_textures.end(), nullptr);
 		}
@@ -44,7 +44,7 @@ namespace RayTracer
 			for (int ind = 0;ind < a_textures.size();++ind)
 			{
 				Rect texture = a_textures[ind];
-				if (texture.m_width == 0 || texture.m_height == 0)
+				if (texture.width == 0 || texture.height == 0)
 					continue;
 				float score1, score2 = 0.0f;
 				Rect tempRect = FindTheRectangle(texture, score1, score2);
@@ -54,24 +54,24 @@ namespace RayTracer
 					bestScore2 = score2;
 					index = ind;
 					bestChoosen = tempRect;
-					bestChoosen.m_width = texture.m_width;
-					bestChoosen.m_height = texture.m_height;
+					bestChoosen.width = texture.width;
+					bestChoosen.height = texture.height;
 				}
 			}
 			if (index == -1)
 				break;
 
-			for (auto i = 0; i < m_emptyRects.size(); ++i)
+			for (auto i = 0; i < emptyRects.size(); ++i)
 			{
-				if (CheckTheSplit(bestChoosen, m_emptyRects[i]))
+				if (CheckTheSplit(bestChoosen, emptyRects[i]))
 				{
-					m_emptyRects.erase(m_emptyRects.begin() + i);
+					emptyRects.erase(emptyRects.begin() + i);
 					--i;
 				}
 			}
 			MergeRect();
-			Rect result(bestChoosen.m_width, bestChoosen.m_width, bestChoosen.m_x, bestChoosen.m_y);
-			//result.m_name = a_textures[index].m_name;
+			Rect result(bestChoosen.width, bestChoosen.width, bestChoosen.x, bestChoosen.y);
+			//result.name = a_textures[index].name;
 			a_destination.emplace_back(result);
 			a_textures.erase(a_textures.begin() + index);
 		}
@@ -81,57 +81,57 @@ namespace RayTracer
 		Rect bestChoosen;
 		score1 = std::numeric_limits<float>::max();
 		score2 = std::numeric_limits<float>::max();
-		if (m_heuristicPolicy == HeuristicPolicy::CP)
+		if (heuristicPolicy == HeuristicPolicy::CP)
 		{
 			score1 = score2 = 0;
 		}
-		for (const Rect& emptyRect : m_emptyRects)
+		for (const Rect& emptyRect : emptyRects)
 		{
-			switch (m_heuristicPolicy)
+			switch (heuristicPolicy)
 			{
 			case BAF:
 				/// score1:area
 				/// score2:bestshort
-				if (emptyRect.m_width >= a_Texture.m_width&& emptyRect.m_height >= a_Texture.m_height)
+				if (emptyRect.width >= a_Texture.width&& emptyRect.height >= a_Texture.height)
 				{
-					if (score1 > (emptyRect.m_width*emptyRect.m_height - a_Texture.m_width*a_Texture.m_height)
-						|| ((score1 == emptyRect.m_width*emptyRect.m_height - a_Texture.m_width*a_Texture.m_height)
-							&& score2 > std::min(emptyRect.m_width - a_Texture.m_width, emptyRect.m_height - a_Texture.m_height)))
+					if (score1 > (emptyRect.width*emptyRect.height - a_Texture.width*a_Texture.height)
+						|| ((score1 == emptyRect.width*emptyRect.height - a_Texture.width*a_Texture.height)
+							&& score2 > std::min(emptyRect.width - a_Texture.width, emptyRect.height - a_Texture.height)))
 					{
 
-						score1 = emptyRect.m_width*emptyRect.m_height - a_Texture.m_width*a_Texture.m_height;
+						score1 = emptyRect.width*emptyRect.height - a_Texture.width*a_Texture.height;
 						bestChoosen = emptyRect;
-						score2 = std::min(emptyRect.m_width - a_Texture.m_width, emptyRect.m_height - a_Texture.m_height);
+						score2 = std::min(emptyRect.width - a_Texture.width, emptyRect.height - a_Texture.height);
 					}
 				}
 				break;
 			case BSSF:
 				/// score1:best short side
 				/// score2:best long side
-				if (emptyRect.m_width >= a_Texture.m_width&& emptyRect.m_height >= a_Texture.m_height)
+				if (emptyRect.width >= a_Texture.width&& emptyRect.height >= a_Texture.height)
 				{
-					if (score1 > std::min(emptyRect.m_width - a_Texture.m_width, emptyRect.m_height - a_Texture.m_height)
-						|| ((score1 == std::min(emptyRect.m_width - a_Texture.m_width, emptyRect.m_height - a_Texture.m_height))
-							&& score2 > std::max(emptyRect.m_width - a_Texture.m_width, emptyRect.m_height - a_Texture.m_height)))
+					if (score1 > std::min(emptyRect.width - a_Texture.width, emptyRect.height - a_Texture.height)
+						|| ((score1 == std::min(emptyRect.width - a_Texture.width, emptyRect.height - a_Texture.height))
+							&& score2 > std::max(emptyRect.width - a_Texture.width, emptyRect.height - a_Texture.height)))
 					{
-						score1 = std::min(emptyRect.m_width - a_Texture.m_width, emptyRect.m_height - a_Texture.m_height);
+						score1 = std::min(emptyRect.width - a_Texture.width, emptyRect.height - a_Texture.height);
 						bestChoosen = emptyRect;
-						score2 = std::max(emptyRect.m_width - a_Texture.m_width, emptyRect.m_height - a_Texture.m_height);
+						score2 = std::max(emptyRect.width - a_Texture.width, emptyRect.height - a_Texture.height);
 					}
 				}
 				break;
 			case BLSF:
 				/// score1:best short side
 				/// score2:best long side
-				if (emptyRect.m_width >= a_Texture.m_width&& emptyRect.m_height >= a_Texture.m_height)
+				if (emptyRect.width >= a_Texture.width&& emptyRect.height >= a_Texture.height)
 				{
-					if (score2 > std::max(emptyRect.m_width - a_Texture.m_width, emptyRect.m_height - a_Texture.m_height)
-						|| (score2 == std::max(emptyRect.m_width - a_Texture.m_width, emptyRect.m_height - a_Texture.m_height)
-							&& score1 > std::min(emptyRect.m_width - a_Texture.m_width, emptyRect.m_height - a_Texture.m_height)))
+					if (score2 > std::max(emptyRect.width - a_Texture.width, emptyRect.height - a_Texture.height)
+						|| (score2 == std::max(emptyRect.width - a_Texture.width, emptyRect.height - a_Texture.height)
+							&& score1 > std::min(emptyRect.width - a_Texture.width, emptyRect.height - a_Texture.height)))
 					{
-						score1 = std::min(emptyRect.m_width - a_Texture.m_width, emptyRect.m_height - a_Texture.m_height);
+						score1 = std::min(emptyRect.width - a_Texture.width, emptyRect.height - a_Texture.height);
 						bestChoosen = emptyRect;
-						score2 = std::max(emptyRect.m_width - a_Texture.m_width, emptyRect.m_height - a_Texture.m_height);
+						score2 = std::max(emptyRect.width - a_Texture.width, emptyRect.height - a_Texture.height);
 					}
 				}
 				break;
@@ -147,54 +147,54 @@ namespace RayTracer
 	}
 	bool TextureAtlas::CheckTheSplit(const Rect & a_target, const Rect& a_Source)
 	{
-		if (a_target.m_x >= a_Source.m_x + a_Source.m_width || a_target.m_y >= a_Source.m_y + a_Source.m_height
-			|| a_target.m_x + a_target.m_width <= a_Source.m_x || a_target.m_y + a_target.m_height <= a_Source.m_y)
+		if (a_target.x >= a_Source.x + a_Source.width || a_target.y >= a_Source.y + a_Source.height
+			|| a_target.x + a_target.width <= a_Source.x || a_target.y + a_target.height <= a_Source.y)
 		{
 			return false;
 		}
-		if (a_target.m_x < a_Source.m_x + a_Source.m_width&&a_target.m_x + a_target.m_width>a_Source.m_x)
+		if (a_target.x < a_Source.x + a_Source.width&&a_target.x + a_target.width>a_Source.x)
 		{
-			if (a_target.m_y > a_Source.m_y)
+			if (a_target.y > a_Source.y)
 			{
-				m_emptyRects.emplace_back(Rect(a_Source.m_width, a_target.m_y - a_Source.m_y,
-					a_Source.m_x, a_Source.m_y));
+				emptyRects.emplace_back(Rect(a_Source.width, a_target.y - a_Source.y,
+					a_Source.x, a_Source.y));
 			}
-			if (a_target.m_y + a_target.m_height < a_Source.m_y + a_Source.m_height)
+			if (a_target.y + a_target.height < a_Source.y + a_Source.height)
 			{
-				m_emptyRects.emplace_back(Rect(a_Source.m_width, a_Source.m_y + a_Source.m_height - a_target.m_y - a_target.m_height,
-					a_Source.m_x, a_target.m_y + a_target.m_height));
+				emptyRects.emplace_back(Rect(a_Source.width, a_Source.y + a_Source.height - a_target.y - a_target.height,
+					a_Source.x, a_target.y + a_target.height));
 			}
 		}
 
-		if (a_target.m_y < a_Source.m_y + a_Source.m_height&& a_target.m_y + a_target.m_height > a_Source.m_y)
+		if (a_target.y < a_Source.y + a_Source.height&& a_target.y + a_target.height > a_Source.y)
 		{
-			if (a_target.m_x > a_Source.m_x)
+			if (a_target.x > a_Source.x)
 			{
-				m_emptyRects.emplace_back(Rect(a_target.m_x - a_Source.m_x, a_Source.m_height, a_Source.m_x, a_Source.m_y));
+				emptyRects.emplace_back(Rect(a_target.x - a_Source.x, a_Source.height, a_Source.x, a_Source.y));
 			}
 
-			if (a_target.m_x + a_target.m_width < a_Source.m_x + a_Source.m_width)
+			if (a_target.x + a_target.width < a_Source.x + a_Source.width)
 			{
-				m_emptyRects.emplace_back(Rect(a_Source.m_x + a_Source.m_width - a_target.m_x - a_target.m_width, a_Source.m_height,
-					a_target.m_x + a_target.m_width, a_Source.m_y));
+				emptyRects.emplace_back(Rect(a_Source.x + a_Source.width - a_target.x - a_target.width, a_Source.height,
+					a_target.x + a_target.width, a_Source.y));
 			}
 		}
 		return true;
 	}
 	void TextureAtlas::MergeRect()
 	{
-		for (auto t = 0; t < m_emptyRects.size(); ++t)
-			for (auto j = t + 1; j < m_emptyRects.size(); ++j)
+		for (auto t = 0; t < emptyRects.size(); ++t)
+			for (auto j = t + 1; j < emptyRects.size(); ++j)
 			{
-				if (m_emptyRects[j].IsContain(m_emptyRects[t]))
+				if (emptyRects[j].IsContain(emptyRects[t]))
 				{
-					m_emptyRects.erase(m_emptyRects.begin() + t);
+					emptyRects.erase(emptyRects.begin() + t);
 					--t;
 					break;
 				}
-				if (m_emptyRects[t].IsContain(m_emptyRects[j]))
+				if (emptyRects[t].IsContain(emptyRects[j]))
 				{
-					m_emptyRects.erase(m_emptyRects.begin() + j);
+					emptyRects.erase(emptyRects.begin() + j);
 					--j;
 				}
 			}

@@ -4,15 +4,15 @@
 VulkanMemoryAllocator::VulkanMemoryAllocator(const VulkanDevice& Device)
 	: VkBaseDeviceResource(Device)
 {
-	GetNativePhysicalDevice().getMemoryProperties(&m_MemoryProperties);
+	GetNativePhysicalDevice().getMemoryProperties(&MemoryProperties);
 }
 
 uint32_t VulkanMemoryAllocator::GetMemoryTypeIndex(uint32_t MemTypeBits, vk::MemoryPropertyFlags MemPropertyFlags) const
 {
-	for (uint32_t MemTypeIndex = 0u; MemTypeIndex < m_MemoryProperties.memoryTypeCount; ++MemTypeIndex)
+	for (uint32_t MemTypeIndex = 0u; MemTypeIndex < MemoryProperties.memoryTypeCount; ++MemTypeIndex)
 	{
 		if (((1 << MemTypeIndex) & MemTypeBits) &&
-			((m_MemoryProperties.memoryTypes[MemTypeIndex].propertyFlags & MemPropertyFlags) == MemPropertyFlags))
+			((MemoryProperties.memoryTypes[MemTypeIndex].propertyFlags & MemPropertyFlags) == MemPropertyFlags))
 		{
 			return MemTypeIndex;
 		}

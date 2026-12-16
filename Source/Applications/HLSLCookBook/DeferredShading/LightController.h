@@ -12,7 +12,7 @@ public:
 
 	inline void TurnonTheLights(eLightType lightType, const class D3DGeometryBuffer &GBuffer, const Vec4 &camPerspective, const Matrix &camViewMatrix)
 	{
-		assert(m_Inited && lightType < eLightTypeCount);
+		assert(Inited && lightType < eLightTypeCount);
 		
 		switch (lightType)
 		{
@@ -45,15 +45,15 @@ protected:
 		PointLight PointLights[3];
 	};
 private:
-	std::array<PointLight, 3U> m_PointLights;
-	SpotLight m_SpotLight;
-	std::array<CapsuleLight, 3U> m_CapsuleLights;
+	std::array<PointLight, 3U> PointLights;
+	SpotLight SpotLightData;
+	std::array<CapsuleLight, 3U> CapsuleLights;
 
-	RVertexShader m_VertexShader;
-	RPixelShader m_PixelShader[eLightTypeCount];
-	RBuffer m_CBufferPS;
-	ConstantBufferPS m_CBufferPSLighting;
-	RDepthStencilState m_NoDepthWriteLessStencilMask;
+	RVertexShader VertexShader;
+	RPixelShader PixelShader[eLightTypeCount];
+	RBuffer CBufferPS;
+	ConstantBufferPS CBufferPSLighting;
+	RDepthStencilState NoDepthWriteLessStencilMask;
 
-	bool m_Inited = false;
+	bool Inited = false;
 };

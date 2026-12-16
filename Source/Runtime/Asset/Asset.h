@@ -34,10 +34,10 @@ protected:
 	friend class AssetLoader;
 	friend struct AssetLoadRequest;
 
-	inline EStatus GetStatus() const { return m_Status.load(std::memory_order_acquire); }
-	inline void SetStatus(EStatus Status) { m_Status.store(Status, std::memory_order_release); }
+	inline EStatus GetStatus() const { return Status.load(std::memory_order_acquire); }
+	inline void SetStatus(EStatus InStatus) { this->Status.store(InStatus, std::memory_order_release); }
 
-	std::atomic<EStatus> m_Status{ EStatus::None };
+	std::atomic<EStatus> Status{ EStatus::None };
 };
 
 struct AssetLoadRequest

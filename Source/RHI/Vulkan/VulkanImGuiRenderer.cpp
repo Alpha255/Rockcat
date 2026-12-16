@@ -48,15 +48,15 @@ VulkanImGuiRenderer::~VulkanImGuiRenderer()
 
 const vk::Device& VulkanImGuiRenderer::GetNativeDevice() const
 {
-	return m_Device->GetNative();
+	return Device->GetNative();
 }
 
-bool VulkanImGuiRenderer::Init(const RHIDevice& Device, vk::Format ColorFormat)
+bool VulkanImGuiRenderer::Init(const RHIDevice& InDevice, vk::Format InColorFormat)
 {
-	assert(ColorFormat != vk::Format::eUndefined);
+	assert(InColorFormat != vk::Format::eUndefined);
 
-	m_Device = &static_cast<const VulkanDevice&>(Device);
-	m_ColorFormat = ColorFormat;
+	this->Device = &static_cast<const VulkanDevice&>(InDevice);
+	this->ColorFormat = InColorFormat;
 
 	if (!CreateShaderModules())
 	{
@@ -67,7 +67,7 @@ bool VulkanImGuiRenderer::Init(const RHIDevice& Device, vk::Format ColorFormat)
 	CreateLayouts();
 	CreateRenderPass();
 
-	if (!CreateFontResources(Device) || !CreatePipeline())
+	if (!CreateFontResources(InDevice) || !CreatePipeline())
 	{
 		Shutdown();
 		return false;
@@ -78,17 +78,17 @@ bool VulkanImGuiRenderer::Init(const RHIDevice& Device, vk::Format ColorFormat)
 
 void VulkanImGuiRenderer::Shutdown()
 {
-	const vk::Device& NativeDevice = m_Device ? m_Device->GetNative() : vk::Device();
+	const vk::Device& NativeDevice = Device ? Device->GetNative() : vk::Device();
 
 	if (NativeDevice)
 	{
-		for (auto& [Texture, Target] : m_BackBufferTargets)
+		for (auto& [Texture, Target] : BackBufferTargets)
 		{
 			NativeDevice.destroy(Target.FrameBuffer, VK_ALLOCATION_CALLBACKS);
 			NativeDevice.destroy(Target.View, VK_ALLOCATION_CALLBACKS);
 		}
 
-		for (auto& Entry : m_ExternalTextures)
+		for (auto& Entry : ExternalTextures)
 		{
 			ExternalTexture& External = Entry.second;
 			if (External.View)
@@ -96,70 +96,70 @@ void VulkanImGuiRenderer::Shutdown()
 				NativeDevice.destroy(External.View, VK_ALLOCATION_CALLBACKS);
 			}
 		}
-		m_ExternalTextures.clear();
+		ExternalTextures.clear();
 
-		if (m_ExternalDescriptorPool)
+		if (ExternalDescriptorPool)
 		{
-			NativeDevice.destroy(m_ExternalDescriptorPool, VK_ALLOCATION_CALLBACKS);
-			m_ExternalDescriptorPool = nullptr;
+			NativeDevice.destroy(ExternalDescriptorPool, VK_ALLOCATION_CALLBACKS);
+			ExternalDescriptorPool = nullptr;
 		}
 
-		if (m_Pipeline)
+		if (Pipeline)
 		{
-			NativeDevice.destroy(m_Pipeline, VK_ALLOCATION_CALLBACKS);
+			NativeDevice.destroy(Pipeline, VK_ALLOCATION_CALLBACKS);
 		}
-		if (m_RenderPass)
-		{
-			NativeDevice.destroy(m_RenderPass, VK_ALLOCATION_CALLBACKS);
+	if (RenderPassHandle)
+	{
+		NativeDevice.destroy(RenderPassHandle, VK_ALLOCATION_CALLBACKS);
 		}
-		if (m_DescriptorPool)
+		if (DescriptorPool)
 		{
-			NativeDevice.destroy(m_DescriptorPool, VK_ALLOCATION_CALLBACKS);
+			NativeDevice.destroy(DescriptorPool, VK_ALLOCATION_CALLBACKS);
 		}
-		if (m_FontImageView)
+		if (FontImageView)
 		{
-			NativeDevice.destroy(m_FontImageView, VK_ALLOCATION_CALLBACKS);
+			NativeDevice.destroy(FontImageView, VK_ALLOCATION_CALLBACKS);
 		}
-		if (m_PipelineLayout)
+		if (PipelineLayout)
 		{
-			NativeDevice.destroy(m_PipelineLayout, VK_ALLOCATION_CALLBACKS);
+			NativeDevice.destroy(PipelineLayout, VK_ALLOCATION_CALLBACKS);
 		}
-		if (m_DescriptorSetLayout)
+		if (DescriptorSetLayout)
 		{
-			NativeDevice.destroy(m_DescriptorSetLayout, VK_ALLOCATION_CALLBACKS);
+			NativeDevice.destroy(DescriptorSetLayout, VK_ALLOCATION_CALLBACKS);
 		}
-		if (m_FragmentShaderModule)
+		if (FragmentShaderModule)
 		{
-			NativeDevice.destroy(m_FragmentShaderModule, VK_ALLOCATION_CALLBACKS);
+			NativeDevice.destroy(FragmentShaderModule, VK_ALLOCATION_CALLBACKS);
 		}
-		if (m_VertexShaderModule)
+		if (VertexShaderModule)
 		{
-			NativeDevice.destroy(m_VertexShaderModule, VK_ALLOCATION_CALLBACKS);
+			NativeDevice.destroy(VertexShaderModule, VK_ALLOCATION_CALLBACKS);
 		}
 	}
 
-	m_BackBufferTargets.clear();
+	BackBufferTargets.clear();
 
-	m_Pipeline = nullptr;
-	m_RenderPass = nullptr;
-	m_DescriptorPool = nullptr;
-	m_DescriptorSet = nullptr;
-	m_FontImageView = nullptr;
-	m_PipelineLayout = nullptr;
-	m_DescriptorSetLayout = nullptr;
-	m_FragmentShaderModule = nullptr;
-	m_VertexShaderModule = nullptr;
+	Pipeline = nullptr;
+	RenderPassHandle = nullptr;
+	DescriptorPool = nullptr;
+	DescriptorSet = nullptr;
+	FontImageView = nullptr;
+	PipelineLayout = nullptr;
+	DescriptorSetLayout = nullptr;
+	FragmentShaderModule = nullptr;
+	VertexShaderModule = nullptr;
 
-	m_FontSampler.reset();
-	m_FontTexture.reset();
-	m_ExternalSampler.reset();
-	m_VertexBuffer.reset();
-	m_IndexBuffer.reset();
+	FontSampler.reset();
+	FontTexture.reset();
+	ExternalSampler.reset();
+	VertexBuffer.reset();
+	IndexBuffer.reset();
 
-	m_VertexBufferBytes = 0ull;
-	m_IndexBufferBytes = 0ull;
-	m_ColorFormat = vk::Format::eUndefined;
-	m_Device = nullptr;
+	VertexBufferBytes = 0ull;
+	IndexBufferBytes = 0ull;
+	ColorFormat = vk::Format::eUndefined;
+	Device = nullptr;
 }
 
 bool VulkanImGuiRenderer::CreateShaderModules()
@@ -179,12 +179,12 @@ bool VulkanImGuiRenderer::CreateShaderModules()
 	vk::ShaderModuleCreateInfo VertexCreateInfo;
 	VertexCreateInfo.setCodeSize(VertexSpirv.size() * sizeof(uint32_t))
 		.setPCode(VertexSpirv.data());
-	VERIFY_VK(GetNativeDevice().createShaderModule(&VertexCreateInfo, VK_ALLOCATION_CALLBACKS, &m_VertexShaderModule));
+	VERIFY_VK(GetNativeDevice().createShaderModule(&VertexCreateInfo, VK_ALLOCATION_CALLBACKS, &VertexShaderModule));
 
 	vk::ShaderModuleCreateInfo FragmentCreateInfo;
 	FragmentCreateInfo.setCodeSize(FragmentSpirv.size() * sizeof(uint32_t))
 		.setPCode(FragmentSpirv.data());
-	VERIFY_VK(GetNativeDevice().createShaderModule(&FragmentCreateInfo, VK_ALLOCATION_CALLBACKS, &m_FragmentShaderModule));
+	VERIFY_VK(GetNativeDevice().createShaderModule(&FragmentCreateInfo, VK_ALLOCATION_CALLBACKS, &FragmentShaderModule));
 
 	return true;
 }
@@ -202,17 +202,17 @@ void VulkanImGuiRenderer::CreateLayouts()
 	vk::DescriptorSetLayoutCreateInfo SetLayoutCreateInfo;
 	SetLayoutCreateInfo.setBindingCount(static_cast<uint32_t>(std::size(Bindings)))
 		.setPBindings(Bindings);
-	VERIFY_VK(GetNativeDevice().createDescriptorSetLayout(&SetLayoutCreateInfo, VK_ALLOCATION_CALLBACKS, &m_DescriptorSetLayout));
+	VERIFY_VK(GetNativeDevice().createDescriptorSetLayout(&SetLayoutCreateInfo, VK_ALLOCATION_CALLBACKS, &DescriptorSetLayout));
 
 	/// ImGui.vert reads a single float2 InverseDisplaySize out of the push constants.
 	const vk::PushConstantRange PushConstantRange(vk::ShaderStageFlagBits::eVertex, 0u, sizeof(float) * 2u);
 
 	vk::PipelineLayoutCreateInfo LayoutCreateInfo;
 	LayoutCreateInfo.setSetLayoutCount(1u)
-		.setPSetLayouts(&m_DescriptorSetLayout)
+		.setPSetLayouts(&DescriptorSetLayout)
 		.setPushConstantRangeCount(1u)
 		.setPPushConstantRanges(&PushConstantRange);
-	VERIFY_VK(GetNativeDevice().createPipelineLayout(&LayoutCreateInfo, VK_ALLOCATION_CALLBACKS, &m_PipelineLayout));
+	VERIFY_VK(GetNativeDevice().createPipelineLayout(&LayoutCreateInfo, VK_ALLOCATION_CALLBACKS, &PipelineLayout));
 }
 
 void VulkanImGuiRenderer::CreateRenderPass()
@@ -221,7 +221,7 @@ void VulkanImGuiRenderer::CreateRenderPass()
 	/// loaded rather than cleared, and both layouts are COLOR_ATTACHMENT_OPTIMAL to match what
 	/// ClearColorTexture() leaves behind and TransitionToPresent() expects.
 	vk::AttachmentDescription ColorAttachment;
-	ColorAttachment.setFormat(m_ColorFormat)
+	ColorAttachment.setFormat(ColorFormat)
 		.setSamples(vk::SampleCountFlagBits::e1)
 		.setLoadOp(vk::AttachmentLoadOp::eLoad)
 		.setStoreOp(vk::AttachmentStoreOp::eStore)
@@ -255,10 +255,10 @@ void VulkanImGuiRenderer::CreateRenderPass()
 		.setDependencyCount(1u)
 		.setPDependencies(&Dependency);
 
-	VERIFY_VK(GetNativeDevice().createRenderPass(&RenderPassCreateInfo, VK_ALLOCATION_CALLBACKS, &m_RenderPass));
+	VERIFY_VK(GetNativeDevice().createRenderPass(&RenderPassCreateInfo, VK_ALLOCATION_CALLBACKS, &RenderPassHandle));
 }
 
-bool VulkanImGuiRenderer::CreateFontResources(const RHIDevice& Device)
+bool VulkanImGuiRenderer::CreateFontResources(const RHIDevice& InDevice)
 {
 	ImGuiIO& IO = ImGui::GetIO();
 	assert(IO.Fonts);
@@ -290,9 +290,9 @@ bool VulkanImGuiRenderer::CreateFontResources(const RHIDevice& Device)
 		.SetBulkData(static_cast<size_t>(Width) * static_cast<size_t>(Height) * 4u, Pixels)
 		.SetName("ImGuiFontAtlas");
 
-	m_FontTexture = Device.CreateTexture(TextureDesc);
+	FontTexture = InDevice.CreateTexture(TextureDesc);
 
-	if (!m_FontTexture)
+	if (!FontTexture)
 	{
 		LOG_ERROR(LogVulkan, "ImGui: Failed to create the font atlas texture.");
 		return false;
@@ -309,21 +309,21 @@ bool VulkanImGuiRenderer::CreateFontResources(const RHIDevice& Device)
 		.SetCompareOp(ERHICompareFunc::Always)
 		.SetName("ImGuiFontSampler");
 
-	m_FontSampler = Device.CreateSampler(SamplerDesc);
+	FontSampler = InDevice.CreateSampler(SamplerDesc);
 
-	if (!m_FontSampler)
+	if (!FontSampler)
 	{
 		LOG_ERROR(LogVulkan, "ImGui: Failed to create the font atlas sampler.");
 		return false;
 	}
 
 	vk::ImageViewCreateInfo ViewCreateInfo;
-	ViewCreateInfo.setImage(static_cast<const VulkanTexture*>(m_FontTexture.get())->GetNative())
+	ViewCreateInfo.setImage(static_cast<const VulkanTexture*>(FontTexture.get())->GetNative())
 		.setViewType(vk::ImageViewType::e2D)
 		.setFormat(vk::Format::eR8G8B8A8Unorm)
 		.setComponents(vk::ComponentMapping())
 		.setSubresourceRange(vk::ImageSubresourceRange(vk::ImageAspectFlagBits::eColor, 0u, 1u, 0u, 1u));
-	VERIFY_VK(GetNativeDevice().createImageView(&ViewCreateInfo, VK_ALLOCATION_CALLBACKS, &m_FontImageView));
+	VERIFY_VK(GetNativeDevice().createImageView(&ViewCreateInfo, VK_ALLOCATION_CALLBACKS, &FontImageView));
 
 	/// The font atlas is the only resource the UI samples, so a single set is all that is needed.
 	const vk::DescriptorPoolSize PoolSizes[]
@@ -336,25 +336,25 @@ bool VulkanImGuiRenderer::CreateFontResources(const RHIDevice& Device)
 	PoolCreateInfo.setMaxSets(1u)
 		.setPoolSizeCount(static_cast<uint32_t>(std::size(PoolSizes)))
 		.setPPoolSizes(PoolSizes);
-	VERIFY_VK(GetNativeDevice().createDescriptorPool(&PoolCreateInfo, VK_ALLOCATION_CALLBACKS, &m_DescriptorPool));
+	VERIFY_VK(GetNativeDevice().createDescriptorPool(&PoolCreateInfo, VK_ALLOCATION_CALLBACKS, &DescriptorPool));
 
 	vk::DescriptorSetAllocateInfo AllocateInfo;
-	AllocateInfo.setDescriptorPool(m_DescriptorPool)
+	AllocateInfo.setDescriptorPool(DescriptorPool)
 		.setDescriptorSetCount(1u)
-		.setPSetLayouts(&m_DescriptorSetLayout);
-	VERIFY_VK(GetNativeDevice().allocateDescriptorSets(&AllocateInfo, &m_DescriptorSet));
+		.setPSetLayouts(&DescriptorSetLayout);
+	VERIFY_VK(GetNativeDevice().allocateDescriptorSets(&AllocateInfo, &DescriptorSet));
 
 	/// The image layout has to match the state the upload left the texture in:
 	/// ERHIResourceState::ShaderResource -> VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL.
 	const vk::DescriptorImageInfo ImageInfo(
-		static_cast<const VulkanSampler*>(m_FontSampler.get())->GetNative(),
-		m_FontImageView,
+		static_cast<const VulkanSampler*>(FontSampler.get())->GetNative(),
+		FontImageView,
 		vk::ImageLayout::eShaderReadOnlyOptimal);
 
 	const vk::WriteDescriptorSet Writes[]
 	{
-		vk::WriteDescriptorSet(m_DescriptorSet, 0u, 0u, 1u, vk::DescriptorType::eSampledImage, &ImageInfo, nullptr, nullptr),
-		vk::WriteDescriptorSet(m_DescriptorSet, 1u, 0u, 1u, vk::DescriptorType::eSampler, &ImageInfo, nullptr, nullptr)
+		vk::WriteDescriptorSet(DescriptorSet, 0u, 0u, 1u, vk::DescriptorType::eSampledImage, &ImageInfo, nullptr, nullptr),
+		vk::WriteDescriptorSet(DescriptorSet, 1u, 0u, 1u, vk::DescriptorType::eSampler, &ImageInfo, nullptr, nullptr)
 	};
 
 	GetNativeDevice().updateDescriptorSets(static_cast<uint32_t>(std::size(Writes)), Writes, 0u, nullptr);
@@ -364,26 +364,26 @@ bool VulkanImGuiRenderer::CreateFontResources(const RHIDevice& Device)
 
 void VulkanImGuiRenderer::DestroyFontResources()
 {
-	if (m_Device)
+	if (Device)
 	{
 		const vk::Device& NativeDevice = GetNativeDevice();
 
 		/// The descriptor set belongs to the pool, so throwing the pool away already frees it.
-		if (m_DescriptorPool)
+		if (DescriptorPool)
 		{
-			NativeDevice.destroy(m_DescriptorPool, VK_ALLOCATION_CALLBACKS);
-			m_DescriptorPool = nullptr;
+			NativeDevice.destroy(DescriptorPool, VK_ALLOCATION_CALLBACKS);
+			DescriptorPool = nullptr;
 		}
-		if (m_FontImageView)
+		if (FontImageView)
 		{
-			NativeDevice.destroy(m_FontImageView, VK_ALLOCATION_CALLBACKS);
-			m_FontImageView = nullptr;
+			NativeDevice.destroy(FontImageView, VK_ALLOCATION_CALLBACKS);
+			FontImageView = nullptr;
 		}
 	}
 
-	m_DescriptorSet = nullptr;
-	m_FontSampler.reset();
-	m_FontTexture.reset();
+	DescriptorSet = nullptr;
+	FontSampler.reset();
+	FontTexture.reset();
 }
 
 bool VulkanImGuiRenderer::CreatePipeline()
@@ -458,8 +458,8 @@ bool VulkanImGuiRenderer::CreatePipeline()
 
 	const vk::PipelineShaderStageCreateInfo ShaderStages[]
 	{
-		vk::PipelineShaderStageCreateInfo(vk::PipelineShaderStageCreateFlags(), vk::ShaderStageFlagBits::eVertex, m_VertexShaderModule, "main"),
-		vk::PipelineShaderStageCreateInfo(vk::PipelineShaderStageCreateFlags(), vk::ShaderStageFlagBits::eFragment, m_FragmentShaderModule, "main")
+		vk::PipelineShaderStageCreateInfo(vk::PipelineShaderStageCreateFlags(), vk::ShaderStageFlagBits::eVertex, VertexShaderModule, "main"),
+		vk::PipelineShaderStageCreateInfo(vk::PipelineShaderStageCreateFlags(), vk::ShaderStageFlagBits::eFragment, FragmentShaderModule, "main")
 	};
 
 	vk::GraphicsPipelineCreateInfo PipelineCreateInfo;
@@ -473,10 +473,10 @@ bool VulkanImGuiRenderer::CreatePipeline()
 		.setPDepthStencilState(&DepthStencilState)
 		.setPColorBlendState(&BlendState)
 		.setPDynamicState(&DynamicState)
-		.setLayout(m_PipelineLayout)
-		.setRenderPass(m_RenderPass);
+		.setLayout(PipelineLayout)
+		.setRenderPass(RenderPassHandle);
 
-	VERIFY_VK(GetNativeDevice().createGraphicsPipelines(nullptr, 1u, &PipelineCreateInfo, VK_ALLOCATION_CALLBACKS, &m_Pipeline));
+	VERIFY_VK(GetNativeDevice().createGraphicsPipelines(nullptr, 1u, &PipelineCreateInfo, VK_ALLOCATION_CALLBACKS, &Pipeline));
 
 	return true;
 }
@@ -486,8 +486,8 @@ const VulkanImGuiRenderer::BackBufferTarget& VulkanImGuiRenderer::GetOrCreateBac
 	const uint32_t Width = Texture->GetWidth();
 	const uint32_t Height = Texture->GetHeight();
 
-	auto It = m_BackBufferTargets.find(Texture);
-	if (It != m_BackBufferTargets.end())
+	auto It = BackBufferTargets.find(Texture);
+	if (It != BackBufferTargets.end())
 	{
 		if (It->second.Width == Width && It->second.Height == Height)
 		{
@@ -499,13 +499,13 @@ const VulkanImGuiRenderer::BackBufferTarget& VulkanImGuiRenderer::GetOrCreateBac
 		/// the old image may well be gone.
 		auto Cached = It->second;
 		DestroyBackBufferTarget(Cached);
-		m_BackBufferTargets.erase(It);
+		BackBufferTargets.erase(It);
 	}
 
 	vk::ImageViewCreateInfo ViewCreateInfo;
 	ViewCreateInfo.setImage(static_cast<const VulkanTexture*>(Texture)->GetNative())
 		.setViewType(vk::ImageViewType::e2D)
-		.setFormat(m_ColorFormat)
+		.setFormat(ColorFormat)
 		.setComponents(vk::ComponentMapping())
 		.setSubresourceRange(vk::ImageSubresourceRange(vk::ImageAspectFlagBits::eColor, 0u, 1u, 0u, 1u));
 
@@ -513,7 +513,7 @@ const VulkanImGuiRenderer::BackBufferTarget& VulkanImGuiRenderer::GetOrCreateBac
 	VERIFY_VK(GetNativeDevice().createImageView(&ViewCreateInfo, VK_ALLOCATION_CALLBACKS, &View));
 
 	vk::FramebufferCreateInfo FrameBufferCreateInfo;
-	FrameBufferCreateInfo.setRenderPass(m_RenderPass)
+	FrameBufferCreateInfo.setRenderPass(RenderPassHandle)
 		.setAttachmentCount(1u)
 		.setPAttachments(&View)
 		.setWidth(Width)
@@ -523,7 +523,7 @@ const VulkanImGuiRenderer::BackBufferTarget& VulkanImGuiRenderer::GetOrCreateBac
 	vk::Framebuffer FrameBuffer;
 	VERIFY_VK(GetNativeDevice().createFramebuffer(&FrameBufferCreateInfo, VK_ALLOCATION_CALLBACKS, &FrameBuffer));
 
-	return m_BackBufferTargets.emplace(Texture, BackBufferTarget{ View, FrameBuffer, Width, Height }).first->second;
+	return BackBufferTargets.emplace(Texture, BackBufferTarget{ View, FrameBuffer, Width, Height }).first->second;
 }
 
 void VulkanImGuiRenderer::DestroyBackBufferTarget(BackBufferTarget& Target)
@@ -541,20 +541,20 @@ void VulkanImGuiRenderer::DestroyBackBufferTarget(BackBufferTarget& Target)
 
 void VulkanImGuiRenderer::InvalidateBackBufferCache()
 {
-	if (!m_Device)
+	if (!Device)
 	{
 		return;
 	}
 
-	for (auto& [Texture, Target] : m_BackBufferTargets)
+	for (auto& [Texture, Target] : BackBufferTargets)
 	{
 		DestroyBackBufferTarget(Target);
 	}
 
-	m_BackBufferTargets.clear();
+	BackBufferTargets.clear();
 }
 
-bool VulkanImGuiRenderer::RebuildFontAtlas(const RHIDevice& Device)
+bool VulkanImGuiRenderer::RebuildFontAtlas(const RHIDevice& InDevice)
 {
 	if (!IsInitialized())
 	{
@@ -563,7 +563,7 @@ bool VulkanImGuiRenderer::RebuildFontAtlas(const RHIDevice& Device)
 
 	DestroyFontResources();
 
-	return CreateFontResources(Device);
+	return CreateFontResources(InDevice);
 }
 
 void VulkanImGuiRenderer::SetExternalTexture(uint64_t TextureId, const RHITexture* Texture)
@@ -573,8 +573,8 @@ void VulkanImGuiRenderer::SetExternalTexture(uint64_t TextureId, const RHITextur
 		return;
 	}
 
-	auto It = m_ExternalTextures.find(TextureId);
-	if (It != m_ExternalTextures.end() && It->second.Texture == Texture)
+	auto It = ExternalTextures.find(TextureId);
+	if (It != ExternalTextures.end() && It->second.Texture == Texture)
 	{
 		return;
 	}
@@ -586,7 +586,7 @@ void VulkanImGuiRenderer::SetExternalTexture(uint64_t TextureId, const RHITextur
 		return;
 	}
 
-	if (!m_ExternalDescriptorPool)
+	if (!ExternalDescriptorPool)
 	{
 		const vk::DescriptorPoolSize PoolSizes[]
 		{
@@ -598,10 +598,10 @@ void VulkanImGuiRenderer::SetExternalTexture(uint64_t TextureId, const RHITextur
 		PoolCreateInfo.setMaxSets(8u)
 			.setPoolSizeCount(static_cast<uint32_t>(std::size(PoolSizes)))
 			.setPPoolSizes(PoolSizes);
-		VERIFY_VK(NativeDevice.createDescriptorPool(&PoolCreateInfo, VK_ALLOCATION_CALLBACKS, &m_ExternalDescriptorPool));
+		VERIFY_VK(NativeDevice.createDescriptorPool(&PoolCreateInfo, VK_ALLOCATION_CALLBACKS, &ExternalDescriptorPool));
 	}
 
-	if (!m_ExternalSampler)
+	if (!ExternalSampler)
 	{
 		RHISamplerDesc SamplerDesc;
 		SamplerDesc.SetMinMagFilter(ERHIFilter::Linear)
@@ -611,21 +611,21 @@ void VulkanImGuiRenderer::SetExternalTexture(uint64_t TextureId, const RHITextur
 			.SetAddressModeW(ERHISamplerAddressMode::ClampToEdge)
 			.SetCompareOp(ERHICompareFunc::Always)
 			.SetName("ImGuiExternalSampler");
-		m_ExternalSampler = m_Device->CreateSampler(SamplerDesc);
-		if (!m_ExternalSampler)
+		ExternalSampler = Device->CreateSampler(SamplerDesc);
+		if (!ExternalSampler)
 		{
 			return;
 		}
 	}
 
-	if (It == m_ExternalTextures.end())
+	if (It == ExternalTextures.end())
 	{
-		It = m_ExternalTextures.emplace(TextureId, ExternalTexture{}).first;
+		It = ExternalTextures.emplace(TextureId, ExternalTexture{}).first;
 
 		vk::DescriptorSetAllocateInfo AllocateInfo;
-		AllocateInfo.setDescriptorPool(m_ExternalDescriptorPool)
+		AllocateInfo.setDescriptorPool(ExternalDescriptorPool)
 			.setDescriptorSetCount(1u)
-			.setPSetLayouts(&m_DescriptorSetLayout);
+			.setPSetLayouts(&DescriptorSetLayout);
 		VERIFY_VK(NativeDevice.allocateDescriptorSets(&AllocateInfo, &It->second.DescriptorSet));
 	}
 	else if (It->second.View)
@@ -648,7 +648,7 @@ void VulkanImGuiRenderer::SetExternalTexture(uint64_t TextureId, const RHITextur
 	It->second.Texture = Texture;
 	It->second.Format = Format;
 
-	const vk::Sampler Sampler = static_cast<const VulkanSampler*>(m_ExternalSampler.get())->GetNative();
+	const vk::Sampler Sampler = static_cast<const VulkanSampler*>(ExternalSampler.get())->GetNative();
 	const vk::DescriptorImageInfo ImageInfo(Sampler, It->second.View, vk::ImageLayout::eShaderReadOnlyOptimal);
 	const vk::WriteDescriptorSet Writes[]
 	{
@@ -679,7 +679,7 @@ void VulkanImGuiRenderer::ResizeBuffer(
 		.SetAccessFlags(ERHIDeviceAccessFlags::GpuReadCpuWrite)
 		.SetName(DebugName);
 
-	Buffer = m_Device->CreateBuffer(Desc);
+	Buffer = Device->CreateBuffer(Desc);
 }
 
 void VulkanImGuiRenderer::RenderDrawData(RHICommandBuffer* CommandBuffer, const RHITexture* BackBuffer)
@@ -698,18 +698,18 @@ void VulkanImGuiRenderer::RenderDrawData(RHICommandBuffer* CommandBuffer, const 
 	const size_t VertexBytes = static_cast<size_t>(DrawData->TotalVtxCount) * sizeof(ImDrawVert);
 	const size_t IndexBytes = static_cast<size_t>(DrawData->TotalIdxCount) * sizeof(ImDrawIdx);
 
-	ResizeBuffer(m_VertexBuffer, m_VertexBufferBytes, VertexBytes, ERHIBufferUsageFlags::VertexBuffer, "ImGuiVertexBuffer");
-	ResizeBuffer(m_IndexBuffer, m_IndexBufferBytes, IndexBytes, ERHIBufferUsageFlags::IndexBuffer, "ImGuiIndexBuffer");
+	ResizeBuffer(VertexBuffer, VertexBufferBytes, VertexBytes, ERHIBufferUsageFlags::VertexBuffer, "ImGuiVertexBuffer");
+	ResizeBuffer(IndexBuffer, IndexBufferBytes, IndexBytes, ERHIBufferUsageFlags::IndexBuffer, "ImGuiIndexBuffer");
 
-	if (!m_VertexBuffer || !m_IndexBuffer)
+	if (!VertexBuffer || !IndexBuffer)
 	{
 		return;
 	}
 
 	/// Map each buffer once and stream every command list into it back to back. The memory is host
 	/// coherent, so no flush is needed (and FlushMappedRange() asserts on coherent memory).
-	auto VertexData = static_cast<uint8_t*>(m_VertexBuffer->Map(ERHIMapMode::WriteOnly));
-	auto IndexData = static_cast<uint8_t*>(m_IndexBuffer->Map(ERHIMapMode::WriteOnly));
+	auto VertexData = static_cast<uint8_t*>(VertexBuffer->Map(ERHIMapMode::WriteOnly));
+	auto IndexData = static_cast<uint8_t*>(IndexBuffer->Map(ERHIMapMode::WriteOnly));
 	assert(VertexData && IndexData);
 
 	size_t VertexWriteOffset = 0ull;
@@ -728,8 +728,8 @@ void VulkanImGuiRenderer::RenderDrawData(RHICommandBuffer* CommandBuffer, const 
 		IndexWriteOffset += ListIndexBytes;
 	}
 
-	m_VertexBuffer->Unmap();
-	m_IndexBuffer->Unmap();
+	VertexBuffer->Unmap();
+	IndexBuffer->Unmap();
 
 	const BackBufferTarget& Target = GetOrCreateBackBufferTarget(BackBuffer);
 
@@ -739,21 +739,21 @@ void VulkanImGuiRenderer::RenderDrawData(RHICommandBuffer* CommandBuffer, const 
 	auto& Command = VulkanCommand->GetNative();
 
 	vk::RenderPassBeginInfo BeginInfo;
-	BeginInfo.setRenderPass(m_RenderPass)
+	BeginInfo.setRenderPass(RenderPassHandle)
 		.setFramebuffer(Target.FrameBuffer)
 		.setRenderArea(vk::Rect2D(vk::Offset2D(0, 0), vk::Extent2D(Width, Height)));
 
 	Command.beginRenderPass(&BeginInfo, vk::SubpassContents::eInline);
 
-	Command.bindPipeline(vk::PipelineBindPoint::eGraphics, m_Pipeline);
-	Command.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, m_PipelineLayout, 0u, 1u, &m_DescriptorSet, 0u, nullptr);
-	vk::DescriptorSet BoundDescriptorSet = m_DescriptorSet;
+	Command.bindPipeline(vk::PipelineBindPoint::eGraphics, Pipeline);
+	Command.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, PipelineLayout, 0u, 1u, &DescriptorSet, 0u, nullptr);
+	vk::DescriptorSet BoundDescriptorSet = DescriptorSet;
 
-	const vk::Buffer NativeVertexBuffer = static_cast<const VulkanBuffer*>(m_VertexBuffer.get())->GetNative();
+	const vk::Buffer NativeVertexBuffer = static_cast<const VulkanBuffer*>(VertexBuffer.get())->GetNative();
 	const vk::DeviceSize VertexBufferOffset = 0ull;
 	Command.bindVertexBuffers(0u, 1u, &NativeVertexBuffer, &VertexBufferOffset);
 	Command.bindIndexBuffer(
-		static_cast<const VulkanBuffer*>(m_IndexBuffer.get())->GetNative(), 0ull,
+		static_cast<const VulkanBuffer*>(IndexBuffer.get())->GetNative(), 0ull,
 		sizeof(ImDrawIdx) == sizeof(uint16_t) ? vk::IndexType::eUint16 : vk::IndexType::eUint32);
 
 	/// The framebuffer carries device pixels, so this is the physical rectangle: the vertices below
@@ -769,7 +769,7 @@ void VulkanImGuiRenderer::RenderDrawData(RHICommandBuffer* CommandBuffer, const 
 		1.0f / DrawData->DisplaySize.x,
 		1.0f / DrawData->DisplaySize.y
 	};
-	Command.pushConstants(m_PipelineLayout, vk::ShaderStageFlagBits::eVertex, 0u, sizeof(InverseDisplaySize), InverseDisplaySize);
+	Command.pushConstants(PipelineLayout, vk::ShaderStageFlagBits::eVertex, 0u, sizeof(InverseDisplaySize), InverseDisplaySize);
 
 	/// ClipRect comes to us in that same logical space while the scissor below wants device pixels.
 	/// A scale of zero can only mean nobody set it, and is treated as 1:1 like ImGui itself does.
@@ -795,11 +795,11 @@ void VulkanImGuiRenderer::RenderDrawData(RHICommandBuffer* CommandBuffer, const 
 				? 0ull
 				: static_cast<uint64_t>(DrawCmd.TexRef._TexID);
 
-			vk::DescriptorSet UsedDescriptorSet = m_DescriptorSet;
+			vk::DescriptorSet UsedDescriptorSet = DescriptorSet;
 			if (TextureId != 0u)
 			{
-				auto ExternalIt = m_ExternalTextures.find(TextureId);
-				if (ExternalIt != m_ExternalTextures.end())
+				auto ExternalIt = ExternalTextures.find(TextureId);
+				if (ExternalIt != ExternalTextures.end())
 				{
 					UsedDescriptorSet = ExternalIt->second.DescriptorSet;
 				}
@@ -809,7 +809,7 @@ void VulkanImGuiRenderer::RenderDrawData(RHICommandBuffer* CommandBuffer, const 
 			{
 				Command.bindDescriptorSets(
 					vk::PipelineBindPoint::eGraphics,
-					m_PipelineLayout,
+					PipelineLayout,
 					0u,
 					1u,
 					&UsedDescriptorSet,

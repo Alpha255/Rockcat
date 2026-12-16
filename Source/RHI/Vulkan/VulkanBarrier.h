@@ -18,16 +18,16 @@ public:
 
 	void Submit(class VulkanCommandBuffer* CommandBuffer);
 private:
-	std::vector<vk::MemoryBarrier> m_MemoryBarriers;
-	std::vector<vk::ImageMemoryBarrier> m_ImageMemoryBarriers;
-	std::vector<vk::BufferMemoryBarrier> m_BufferMemoryBarriers;
+	std::vector<vk::MemoryBarrier> MemoryBarriers;
+	std::vector<vk::ImageMemoryBarrier> ImageMemoryBarriers;
+	std::vector<vk::BufferMemoryBarrier> BufferMemoryBarriers;
 
-	std::vector<vk::MemoryBarrier2> m_MemoryBarriers2;
-	std::vector<vk::ImageMemoryBarrier2> m_ImageMemoryBarriers2;
-	std::vector<vk::BufferMemoryBarrier2> m_BufferMemoryBarriers2;
+	std::vector<vk::MemoryBarrier2> MemoryBarriers2;
+	std::vector<vk::ImageMemoryBarrier2> ImageMemoryBarriers2;
+	std::vector<vk::BufferMemoryBarrier2> BufferMemoryBarriers2;
 
-	vk::PipelineStageFlags m_SrcPipelineStageFlags;
-	vk::PipelineStageFlags m_DstPipelineStageFlags;
+	vk::PipelineStageFlags SrcPipelineStageFlags;
+	vk::PipelineStageFlags DstPipelineStageFlags;
 
-	bool m_UseBarrier2 = false;
+	bool UseBarrier2 = false;
 };

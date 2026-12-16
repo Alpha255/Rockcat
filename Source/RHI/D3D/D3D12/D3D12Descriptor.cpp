@@ -10,7 +10,7 @@ static constexpr uint32_t DescriptorHeapLimits[] =
 };
 
 D3D12DescriptorHeap::D3D12DescriptorHeap(const D3D12Device& Device, const D3D12_DESCRIPTOR_HEAP_DESC& DescriptorHeapDesc, const uint32_t DescriptorSize)
-	: m_DescriptorSize(DescriptorSize)
+	: DescriptorSize(DescriptorSize)
 {
 	assert(DescriptorHeapDesc.Type < D3D12_DESCRIPTOR_HEAP_TYPE_NUM_TYPES);
 
@@ -23,25 +23,25 @@ D3D12DescriptorHeap::D3D12DescriptorHeap(const D3D12Device& Device, const D3D12_
 
 	VERIFY_D3D(Device->CreateDescriptorHeap(&DescriptorHeapDesc, IID_PPV_ARGS(Reference())));
 
-	m_CpuHandleStart = GetNative()->GetCPUDescriptorHandleForHeapStart();
+	CpuHandleStart = GetNative()->GetCPUDescriptorHandleForHeapStart();
 	if (DescriptorHeapDesc.Flags & D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE)
 	{
-		m_GpuHandleStart = GetNative()->GetGPUDescriptorHandleForHeapStart();
+		GpuHandleStart = GetNative()->GetGPUDescriptorHandleForHeapStart();
 	}
 
-	m_FreeRanges.push_back(FreeRange{ m_CpuHandleStart.ptr, m_CpuHandleStart.ptr + DescriptorHeapDesc.NumDescriptors * m_DescriptorSize });
+	FreeRanges.push_back(FreeRange{ CpuHandleStart.ptr, CpuHandleStart.ptr + DescriptorHeapDesc.NumDescriptors * this->DescriptorSize });
 }
 
 D3D12DescriptorHeap::HeapOffset D3D12DescriptorHeap::Allocate()
 {
-	auto& Range = m_FreeRanges.front();
+	auto& Range = FreeRanges.front();
 
 	HeapOffset Ret = Range.Start;
-	Range.Start += m_DescriptorSize;
+	Range.Start += DescriptorSize;
 
 	if (Range.Start == Range.End)
 	{
-		m_FreeRanges.pop_front();
+		FreeRanges.pop_front();
 	}
 
 	return Ret;
@@ -49,18 +49,18 @@ D3D12DescriptorHeap::HeapOffset D3D12DescriptorHeap::Allocate()
 
 void D3D12DescriptorHeap::Free(const D3D12_CPU_DESCRIPTOR_HANDLE& CpuDescriptorHandle)
 {
-	for (auto FreeRangeIt = m_FreeRanges.begin(); FreeRangeIt != m_FreeRanges.end(); ++FreeRangeIt)
+	for (auto FreeRangeIt = FreeRanges.begin(); FreeRangeIt != FreeRanges.end(); ++FreeRangeIt)
 	{
 		assert(FreeRangeIt->Start < FreeRangeIt->End);
 
-		if (FreeRangeIt->Start == CpuDescriptorHandle.ptr + m_DescriptorSize)
+		if (FreeRangeIt->Start == CpuDescriptorHandle.ptr + DescriptorSize)
 		{
 			FreeRangeIt->Start = CpuDescriptorHandle.ptr;
 			break;
 		}
 		else if (FreeRangeIt->End == CpuDescriptorHandle.ptr)
 		{
-			FreeRangeIt->End += m_DescriptorSize;
+			FreeRangeIt->End += DescriptorSize;
 			break;
 		}
 		else
@@ -68,7 +68,7 @@ void D3D12DescriptorHeap::Free(const D3D12_CPU_DESCRIPTOR_HANDLE& CpuDescriptorH
 			assert(FreeRangeIt->End < CpuDescriptorHandle.ptr || FreeRangeIt->Start > CpuDescriptorHandle.ptr);
 			if (FreeRangeIt->Start > CpuDescriptorHandle.ptr)
 			{
-				m_FreeRanges.push_back(FreeRange{ CpuDescriptorHandle.ptr, CpuDescriptorHandle.ptr + m_DescriptorSize});
+				FreeRanges.push_back(FreeRange{ CpuDescriptorHandle.ptr, CpuDescriptorHandle.ptr + DescriptorSize});
 				break;
 			}
 		}
@@ -78,11 +78,11 @@ void D3D12DescriptorHeap::Free(const D3D12_CPU_DESCRIPTOR_HANDLE& CpuDescriptorH
 }
 
 D3D12DescriptorAllocator::D3D12DescriptorAllocator(const D3D12Device& Device, D3D12_DESCRIPTOR_HEAP_TYPE DescriptorHeapType)
-	: m_Device(Device)
+	: Device(Device)
 {
-	m_DescriptorSize = Device->GetDescriptorHandleIncrementSize(DescriptorHeapType);
+	DescriptorSize = Device->GetDescriptorHandleIncrementSize(DescriptorHeapType);
 
-	m_Description = D3D12_DESCRIPTOR_HEAP_DESC
+	Description = D3D12_DESCRIPTOR_HEAP_DESC
 	{
 		DescriptorHeapType,
 		DescriptorHeapLimits[DescriptorHeapType],
@@ -93,25 +93,25 @@ D3D12DescriptorAllocator::D3D12DescriptorAllocator(const D3D12Device& Device, D3
 
 D3D12DescriptorHandle D3D12DescriptorAllocator::Allocate()
 {
-	if (m_FreeHeaps.empty())
+	if (FreeHeaps.empty())
 	{
-		m_Heaps.push_back(std::make_unique<D3D12DescriptorHeap>(m_Device, m_Description, m_DescriptorSize));
-		m_FreeHeaps.push_back(static_cast<D3D12DescriptorHeap::HeapIndex>(m_Heaps.size() - 1u));
+		Heaps.push_back(std::make_unique<D3D12DescriptorHeap>(Device, Description, DescriptorSize));
+		FreeHeaps.push_back(static_cast<D3D12DescriptorHeap::HeapIndex>(Heaps.size() - 1u));
 	}
-	assert(!m_FreeHeaps.empty());
+	assert(!FreeHeaps.empty());
 
 	D3D12DescriptorHandle Ret
 	{
-		m_FreeHeaps.front()
+		FreeHeaps.front()
 	};
 
-	auto Heap = m_Heaps[Ret.Index].get();
+	auto Heap = Heaps[Ret.Index].get();
 	assert(Heap && !Heap->IsFull());
 	Ret.Handle.ptr = Heap->Allocate();
 
 	if (Heap->IsFull())
 	{
-		m_FreeHeaps.pop_front();
+		FreeHeaps.pop_front();
 	}
 
 	return Ret;
@@ -119,6 +119,6 @@ D3D12DescriptorHandle D3D12DescriptorAllocator::Allocate()
 
 void D3D12DescriptorAllocator::Free(const D3D12DescriptorHandle& DescriptorHandle)
 {
-	assert(DescriptorHandle.Index < m_Heaps.size());
-	m_Heaps[DescriptorHandle.Index]->Free(DescriptorHandle.Handle);
+	assert(DescriptorHandle.Index < Heaps.size());
+	Heaps[DescriptorHandle.Index]->Free(DescriptorHandle.Handle);
 }

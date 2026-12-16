@@ -8,80 +8,80 @@ class Name
 public:
 	Name() = default;
 
-	Name(const char* Value)
-		: m_ValueView(Value)
+	Name(const char* InValue)
+		: ValueView(InValue)
 	{
 	}
 
-	Name(std::string_view Value)
-		: m_ValueView(Value)
+	Name(std::string_view InValue)
+		: ValueView(InValue)
 	{
 	}
 
-	Name(const string& Value)
-		: m_Value(Value)
-		, m_ValueView(m_Value)
+	Name(const string& InValue)
+		: Value(InValue)
+		, ValueView(this->Value)
 	{
 	}
 
-	Name(string&& Value) noexcept
-		: m_Value(std::move(Value))
-		, m_ValueView(m_Value)
+	Name(string&& InValue) noexcept
+		: Value(std::move(InValue))
+		, ValueView(this->Value)
 	{
 	}
 
 	Name(const Name& Other)
-		: m_Value(Other.m_Value)
-		, m_ValueView(Other.m_ValueView)
+		: Value(Other.Value)
+		, ValueView(Other.ValueView)
 	{
 	}
 
 	Name(Name&& Other) noexcept
-		: m_Value(std::move(Other.m_Value))
-		, m_ValueView(std::move(Other.m_ValueView))
+		: Value(std::move(Other.Value))
+		, ValueView(std::move(Other.ValueView))
 	{
 	}
 
 	bool operator==(const Name& Other) const
 	{
-		return _stricmp(m_ValueView.data(), Other.m_ValueView.data()) == 0;
+		return _stricmp(ValueView.data(), Other.ValueView.data()) == 0;
 	}
 
 	inline bool operator!=(const Name& Other) const
 	{
-		return _stricmp(m_ValueView.data(), Other.m_ValueView.data()) != 0;
+		return _stricmp(ValueView.data(), Other.ValueView.data()) != 0;
 	}
 
 	inline Name& operator=(const Name& Other)
 	{
-		m_Value = Other.m_Value;
-		m_ValueView = Other.m_ValueView;
+		Value = Other.Value;
+		ValueView = Other.ValueView;
 		return *this;
 	}
 
 	inline Name& operator=(Name&& Other) noexcept
 	{
-		m_Value = std::move(Other.m_Value);
-		m_ValueView = std::move(Other.m_ValueView);
+		Value = std::move(Other.Value);
+		ValueView = std::move(Other.ValueView);
 		return *this;
 	}
 
-	inline std::string_view Get() const { return m_ValueView; }
+	inline std::string_view Get() const { return ValueView; }
 
-	inline void Set(std::string_view Value) { m_ValueView = Value; }
+	inline void Set(std::string_view InValue) { ValueView = InValue; }
 
-	inline void Set(const char* Value) { m_ValueView = Value; }
+	inline void Set(const char* InValue) { ValueView = InValue; }
 
-	inline void Set(const string& Value) 
+	inline void Set(const string& InValue) 
 	{
-		m_Value = Value;
-		m_ValueView = m_Value;
+		this->Value = InValue;
+		ValueView = this->Value;
 	}
 
-	inline void Set(string&& Value) 
+	inline void Set(string&& InValue) 
 	{
-		m_Value = std::move(Value);
-		m_ValueView = m_Value;
+		this->Value = std::move(InValue);
+		ValueView = this->Value;
 	}
 
 	template<class Archive>
@@ -89,22 +89,22 @@ public:
 	{
 		if constexpr (Archive::is_saving::value)
 		{
-			if (m_Value.empty())
+			if (Value.empty())
 			{
-				m_Value = std::move(string(m_ValueView));
+				Value = std::move(string(ValueView));
 			}
 		}
 
 		Ar(
-			CEREAL_NVP(m_Value)
+			CEREAL_NVP(Value)
 		);
 
-		m_ValueView = m_Value;
+		ValueView = Value;
 	}
 
 private:
-	string m_Value;
-	std::string_view m_ValueView;
+	string Value;
+	std::string_view ValueView;
 };
 
 namespace std

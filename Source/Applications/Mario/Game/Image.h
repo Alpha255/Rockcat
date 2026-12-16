@@ -20,45 +20,45 @@ public:
 
 	void Create(const char *pFileName);
 
-	inline uint32_t Width() const 
+	inline uint32_t GetWidth() const 
 	{
-		assert(m_Width);
-		return m_Width;
+		assert(Width);
+		return Width;
 	}
 
-	inline uint32_t Height() const
+	inline uint32_t GetHeight() const
 	{
-		assert(m_Height);
-		return m_Height;
+		assert(Height);
+		return Height;
 	}
 
 	inline const byte *Data() const
 	{
-		assert(eBmp == m_ImageType && m_pData);
-		return m_pData.get();
+		assert(eBmp == ImageType && pData);
+		return pData.get();
 	}
 
-	inline const LPBITMAPINFO BitmapInfo() const
+	inline const LPBITMAPINFO GetBitmapInfo() const
 	{
-		assert(eBmp == m_ImageType);
-		return (LPBITMAPINFO)m_BitmapInfo.get();
+		assert(eBmp == ImageType);
+		return (LPBITMAPINFO)BitmapInfo.get();
 	}
 
 	inline const D3DShaderResourceView &GetShaderResourceView() const
 	{
-		assert(eDds == m_ImageType);
-		return m_ShaderResourceView;
+		assert(eDds == ImageType);
+		return ShaderResourceView;
 	}
 protected:
 	void CreateAsBmp(const char *pFilePath);
 	void CreateAsDds(const char *pFileName);
 private:
-	uint32_t m_Width = 0U;
-	uint32_t m_Height = 0U;
-	eType m_ImageType = eTypeCount;
+	uint32_t Width = 0U;
+	uint32_t Height = 0U;
+	eType ImageType = eTypeCount;
 
-	std::shared_ptr<byte> m_pData = nullptr;
-	std::shared_ptr<BITMAPINFO> m_BitmapInfo = nullptr;
+	std::shared_ptr<byte> pData = nullptr;
+	std::shared_ptr<BITMAPINFO> BitmapInfo = nullptr;
 
-	D3DShaderResourceView m_ShaderResourceView;
+	D3DShaderResourceView ShaderResourceView;
 };

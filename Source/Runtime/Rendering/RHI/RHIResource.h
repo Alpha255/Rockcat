@@ -135,57 +135,57 @@ public:
 	RHIObject() = default;
 
 	explicit RHIObject(Type* Handle)
-		: m_Handle(Handle)
+		: Handle(Handle)
 	{
 	}
 
 	RHIObject(const RHIObject& Other)
-		: m_Handle(Other.m_Handle)
+		: Handle(Other.Handle)
 	{
 	}
 
 	RHIObject(RHIObject&& Other)
-		: m_Handle(Other.m_Handle)
+		: Handle(Other.Handle)
 	{
-		std::exchange(Other.m_Handle, {});
+		std::exchange(Other.Handle, {});
 	}
 
 	RHIObject& operator=(const RHIObject& Other)
 	{
-		if (m_Handle != Other.m_Handle)
+		if (Handle != Other.Handle)
 		{
-			m_Handle = Other.m_Handle;
+			Handle = Other.Handle;
 		}
 		return *this;
 	}
 
 	RHIObject& operator=(RHIObject&& Other)
 	{
-		if (m_Handle != Other.m_Handle)
+		if (Handle != Other.Handle)
 		{
-			m_Handle = std::exchange(Other.m_Handle, {});
+			Handle = std::exchange(Other.Handle, {});
 		}
 		return *this;
 	}
 
 	bool operator()() const { return IsValid(); }
 
-	virtual ~RHIObject() { std::exchange(m_Handle, {}); }
+	virtual ~RHIObject() { std::exchange(Handle, {}); }
 
-	inline T** Reference() { return &m_Handle; }
-	inline const T** Reference() const { return &m_Handle; }
+	inline T** Reference() { return &Handle; }
+	inline const T** Reference() const { return &Handle; }
 
-	inline T* Get() { assert(m_Handle); return m_Handle; }
-	inline const T* const Get() const { assert(m_Handle); return m_Handle;}
+	inline T* Get() { assert(Handle); return Handle; }
+	inline const T* const Get() const { assert(Handle); return Handle;}
 
-	inline T* operator->() { assert(m_Handle); return m_Handle; }
-	inline T* operator->() const { assert(m_Handle); return m_Handle; }
+	inline T* operator->() { assert(Handle); return Handle; }
+	inline T* operator->() const { assert(Handle); return Handle; }
 
-	inline const bool IsValid() const { return m_Handle != nullptr; }
+	inline const bool IsValid() const { return Handle != nullptr; }
 
-	inline intptr_t ToIntPtr() const { return reinterpret_cast<intptr_t>(m_Handle); }
+	inline intptr_t ToIntPtr() const { return reinterpret_cast<intptr_t>(Handle); }
 protected:
-	T* m_Handle = nullptr;
+	T* Handle = nullptr;
 };
 
 class RHIResource
@@ -195,19 +195,19 @@ public:
 	virtual ~RHIResource() = default;
 
 	RHIResource(const Name& DebugName)
-		: m_DebugName(DebugName)
+		: DebugName(DebugName)
 	{
 	}
 
 	RHIResource(Name&& DebugName)
-		: m_DebugName(std::move(DebugName))
+		: DebugName(std::move(DebugName))
 	{
 	}
 
-	virtual void SetDebugName(Name&& DebugName) { m_DebugName = std::move(DebugName); }
-	inline const Name& GetDebugName() const { return m_DebugName; }
+	virtual void SetDebugName(Name&& InName) { this->DebugName = std::move(InName); }
+	inline const Name& GetDebugName() const { return DebugName; }
 private:
-	Name m_DebugName;
+	Name DebugName;
 };
 
 class RHIRenderResource

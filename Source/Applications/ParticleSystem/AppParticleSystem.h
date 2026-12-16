@@ -15,5 +15,5 @@ public:
 	virtual void UpdateScene(float elapseTime, float totalTime);
 protected:
 private:
-	ParticleSystem m_ParticleSystem;
+	ParticleSystem ParticleSystemInstance;
 };

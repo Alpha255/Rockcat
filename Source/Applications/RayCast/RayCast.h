@@ -39,18 +39,18 @@ protected:
 	bool IsIntersectRayAxisAlignedBox(const Math::XMVECTOR &vOrigin, const Math::XMVECTOR &vDir, float &min);
 	bool IsIntersectRayTriangle(const Math::XMVECTOR &vOrigin, const Math::XMVECTOR &vDir, const Vec3 &v0, const Vec3 &v1, const Vec3 &v2, float &min);
 private:
-	D3DVertexShader m_VertexShader;
-	D3DPixelShader m_PixelShader;
+	D3DVertexShader VertexShader;
+	D3DPixelShader PixelShader;
 
-	D3DBuffer m_VertexBuffer;
-	D3DBuffer m_IndexBuffer;
-	D3DBuffer m_ConstantBuffer;
+	D3DBuffer VertexBuffer;
+	D3DBuffer IndexBuffer;
+	D3DBuffer ConstantBuffer;
 
-	D3DInputLayout m_VertexLayout;
+	D3DInputLayout VertexLayout;
 
-	std::vector<Vertex> m_Verties;
-	std::vector<uint32_t> m_Indices;
-	AxisAlignedBox m_MeshBox;
+	std::vector<Vertex> Verties;
+	std::vector<uint32_t> Indices;
+	AxisAlignedBox MeshBox;
 
-	uint32_t m_PickedTriangleIndex = UINT_MAX;
+	uint32_t PickedTriangleIndex = UINT_MAX;
 };

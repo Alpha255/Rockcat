@@ -30,7 +30,7 @@ public:
 	inline RShaderResourceView GetShaderResourceView(eBufferType type) const
 	{
 		assert(type < eBufferTypeCount);
-		return m_ShaderResourceViews[type];
+		return ShaderResourceViews[type];
 	}
 protected:
 	struct ConstantBufferPS
@@ -38,18 +38,18 @@ protected:
 		Vec4 Perspective;
 	};
 private:
-	std::array<RShaderResourceView, eBufferTypeCount> m_ShaderResourceViews;
+	std::array<RShaderResourceView, eBufferTypeCount> ShaderResourceViews;
 
-	RRenderTargetView m_SurfaceColorSpecIntensity;
-	RRenderTargetView m_SurfaceNormal;
-	RRenderTargetView m_SurfaceSpecPower;
+	RRenderTargetView SurfaceColorSpecIntensity;
+	RRenderTargetView SurfaceNormal;
+	RRenderTargetView SurfaceSpecPower;
 
-	RDepthStencilView m_SurfaceDepthStencil;
-	RDepthStencilView m_SurfaceDepthStencilReadonly;
+	RDepthStencilView SurfaceDepthStencil;
+	RDepthStencilView SurfaceDepthStencilReadonly;
 
-	RDepthStencilState m_DepthStencilState;
-	RBuffer m_CBufferPS;
+	RDepthStencilState DepthStencilState;
+	RBuffer CBufferPS;
 
-	RVertexShader m_VertexShader;
-	RPixelShader m_PixelShader;
+	RVertexShader VertexShader;
+	RPixelShader PixelShader;
 };

@@ -135,16 +135,16 @@ RenderTest::~RenderTest() = default;
 
 RHIDevice& RenderTest::GetRenderDevice() const
 {
-	assert(m_RenderDevice);
-	return *m_RenderDevice;
+	assert(RenderDevice);
+	return *RenderDevice;
 }
 
 void RenderTest::Initialize()
 {
 	Application::Initialize();
 
-	m_Window = GetMainWindow();
-	if (!m_Window)
+	MainWindow = GetMainWindow();
+	if (!MainWindow)
 	{
 		LOG_ERROR(LogDefault, "RenderTest: failed to create the main window, rendering stays disabled.");
 		return;
@@ -184,13 +184,13 @@ void RenderTest::Initialize()
 
 	TaskD->Wait();
 
-	//m_Scene = Scene::Load(Paths::ScenePath() / "RenderTest.json");
+	//ScenePtr = Scene::Load(Paths::ScenePath() / "RenderTest.json");
 
-	//m_Scene->AddEntity(EntityID::NullIndex, "entity0");
-	//m_Scene->AddEntity(EntityID::NullIndex, "entity1");
+	//ScenePtr->AddEntity(EntityID::NullIndex, "entity0");
+	//ScenePtr->AddEntity(EntityID::NullIndex, "entity1");
 
-	//auto Entity0 = m_Scene->GetEntity("entity0");
-	//auto Entity1 = m_Scene->GetEntity("entity1");
+	//auto Entity0 = ScenePtr->GetEntity("entity0");
+	//auto Entity1 = ScenePtr->GetEntity("entity1");
 
 	//auto Trans0 = Entity0->AddComponent<TransformComponent>();
 	//auto Trans1 = Entity1->AddComponent<TransformComponent>();
@@ -198,55 +198,55 @@ void RenderTest::Initialize()
 	//Trans0->SetTranslation(1, 1, 1);
 	//Trans1->SetTranslation(2, 2, 2);
 
-	//m_Scene->Save(true);
+	//ScenePtr->Save(true);
 
-	//m_Scene->AddView<PlanarSceneView>();
-	//m_View = std::make_shared<PlanarView>();
-	//m_View->SetCamera(&m_Scene->GetMainCamera());
-	//m_View->SetViewport(RHIViewport(m_Window->GetWidth(), m_Window->GetHeight()));
-	//m_View->SetScissorRect(RHIScissorRect(m_Window->GetWidth(), m_Window->GetHeight()));
+	//ScenePtr->AddView<PlanarSceneView>();
+	//View = std::make_shared<PlanarView>();
+	//View->SetCamera(&ScenePtr->GetMainCamera());
+	//View->SetViewport(RHIViewport(MainWindow->GetWidth(), MainWindow->GetHeight()));
+	//View->SetScissorRect(RHIScissorRect(MainWindow->GetWidth(), MainWindow->GetHeight()));
 
-	//m_RenderGraph = RenderGraph::Create(GetRenderSettings(), *m_View);
+	//RenderGraph = RenderGraph::Create(GetRenderSettings(), *View);
 
-	m_RenderDevice = std::make_unique<VulkanDevice>();
-	m_ViewportClient = std::make_unique<RHIViewportClient>(*m_RenderDevice, *m_Window, GraphicsSettings{});
-	m_SceneViewport = std::make_shared<VulkanSceneViewport>(*static_cast<VulkanDevice*>(m_RenderDevice.get()));
+	RenderDevice = std::make_unique<VulkanDevice>();
+	ViewportClient = std::make_unique<RHIViewportClient>(*RenderDevice, *MainWindow, GraphicsSettings{});
+	SceneViewport = std::make_shared<VulkanSceneViewport>(*static_cast<VulkanDevice*>(RenderDevice.get()));
 
 	InitializeImGui();
 }
 
 void RenderTest::InitializeImGui()
 {
-	if (!m_Window || !m_ViewportClient || !m_ViewportClient->GetSwapchain())
+	if (!MainWindow || !ViewportClient || !ViewportClient->GetSwapchain())
 	{
 		LOG_ERROR(LogDefault, "RenderTest: no window or swapchain, the editor UI stays disabled.");
 		return;
 	}
 
-	auto Swapchain = static_cast<const VulkanSwapchain*>(m_ViewportClient->GetSwapchain());
+	auto Swapchain = static_cast<const VulkanSwapchain*>(ViewportClient->GetSwapchain());
 
 	/// ImGuiEditor owns the context: its constructor creates it and loads the fonts and the theme
 	/// out of Assets/Configs/EditorSettings.json. Creating a context here as well would just orphan
 	/// it and leave the renderer sampling an empty atlas.
-	m_Editor = std::make_unique<ImGuiEditor>(m_Window->GetWidth(), m_Window->GetHeight(), m_SceneViewport);
+	Editor = std::make_unique<ImGuiEditor>(MainWindow->GetWidth(), MainWindow->GetHeight(), SceneViewport);
 
 	IMGUI_CHECKVERSION();
 
 	ImGuiIO& IO = ImGui::GetIO();
-	IO.DisplaySize = ImVec2(static_cast<float>(m_Window->GetWidth()), static_cast<float>(m_Window->GetHeight()));
+	IO.DisplaySize = ImVec2(static_cast<float>(MainWindow->GetWidth()), static_cast<float>(MainWindow->GetHeight()));
 	IO.DeltaTime = 1.0f / 60.0f;
 
 	/// Right away rather than waiting for UpdateDisplay(): this is what rasterizes the glyphs at the
 	/// density they will be drawn at, and the renderer below picks that atlas up for good.
-	m_DisplayScale = QueryDisplayScale(m_Window->GetDpiScale());
-	m_Editor->SetDisplayScale(m_DisplayScale);
+	DisplayScale = QueryDisplayScale(MainWindow->GetDpiScale());
+	Editor->SetDisplayScale(DisplayScale);
 	IO.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
 
-	/// Nothing ever populated m_MessageHandlers before, so without this every input event was
+	/// Nothing ever populated MessageHandlers before, so without this every input event was
 	/// dispatched into the void and the UI could never be interacted with.
 	AddMessageHandler(this);
 
-	if (!m_ImGuiRenderer.Init(GetRenderDevice(), Swapchain->GetColorFormat()))
+	if (!ImGuiRenderer.Init(GetRenderDevice(), Swapchain->GetColorFormat()))
 	{
 		LOG_ERROR(LogDefault, "RenderTest: failed to initialize the Vulkan ImGui renderer, the UI stays disabled.");
 	}
@@ -254,20 +254,20 @@ void RenderTest::InitializeImGui()
 
 void RenderTest::UpdateDisplay()
 {
-	if (!m_Window || !m_ViewportClient)
+	if (!MainWindow || !ViewportClient)
 	{
 		return;
 	}
 
-	auto Swapchain = m_ViewportClient->GetSwapchain();
+	auto Swapchain = ViewportClient->GetSwapchain();
 	if (!Swapchain)
 	{
 		return;
 	}
 
-	const float DpiScale = QueryDisplayScale(m_Window->GetDpiScale());
-	const uint32_t Width = m_Window->GetWidth();
-	const uint32_t Height = m_Window->GetHeight();
+	const float DpiScale = QueryDisplayScale(MainWindow->GetDpiScale());
+	const uint32_t Width = MainWindow->GetWidth();
+	const uint32_t Height = MainWindow->GetHeight();
 
 	if (ImGui::GetCurrentContext() && Width != 0u && Height != 0u)
 	{
@@ -291,32 +291,32 @@ void RenderTest::UpdateDisplay()
 				Swapchain->GetWidth(), Swapchain->GetHeight(),
 				Width, Height, Width, Height, DpiScale);
 
-			m_ImGuiRenderer.InvalidateBackBufferCache();
+			ImGuiRenderer.InvalidateBackBufferCache();
 			Swapchain->Resize(Width, Height);
 		}
 	}
 
-	if (m_Editor && m_Editor->SetDisplayScale(DpiScale))
+	if (Editor && Editor->SetDisplayScale(DpiScale))
 	{
 		/// Only now does the atlas also exist at its new size on the GPU.
 		LOG_INFO(LogDefault, "DPI: rebuilt font atlas and style for scale {:.2f}", DpiScale);
-		if (m_ImGuiRenderer.IsInitialized())
+		if (ImGuiRenderer.IsInitialized())
 		{
-			m_ImGuiRenderer.RebuildFontAtlas(GetRenderDevice());
+			ImGuiRenderer.RebuildFontAtlas(GetRenderDevice());
 		}
 	}
 }
 
 void RenderTest::DrawFrame()
 {
-	if (!m_Window || !m_ViewportClient || !m_RenderDevice)
+	if (!MainWindow || !ViewportClient || !RenderDevice)
 	{
 		return;
 	}
 
 	UpdateDisplay();
 
-	auto Swapchain = m_ViewportClient->GetSwapchain();
+	auto Swapchain = ViewportClient->GetSwapchain();
 	if (!Swapchain)
 	{
 		return;
@@ -329,17 +329,17 @@ void RenderTest::DrawFrame()
 
 	CommandBuffer->ClearColorTexture(Swapchain->GetBackBuffer(), Math::Color(0.12f, 0.12f, 0.14f, 1.0f));
 
-	if (m_Editor && m_ImGuiRenderer.IsInitialized())
+	if (Editor && ImGuiRenderer.IsInitialized())
 	{
 		ImGui::NewFrame();
-		m_Editor->Draw();
+		Editor->Draw();
 
-		if (m_SceneViewport)
+		if (SceneViewport)
 		{
-			m_SceneViewport->Render(CommandBuffer);
-			if (const RHITexture* ColorTexture = m_SceneViewport->GetColorTexture())
+			SceneViewport->Render(CommandBuffer);
+			if (const RHITexture* ColorTexture = SceneViewport->GetColorTexture())
 			{
-				m_ImGuiRenderer.SetExternalTexture(m_SceneViewport->GetImGuiTextureId(), ColorTexture);
+				ImGuiRenderer.SetExternalTexture(SceneViewport->GetImGuiTextureId(), ColorTexture);
 			}
 		}
 
@@ -347,7 +347,7 @@ void RenderTest::DrawFrame()
 		/// buffer. It draws over the colour ClearColorTexture() just wrote and leaves the back
 		/// buffer in the layout TransitionToPresent() expects.
 		ImGui::Render();
-		m_ImGuiRenderer.RenderDrawData(CommandBuffer, Swapchain->GetBackBuffer());
+		ImGuiRenderer.RenderDrawData(CommandBuffer, Swapchain->GetBackBuffer());
 
 		/// Validation output at 1 Hz: the invariant to hold is swapchain == window * scale while
 		/// the draw data keeps flowing; a zeroed or frozen draw data line means the UI is not
@@ -360,7 +360,7 @@ void RenderTest::DrawFrame()
 			const ImDrawData* DrawData = ImGui::GetDrawData();
 			LOG_INFO(LogDefault,
 				"DPI: window {}x{} device px @ {:.2f}, swapchain {}x{}, ImGui display {}x{}, draw {} vtx / {} idx",
-				m_Window->GetWidth(), m_Window->GetHeight(), m_DisplayScale,
+		MainWindow->GetWidth(), MainWindow->GetHeight(), DisplayScale,
 				Swapchain->GetWidth(), Swapchain->GetHeight(),
 				ImGui::GetIO().DisplaySize.x, ImGui::GetIO().DisplaySize.y,
 				DrawData ? DrawData->TotalVtxCount : 0, DrawData ? DrawData->TotalIdxCount : 0);
@@ -494,19 +494,19 @@ void RenderTest::Finalize()
 	RemoveMessageHandler(this);
 
 	/// Has to happen while the device is still alive.
-	m_ImGuiRenderer.Shutdown();
+	ImGuiRenderer.Shutdown();
 
-	m_Editor.reset();
+	Editor.reset();
 
-	m_SceneViewport.reset();
+	SceneViewport.reset();
 
 	if (ImGui::GetCurrentContext())
 	{
 		ImGui::DestroyContext();
 	}
 
-	m_ViewportClient.reset();
-	m_RenderDevice.reset();
+	ViewportClient.reset();
+	RenderDevice.reset();
 
 	Application::Finalize();
 }

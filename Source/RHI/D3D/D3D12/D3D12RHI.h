@@ -14,7 +14,7 @@ public:
 protected:
 	void Initialize() override final;
 private:
-	std::unique_ptr<DxgiFactory> m_DxgiFactory;
-	std::unique_ptr<class D3D12Device> m_Device;
-	//std::unique_ptr<class D3D12Swapchain> m_Swapchain;
+	std::unique_ptr<DxgiFactory> DxgiFactoryInstance;
+	std::unique_ptr<class D3D12Device> Device;
+	//std::unique_ptr<class D3D12Swapchain> Swapchain;
 };

@@ -44,20 +44,20 @@ private:
 
 	/// Owns the window and the Vulkan objects this test renders through. The window is created by
 	/// Application::Initialize() and shared with the base class.
-	std::shared_ptr<class Window> m_Window;
-	std::unique_ptr<class RHIDevice> m_RenderDevice;
-	std::unique_ptr<class RHIViewportClient> m_ViewportClient;
+	std::shared_ptr<class Window> MainWindow;
+	std::unique_ptr<class RHIDevice> RenderDevice;
+	std::unique_ptr<class RHIViewportClient> ViewportClient;
 
-	std::shared_ptr<class Scene> m_Scene;
-	std::shared_ptr<class SceneView> m_SceneView;
-	std::shared_ptr<class RHISceneViewport> m_SceneViewport;
+	std::shared_ptr<class Scene> ScenePtr;
+	std::shared_ptr<class SceneView> SceneViewPtr;
+	std::shared_ptr<class RHISceneViewport> SceneViewport;
 
 	/// UI density (device pixels per logical pixel) the ImGui atlas and style were last built for;
 	/// UpdateDisplay() acts on the difference.
-	float m_DisplayScale = 0.0f;
+	float DisplayScale = 0.0f;
 
 	/// Owns the ImGui context (its constructor creates it) and loads the fonts and the theme.
-	std::unique_ptr<class ImGuiEditor> m_Editor;
+	std::unique_ptr<class ImGuiEditor> Editor;
 
-	VulkanImGuiRenderer m_ImGuiRenderer;
+	VulkanImGuiRenderer ImGuiRenderer;
 };

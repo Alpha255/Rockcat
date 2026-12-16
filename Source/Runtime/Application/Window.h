@@ -19,36 +19,36 @@ class Window
 {
 public:
 	Window(uint32_t Width, uint32_t Height, EWindowMode WindowMode, const char* Title = nullptr)
-		: m_Width(Width)
-		, m_Height(Height)
-		, m_Mode(WindowMode)
-		, m_Handle(nullptr)
-		, m_Title(Title ? Title : "")
+		: Width(Width)
+		, Height(Height)
+		, Mode(WindowMode)
+		, Handle(nullptr)
+		, Title(Title ? Title : "")
 	{
 	}
 
-	inline uint32_t GetWidth() const { return m_Width; }
-	inline uint32_t GetHeight() const { return m_Height; }
-	inline const void* GetHandle() const { return m_Handle; }
+	inline uint32_t GetWidth() const { return Width; }
+	inline uint32_t GetHeight() const { return Height; }
+	inline const void* GetHandle() const { return Handle; }
 
 	/// Device pixels per logical pixel for this window, 1.0 at 96 DPI. Width/Height above already
 	/// are device pixels, so this only feeds the UI density (see ImGuiConfiguration::SetDisplayScale).
 	virtual float GetDpiScale() const { return 1.0f; }
 
-	inline EWindowMode GetMode() const { return m_Mode; }
-	virtual void SetMode(EWindowMode Mode) = 0;
+	inline EWindowMode GetMode() const { return Mode; }
+	virtual void SetMode(EWindowMode InMode) = 0;
 
-	inline bool IsFullscreen() const { return m_Mode != EWindowMode::Windowed; }
-	inline bool IsWindowed() const { return m_Mode == EWindowMode::Windowed; }
+	inline bool IsFullscreen() const { return Mode != EWindowMode::Windowed; }
+	inline bool IsWindowed() const { return Mode == EWindowMode::Windowed; }
 
-	virtual void OnResize(uint32_t Width, uint32_t Height) = 0;
+	virtual void OnResize(uint32_t InWidth, uint32_t InHeight) = 0;
 
-	virtual void SetTitle(const char* Title) { m_Title = Title; }
-	std::string_view GetTitle() const { return m_Title; }
+	virtual void SetTitle(const char* InTitle) { this->Title = InTitle; }
+	std::string_view GetTitle() const { return Title; }
 protected:
-	uint32_t m_Width;
-	uint32_t m_Height;
-	EWindowMode m_Mode;
-	void* m_Handle;
-	string m_Title;
+	uint32_t Width;
+	uint32_t Height;
+	EWindowMode Mode;
+	void* Handle;
+	string Title;
 };

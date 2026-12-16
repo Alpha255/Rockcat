@@ -96,14 +96,14 @@ void AppDisplacement::SetupScene()
 	g_Renderer->SetDepthStencil(g_Renderer->DefaultDepthStencil());
 
 	D3D11_VIEWPORT vp{ 0 };
-	vp.Width = (float)m_Width;
-	vp.Height = (float)m_Height;
+	vp.Width = (float)Width;
+	vp.Height = (float)Height;
 	vp.MinDepth = 0.0f;
 	vp.MaxDepth = 1.0f;
 	vp.TopLeftX = vp.TopLeftY = 0.0f;
 	g_Renderer->SetViewports(&vp);
 
-	m_Camera->SetViewRadius(5.0f);
+	Camera->SetViewRadius(5.0f);
 }
 
 void AppDisplacement::RenderScene()
@@ -111,10 +111,10 @@ void AppDisplacement::RenderScene()
 	g_Renderer->ClearRenderTarget(g_Renderer->DefaultRenderTarget());
 	g_Renderer->ClearDepthStencil(g_Renderer->DefaultDepthStencil(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0U);
 
-	Matrix world = m_Camera->GetWorldMatrix();
-	Matrix view = m_Camera->GetViewMatrix();
-    Matrix proj = m_Camera->GetProjMatrix();
-	Vec4 eyePos = m_Camera->GetEyePos();
+	Matrix world = Camera->GetWorldMatrix();
+	Matrix view = Camera->GetViewMatrix();
+    Matrix proj = Camera->GetProjMatrix();
+	Vec4 eyePos = Camera->GetEyePos();
 
 	s_CB.WVP = (world * view * proj).Transpose();
 	s_CB.VP = (view * proj).Transpose();
@@ -142,7 +142,7 @@ void AppDisplacement::RenderScene()
 	g_Renderer->SetShaderResource(s_Resource.DiffuseTex, 0U, D3DGraphic::ePixelShader);
 	g_Renderer->SetShaderResource(s_Resource.HeightMapTex, 0U, D3DGraphic::eDomainShader);
 
-	if (m_bWireframe)
+	if (bWireframe)
 	{
 		g_Renderer->SetRasterizerState(s_Resource.Wireframe);
 	}
@@ -155,7 +155,7 @@ void AppDisplacement::RenderScene()
 
 	g_Renderer->SetHullShader(s_NullHullShader);
 	g_Renderer->SetDomainShader(s_NullDomainShader);
-	ImGui::Checkbox("Wireframe", &m_bWireframe);
+	ImGui::Checkbox("Wireframe", &bWireframe);
 	ImGui::SliderFloat("HeightScale", &s_CB.HeightScale, 0.0f, 0.5f);
 	ImGui::SliderFloat("MinTessFactor", &s_CB.MinTessFactor, 1.0f, 10.0f);
 	ImGui::SliderFloat("MaxTessFactor", &s_CB.MaxTessFactor, 1.0f, 10.0f);

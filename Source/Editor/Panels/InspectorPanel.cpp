@@ -69,25 +69,25 @@ InspectorPanel::InspectorPanel()
 
 void InspectorPanel::InspectAsset(const std::filesystem::path& Path)
 {
-	m_AssetPath = Path;
+	AssetPath = Path;
 }
 
 void InspectorPanel::OnDraw()
 {
-	if (m_AssetPath.empty())
+	if (AssetPath.empty())
 	{
 		ImGui::TextDisabled("Select an asset in the Assets panel to inspect it.");
 		return;
 	}
 
 	std::error_code Error;
-	if (!std::filesystem::exists(m_AssetPath, Error))
+	if (!std::filesystem::exists(AssetPath, Error))
 	{
 		ImGui::TextDisabled("The selected asset no longer exists.");
 		return;
 	}
 
-	const bool IsDirectory = std::filesystem::is_directory(m_AssetPath, Error);
+	const bool IsDirectory = std::filesystem::is_directory(AssetPath, Error);
 	if (Error)
 	{
 		ImGui::TextDisabled("Unable to inspect the selected asset.");
@@ -103,20 +103,20 @@ void InspectorPanel::OnDraw()
 		ImGui::TableSetupColumn("Property", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 6.0f);
 		ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch);
 
-		const std::string Name = m_AssetPath.filename().string();
-		DrawProperty("Name", Name.empty() ? m_AssetPath.generic_string() : Name);
-		DrawProperty("Type", GetAssetTypeName(m_AssetPath, IsDirectory));
-		DrawProperty("Path", GetDisplayPath(m_AssetPath));
+		const std::string Name = AssetPath.filename().string();
+		DrawProperty("Name", Name.empty() ? AssetPath.generic_string() : Name);
+		DrawProperty("Type", GetAssetTypeName(AssetPath, IsDirectory));
+		DrawProperty("Path", GetDisplayPath(AssetPath));
 
 		if (!IsDirectory)
 		{
 			std::error_code SizeError;
-			const uintmax_t Size = std::filesystem::file_size(m_AssetPath, SizeError);
+			const uintmax_t Size = std::filesystem::file_size(AssetPath, SizeError);
 			DrawProperty("Size", SizeError ? std::string("Unavailable") : FormatByteSize(static_cast<uint64_t>(Size)));
 		}
 
 		std::error_code TimeError;
-		const std::filesystem::file_time_type FileTime = std::filesystem::last_write_time(m_AssetPath, TimeError);
+		const std::filesystem::file_time_type FileTime = std::filesystem::last_write_time(AssetPath, TimeError);
 		if (!TimeError)
 		{
 			DrawProperty("Modified", Utils::GetTimepointString(FileTimeToSystemTime(FileTime)));

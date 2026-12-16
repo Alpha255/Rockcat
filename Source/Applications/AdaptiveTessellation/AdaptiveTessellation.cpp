@@ -43,10 +43,10 @@ void AppAdaptiveTessellation::SetupScene()
 	mesh.Create("AdaptiveTessellation.obj");
 	const std::vector<Math::Geometry::BasicVertex> &vertices = mesh.GetVertices();
 	const std::vector<uint32_t> &indices = mesh.GetIndices();
-	m_VertexCount = (uint32_t)vertices.size();
-	m_IndexCount = (uint32_t)indices.size();
-	std::vector<Vec4> copyVertices(m_VertexCount);
-	for (uint32_t i = 0U; i < m_VertexCount; ++i)
+	VertexCount = (uint32_t)vertices.size();
+	IndexCount = (uint32_t)indices.size();
+	std::vector<Vec4> copyVertices(VertexCount);
+	for (uint32_t i = 0U; i < VertexCount; ++i)
 	{
 		memcpy(&copyVertices.at(i), &vertices.at(i), sizeof(Vec3));
 		copyVertices.at(i).w = 1.0f;
@@ -66,12 +66,12 @@ void AppAdaptiveTessellation::SetupScene()
 	g_Renderer->CreatePixelShader(s_Resource.PixelShader, s_ShaderName, "PS_Main");
 
 #ifndef SingleTriangle
-	g_Renderer->CreateVertexBuffer(s_Resource.VertexBuffer, m_VertexCount * sizeof(Vec4),
+	g_Renderer->CreateVertexBuffer(s_Resource.VertexBuffer, VertexCount * sizeof(Vec4),
 		D3D11_USAGE_IMMUTABLE, &copyVertices[0], 0U, D3D11_BIND_SHADER_RESOURCE);
-	g_Renderer->CreateIndexBuffer(s_Resource.IndexBuffer, m_IndexCount * sizeof(uint32_t),
+	g_Renderer->CreateIndexBuffer(s_Resource.IndexBuffer, IndexCount * sizeof(uint32_t),
 		D3D11_USAGE_IMMUTABLE, &indices[0]);
 #else
-	m_VertexCount = 3U;
+	VertexCount = 3U;
 	Vec4 v0{   0.0f,   0.0f, 0.0f, 1.0f };
 	Vec4 v1{   0.0f, 100.0f, 0.0f, 1.0f };
 	Vec4 v2{ 100.0f,   0.0f, 0.0f, 1.0f };
@@ -80,7 +80,7 @@ void AppAdaptiveTessellation::SetupScene()
 	vertices.push_back(v1);
 	vertices.push_back(v2);
 
-	g_Renderer->CreateVertexBuffer(s_Resource.VertexBuffer, m_VertexCount * sizeof(Vec4),
+	g_Renderer->CreateVertexBuffer(s_Resource.VertexBuffer, VertexCount * sizeof(Vec4),
 		D3D11_USAGE_IMMUTABLE, &vertices[0], 0U, D3D11_BIND_SHADER_RESOURCE);
 #endif
 
@@ -94,18 +94,18 @@ void AppAdaptiveTessellation::SetupScene()
 	g_Renderer->SetDepthStencil(g_Renderer->DefaultDepthStencil());
 
 	D3D11_VIEWPORT vp{ 0 };
-	vp.Width = (float)m_Width;
-	vp.Height = (float)m_Height;
+	vp.Width = (float)Width;
+	vp.Height = (float)Height;
 	vp.MinDepth = 0.0f;
 	vp.MaxDepth = 1.0f;
 	vp.TopLeftX = vp.TopLeftY = 0.0f;
 	g_Renderer->SetViewports(&vp);
 
-	m_Camera->SetViewRadius(350.0f);
+	Camera->SetViewRadius(350.0f);
 
-	s_Tessellator.Init(m_VertexCount, s_Resource.VertexBuffer.Ptr());
+	s_Tessellator.Init(VertexCount, s_Resource.VertexBuffer.Ptr());
 
-	m_PartitioningMode = s_Tessellator.GetPartitioningMode();
+	PartitioningMode = s_Tessellator.GetPartitioningMode();
 }
 
 void AppAdaptiveTessellation::RenderScene()
@@ -113,7 +113,7 @@ void AppAdaptiveTessellation::RenderScene()
 	g_Renderer->ClearRenderTarget(g_Renderer->DefaultRenderTarget(), reinterpret_cast<const float*>(&Color::DarkBlue));
 	g_Renderer->ClearDepthStencil(g_Renderer->DefaultDepthStencil(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0U);
 
-	Matrix wvp = m_Camera->GetWorldMatrix() * m_Camera->GetViewMatrix() * m_Camera->GetProjMatrix();
+	Matrix wvp = Camera->GetWorldMatrix() * Camera->GetViewMatrix() * Camera->GetProjMatrix();
 	s_CBVS.WVP = wvp.Transpose();
 	g_Renderer->UpdateBuffer(s_Resource.CBVS, &s_CBVS, sizeof(ConstantsBufferVS));
 
@@ -126,7 +126,7 @@ void AppAdaptiveTessellation::RenderScene()
 	static Ref<ID3D11ShaderResourceView> s_NullSRV;
 	static Ref<ID3D11Buffer> s_NullBuffer;
 
-	if (m_bEnableTess && s_Tessellator.DoTessellationByEdge(*m_Camera))
+	if (bEnableTess && s_Tessellator.DoTessellationByEdge(*Camera))
 	{
 		g_Renderer->SetVertexShader(s_Resource.VertexShader_Tessed);
 
@@ -148,16 +148,16 @@ void AppAdaptiveTessellation::RenderScene()
 		g_Renderer->SetVertexBuffer(s_Resource.VertexBuffer, sizeof(Vec4), 0U);
 #ifndef SingleTriangle
 		g_Renderer->SetIndexBuffer(s_Resource.IndexBuffer, DXGI_FORMAT_R32_UINT);
-		g_Renderer->DrawIndexed(m_IndexCount, 0U, 0);
+		g_Renderer->DrawIndexed(IndexCount, 0U, 0);
 #else
-		g_Renderer->Draw(m_VertexCount, 0U);
+		g_Renderer->Draw(VertexCount, 0U);
 #endif
 	}
 
-	ImGui::Checkbox("Enable Tessellation", &m_bEnableTess);
-	ImGui::Combo("PartitioningMode", &m_PartitioningMode, "Integer\0Pow2\0FractionalOdd\0FractionalEven\0");
+	ImGui::Checkbox("Enable Tessellation", &bEnableTess);
+	ImGui::Combo("PartitioningMode", &PartitioningMode, "Integer\0Pow2\0FractionalOdd\0FractionalEven\0");
 
-	s_Tessellator.SetPartitioningMode((Tessellator::ePartitioningMode)m_PartitioningMode);
+	s_Tessellator.SetPartitioningMode((Tessellator::ePartitioningMode)PartitioningMode);
 }
 
 void AppAdaptiveTessellation::ResizeWindow(uint32_t width, uint32_t height)

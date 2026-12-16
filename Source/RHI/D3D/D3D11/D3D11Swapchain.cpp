@@ -10,8 +10,8 @@ D3D11SwapChain::D3D11SwapChain(
 	bool Fullscreen,
 	bool VSync,
 	bool sRGB)
-	: m_FullScreen(Fullscreen)
-	, m_VSync(VSync)
+	: FullScreen(Fullscreen)
+	, VSync(VSync)
 {
 	assert(WindowHandle);
 	/// Microsoft DirectX Graphics Infrastructure (DXGI)

@@ -16,16 +16,16 @@ public:
 	RDGResource(const RDGResource&) = delete;
 	virtual ~RDGResource() = default;
 
-	RHIResource* GetRHI() const { return m_RHIResource.get(); }
+	RHIResource* GetRHI() const { return ResourcePtr.get(); }
 protected:
 	RDGResource(const char* const Name)
-		: m_Name(Name)
+		: ResourceName(Name)
 	{
 	}
 
 private:
-	const char* const m_Name;
-	RHIResourcePtr m_RHIResource = nullptr;
+	const char* const ResourceName;
+	RHIResourcePtr ResourcePtr = nullptr;
 };
 
 class RDGBuffer : public RDGResource
@@ -40,15 +40,15 @@ template<class Parameters>
 class RDGUniformBuffer : public RDGBuffer
 {
 public:
-	Parameters& GetParameters() { return *m_Parameters; }
+	Parameters& GetParameters() { return *Parameters; }
 
 	RDGUniformBuffer(const char* const Name)
 		: RDGBuffer(Name)
-		, m_Parameters(new Parameters())
+		, Parameters(new Parameters())
 	{
 	}
 private:
-	std::shared_ptr<Parameters> m_Parameters;
+	std::shared_ptr<Parameters> Parameters;
 };
 
 class RDGTexture : public RDGResource
@@ -56,14 +56,14 @@ class RDGTexture : public RDGResource
 public:
 	RHITexture* GetRHI() const { return static_cast<RHITexture*>(RDGResource::GetRHI()); }
 
-	const RHISubresource& GetSubresource() const { return m_Subresource; }
+	const RHISubresource& GetSubresource() const { return Subresource; }
 
 	uint32_t ComputeMemorySize() const;
 
-	inline RHITextureDesc& GetDesc() { return m_Desc; }
+	inline RHITextureDesc& GetDesc() { return Desc; }
 private:
-	RHISubresource m_Subresource;
-	RHITextureDesc m_Desc;
+	RHISubresource Subresource;
+	RHITextureDesc Desc;
 };
 
 struct RDGTextureMSAA

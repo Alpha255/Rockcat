@@ -1,9 +1,9 @@
 #include "RHI/D3D/D3D12/D3D12Device.h"
 
 D3D12Device::D3D12Device(const DxgiFactory& Factory)
-	: m_Adapter(std::move(std::make_unique<DxgiAdapter>(Factory)))
+	: Adapter(std::move(std::make_unique<DxgiAdapter>(Factory)))
 {
-	assert(m_Adapter->IsValid());
+	assert(Adapter->IsValid());
 
 	std::vector<D3D_FEATURE_LEVEL> FeatureLevels
 	{
@@ -21,7 +21,7 @@ D3D12Device::D3D12Device(const DxgiFactory& Factory)
 	D3D_FEATURE_LEVEL FeatureLevel = D3D_FEATURE_LEVEL_1_0_CORE;
 	for (auto Level : FeatureLevels)
 	{
-		if (SUCCEEDED(D3D12CreateDevice(m_Adapter->GetNative(), Level, IID_PPV_ARGS(Reference()))))
+		if (SUCCEEDED(D3D12CreateDevice(Adapter->GetNative(), Level, IID_PPV_ARGS(Reference()))))
 		{
 			FeatureLevel = Level;
 			break;
@@ -31,7 +31,7 @@ D3D12Device::D3D12Device(const DxgiFactory& Factory)
 	if (IsValid())
 	{
 		DXGI_ADAPTER_DESC AdapterDesc;
-		VERIFY_D3D12(m_Adapter->GetNative()->GetDesc(&AdapterDesc));
+		VERIFY_D3D12(Adapter->GetNative()->GetDesc(&AdapterDesc));
 
 		auto GetFeatureLevelName = [](D3D_FEATURE_LEVEL Level)->const char* const
 		{
@@ -113,12 +113,12 @@ D3D12Device::D3D12Device(const DxgiFactory& Factory)
 		};
 		for (uint32_t QueueIndex = 0u; QueueIndex < QueueTypes.size(); ++QueueIndex)
 		{
-			//m_Queues[QueueIndex] = std::make_unique<D3D12CommandQueue>(Get(), QueueTypes[QueueIndex]);
+			//Queues[QueueIndex] = std::make_unique<D3D12CommandQueue>(Get(), QueueTypes[QueueIndex]);
 		}
 
 		for (uint32_t HeapIndex = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV; HeapIndex < D3D12_DESCRIPTOR_HEAP_TYPE_NUM_TYPES; ++HeapIndex)
 		{
-			//m_DescriptorAllocators[HeapIndex] = std::make_unique<D3D12DescriptorAllocator>(this, static_cast<D3D12_DESCRIPTOR_HEAP_TYPE>(HeapIndex));
+			//DescriptorAllocators[HeapIndex] = std::make_unique<D3D12DescriptorAllocator>(this, static_cast<D3D12_DESCRIPTOR_HEAP_TYPE>(HeapIndex));
 		}
 	}
 	else

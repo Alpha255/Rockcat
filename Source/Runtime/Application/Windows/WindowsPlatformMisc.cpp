@@ -354,19 +354,19 @@ namespace PlatformMisc
 	//SharedLibrary::SharedLibrary(const char* LibraryName)
 	//{
 	//	const std::wstring WideModuleName = PlatformMisc::Utf8ToWide(string::format("{}{}", LibraryName, DLL_EXTENSION));
-	//	m_Handle = reinterpret_cast<void*>(::LoadLibraryW(WideModuleName.c_str()));
-	//	VERIFY_WITH_SYSTEM_MESSAGE(m_Handle);
+	//	Handle = reinterpret_cast<void*>(::LoadLibraryW(WideModuleName.c_str()));
+	//	VERIFY_WITH_SYSTEM_MESSAGE(Handle);
 	//}
 
 	//void* SharedLibrary::GetProcAddress(const char* FunctionName)
 	//{
-	//	assert(m_Handle);
-	//	return ::GetProcAddress(reinterpret_cast<::HMODULE>(m_Handle), FunctionName);
+	//	assert(Handle);
+	//	return ::GetProcAddress(reinterpret_cast<::HMODULE>(Handle), FunctionName);
 	//}
 
 	//SharedLibrary::~SharedLibrary()
 	//{
-	//	VERIFY_WITH_SYSTEM_MESSAGE(::FreeLibrary(reinterpret_cast<::HMODULE>(m_Handle)) != 0);
+	//	VERIFY_WITH_SYSTEM_MESSAGE(::FreeLibrary(reinterpret_cast<::HMODULE>(Handle)) != 0);
 	//}
 }
 

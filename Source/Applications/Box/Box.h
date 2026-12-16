@@ -24,13 +24,13 @@ protected:
 		eEffectCount
 	};
 private:
-	Geometry::Model m_Box;
-	RBuffer m_CBufferVS;
-	RVertexShader m_VS;
-	RPixelShader m_PS[eEffectCount];
-	RShaderResourceView m_DiffuseTex;
+	Geometry::Model BoxModel;
+	RBuffer CBufferVS;
+	RVertexShader VS;
+	RPixelShader PS[eEffectCount];
+	RShaderResourceView DiffuseTex;
 
-	int32_t m_Effect = eNone;
-	bool m_bVSync = false;
-	bool m_bWireframe = false;
+	int32_t Effect = eNone;
+	bool bVSync = false;
+	bool bWireframe = false;
 };

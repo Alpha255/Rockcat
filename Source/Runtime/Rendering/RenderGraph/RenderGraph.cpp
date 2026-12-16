@@ -5,7 +5,7 @@
 #include "Scene/SceneView.h"
 
 RDGRenderGraph::RDGRenderGraph(const RenderSettings& Settings)
-	: m_Settings(Settings)
+	: Settings(Settings)
 {
 }
 

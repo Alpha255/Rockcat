@@ -63,9 +63,9 @@ protected:
 
 	void GetShaderReflection(const ShaderBlob&) override final {}
 private:
-	DxcUtils m_Utils;
-	DxcCompiler m_Compiler;
-	bool m_GenSpirv;
+	DxcUtils Utils;
+	DxcCompiler Compiler;
+	bool GenSpirv;
 };
 
 class D3DShaderCompiler : public IShaderCompiler

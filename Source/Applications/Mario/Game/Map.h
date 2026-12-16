@@ -24,73 +24,73 @@ public:
 
 	inline void Update(int32_t x, int32_t y, char data)
 	{
-		uint32_t index = y * m_Width + x;
+		uint32_t index = y * Width + x;
 
-		m_DynamicMarks.get()[index] = data;
+		DynamicMarks.get()[index] = data;
 	}
 
-	inline int32_t Left()
+	inline int32_t GetLeft()
 	{
-		return m_Left;
+		return Left;
 	}
 
-	inline uint32_t Width()
+	inline uint32_t GetWidth()
 	{
-		assert(m_Width);
-		return m_Width;
+		assert(Width);
+		return Width;
 	}
 
-	inline uint32_t Height()
+	inline uint32_t GetHeight()
 	{
-		assert(m_Height);
-		return m_Height;
+		assert(Height);
+		return Height;
 	}
 
 	inline char GetStaticMark(uint32_t index)
 	{
-		assert(m_StaticMarks);
-		return m_StaticMarks.get()[index];
+		assert(StaticMarks);
+		return StaticMarks.get()[index];
 	}
 
 	inline char GetDynamicMark(uint32_t index)
 	{
-		assert(m_DynamicMarks);
-		return m_DynamicMarks.get()[index];
+		assert(DynamicMarks);
+		return DynamicMarks.get()[index];
 	}
 
 	inline Object2D *GetMapObject()
 	{
-		return &m_ImageObject;
+		return &ImageObject;
 	}
 
 	inline uint32_t GetUVYStart() const
 	{
-		return m_UVYStart;
+		return UVYStart;
 	}
 
 	inline bool IsDarkMode() const
 	{
-		return 1U == m_DarkBg;
+		return 1U == DarkBg;
 	}
 
 	inline bool IsValid() const
 	{
-		return m_IsValid;
+		return bIsValid;
 	}
 
 protected:
 	void RegisterNPCs(std::ifstream &mapFile);
 private:
-	uint32_t m_DarkBg = 0U;
-	uint32_t m_Width = 0U;
-	uint32_t m_Height = 0U;
-	uint32_t m_UVYStart = 0U;
+	uint32_t DarkBg = 0U;
+	uint32_t Width = 0U;
+	uint32_t Height = 0U;
+	uint32_t UVYStart = 0U;
 
-	int32_t m_Left = 0U;
-	bool m_IsValid = false;
+	int32_t Left = 0U;
+	bool bIsValid = false;
 
-	Object2D m_ImageObject;
+	Object2D ImageObject;
 
-	std::shared_ptr<char> m_StaticMarks = nullptr;
-	std::shared_ptr<char> m_DynamicMarks = nullptr;
+	std::shared_ptr<char> StaticMarks = nullptr;
+	std::shared_ptr<char> DynamicMarks = nullptr;
 };

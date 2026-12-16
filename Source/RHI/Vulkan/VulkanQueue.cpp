@@ -7,9 +7,9 @@ NAMESPACE_START(RHI)
 
 VulkanQueue::VulkanQueue(VulkanDevice* Device, EQueueType QueueType, uint32_t QueueFamilyIndex)
 	: VkHWObject(Device)
-	, m_Type(QueueType)
-	, m_QueueFamilyIndex(QueueFamilyIndex)
-	, m_CompleteSemaphore(std::move(std::make_unique<VulkanSemaphore>(Device)))
+	, Type(QueueType)
+	, QueueFamilyIndex(QueueFamilyIndex)
+	, CompleteSemaphore(std::move(std::make_unique<VulkanSemaphore>(Device)))
 {
 	/// vkGetDeviceQueue must only be used to get queues that were created with the flags parameter of VkDeviceQueueCreateInfo set to zero. 
 	/// To get queues that were created with a non-zero flags parameter use vkGetDeviceQueue2.
@@ -17,32 +17,32 @@ VulkanQueue::VulkanQueue(VulkanDevice* Device, EQueueType QueueType, uint32_t Qu
 	/// All queues associated with a logical device are destroyed when vkDestroyDevice is called on that device
 
 	/// queueIndex must be less than the value of VkDeviceQueueCreateInfo::queueCount for the queue family indicated by queueFamilyIndex when device was created
-	assert(m_QueueFamilyIndex != ~0u);
-	vkGetDeviceQueue(m_Device->Get(), m_QueueFamilyIndex, 0u, Reference());
+	assert(this->QueueFamilyIndex != ~0u);
+	vkGetDeviceQueue(this->Device->Get(), this->QueueFamilyIndex, 0u, Reference());
 }
 
 std::shared_ptr<VulkanCommandBuffer> VulkanQueue::GetOrAllocateCommandBuffer(ECommandBufferLevel Level, bool AutoBegin, bool UseForTransfer)
 {
 	auto ThreadID = std::this_thread::get_id();
-	auto CommandPool = m_CmdPools.second.end();
+	auto CommandPool = CmdPools.second.end();
 
 	{
-		std::lock_guard<std::mutex> Scopedocker(m_CmdPools.first);
+		std::lock_guard<std::mutex> Scopedocker(CmdPools.first);
 
-		CommandPool = std::find_if(m_CmdPools.second.begin(), m_CmdPools.second.end(), [ThreadID](const VkCommandBufferPool& Pool) {
+		CommandPool = std::find_if(CmdPools.second.begin(), CmdPools.second.end(), [ThreadID](const VkCommandBufferPool& Pool) {
 			return ThreadID == Pool.first;
 			});
 
-		if (CommandPool == m_CmdPools.second.end())
+		if (CommandPool == CmdPools.second.end())
 		{
-			m_CmdPools.second.emplace_back(std::make_pair(ThreadID, std::make_unique<VulkanCommandBufferPool>(
-				m_Device,
-				m_QueueFamilyIndex,
-				m_Type,
+			CmdPools.second.emplace_back(std::make_pair(ThreadID, std::make_unique<VulkanCommandBufferPool>(
+				Device,
+				QueueFamilyIndex,
+				Type,
 				VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT
 				)));
 
-			CommandPool = --m_CmdPools.second.end();
+			CommandPool = --CmdPools.second.end();
 		}
 	}
 
@@ -51,21 +51,21 @@ std::shared_ptr<VulkanCommandBuffer> VulkanQueue::GetOrAllocateCommandBuffer(ECo
 
 void VulkanQueue::QueueSubmit(const std::vector<ICommandBufferSharedPtr>& CommandBuffers)
 {
-	std::lock_guard<std::mutex> ScopedLocker(m_CommandsTracker.Mutex);
+	std::lock_guard<std::mutex> ScopedLocker(CommandsTracker.Mutex);
 
 	for (auto Command : CommandBuffers)
 	{
-		m_CommandsTracker.Queued.emplace_back(Command);
+		CommandsTracker.Queued.emplace_back(Command);
 	}
 }
 
 void VulkanQueue::SubmitQueuedCommandBuffers()
 {
-	if (!m_CommandsTracker.Queued.empty())
+	if (!CommandsTracker.Queued.empty())
 	{
-		Submit(m_CommandsTracker.Queued);
+		Submit(CommandsTracker.Queued);
 
-		m_CommandsTracker.Queued.clear();
+		CommandsTracker.Queued.clear();
 	}
 }
 
@@ -81,7 +81,7 @@ void VulkanQueue::Submit(const std::vector<ICommandBufferSharedPtr>& CommandBuff
 	for (uint32_t CommandIndex = 0u; CommandIndex < CommandBuffers.size(); ++CommandIndex)
 	{
 		auto VkCommand = std::static_pointer_cast<VulkanCommandBuffer>(CommandBuffers[CommandIndex]);
-		assert(VkCommand && VkCommand->Pool()->QueueType() == m_Type);
+		assert(VkCommand && VkCommand->Pool()->QueueType() == Type);
 
 		if (VkCommand->State() == VulkanCommandBuffer::EState::Recording)
 		{
@@ -93,48 +93,48 @@ void VulkanQueue::Submit(const std::vector<ICommandBufferSharedPtr>& CommandBuff
 
 #if 0
 		auto& WaitSemaphores = VkCommands[i]->WaitSemaphores();
-		m_WaitSemaphores.insert(m_WaitSemaphores.end(), WaitSemaphores.begin(), WaitSemaphores.end());
+		this->WaitSemaphores.insert(this->WaitSemaphores.end(), WaitSemaphores.begin(), WaitSemaphores.end());
 #endif
 
-		m_CommandsTracker.InFlight.push_back(VkCommand);
+		CommandsTracker.InFlight.push_back(VkCommand);
 	}
 
 	VkSubmitInfo SubmitInfo
 	{
 		VK_STRUCTURE_TYPE_SUBMIT_INFO,
 		nullptr,
-		static_cast<uint32_t>(m_WaitSemaphores.size()),
-		m_WaitSemaphores.data(),
-		m_WaitDstStageMasks.data(),
+		static_cast<uint32_t>(this->WaitSemaphores.size()),
+		this->WaitSemaphores.data(),
+		WaitDstStageMasks.data(),
 		static_cast<uint32_t>(NativeCommands.size()),
 		NativeCommands.data(),
-		static_cast<uint32_t>(m_SignalSemaphores.size()),
-		m_SignalSemaphores.data()
+		static_cast<uint32_t>(SignalSemaphores.size()),
+		SignalSemaphores.data()
 	};
 
-	auto FenceToSignal = m_Device->GetOrCreateFence();
+	auto FenceToSignal = Device->GetOrCreateFence();
 
 #if VK_KHR_timeline_semaphore
-	if (m_Device->EnabledExtensions().TimelineSemaphore)
+	if (Device->EnabledExtensions().TimelineSemaphore)
 	{
 		VkTimelineSemaphoreSubmitInfo TimelineSemaphoreSubmitInfo
 		{
 			VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO_KHR,
 			nullptr,
-			static_cast<uint32_t>(m_WaitSemaphores.size()),
+			static_cast<uint32_t>(this->WaitSemaphores.size()),
 			nullptr,
-			static_cast<uint32_t>(m_SignalSemaphores.size()),
+			static_cast<uint32_t>(SignalSemaphores.size()),
 			nullptr
 		};
 		SubmitInfo.pNext = &TimelineSemaphoreSubmitInfo;
 	}
 #endif
 
-	VERIFY_VK(vkQueueSubmit(m_Handle, 1u, &SubmitInfo, FenceToSignal->Get()));
+	VERIFY_VK(vkQueueSubmit(Handle, 1u, &SubmitInfo, FenceToSignal->Get()));
 
-	m_WaitSemaphores.clear();
-	m_WaitDstStageMasks.clear();
-	m_SignalSemaphores.clear();
+	this->WaitSemaphores.clear();
+	WaitDstStageMasks.clear();
+	SignalSemaphores.clear();
 
 	for (auto Command : VkCommands)
 	{
@@ -147,9 +147,9 @@ void VulkanQueue::Submit(const std::vector<ICommandBufferSharedPtr>& CommandBuff
 
 void VulkanQueue::Sync()
 {
-	if (m_Device->Options().SyncType == ESyncType::SyncByFence)
+	if (Device->Options().SyncType == ESyncType::SyncByFence)
 	{
-		for (auto CommandIt = m_CommandsTracker.InFlight.begin(); CommandIt != m_CommandsTracker.InFlight.end();)
+		for (auto CommandIt = CommandsTracker.InFlight.begin(); CommandIt != CommandsTracker.InFlight.end();)
 		{
 			auto& Command = *CommandIt;
 			auto Fence = Command->SubmittedFence();
@@ -165,10 +165,10 @@ void VulkanQueue::Sync()
 
 				if (Fence.use_count() == 2u)
 				{
-					m_Device->FreeFence(Fence);
+					Device->FreeFence(Fence);
 				}
 
-				CommandIt = m_CommandsTracker.InFlight.erase(CommandIt);
+				CommandIt = CommandsTracker.InFlight.erase(CommandIt);
 				continue;
 			}
 
@@ -186,10 +186,10 @@ NAMESPACE_END(RHI)
 
 VulkanQueue::VulkanQueue(const VulkanDevice& Device, ERHIDeviceQueue QueueType, uint32_t FamilyIndex)
 	: VkDeviceResource(Device)
-	, m_Type(QueueType)
-	, m_FamilyIndex(FamilyIndex)
+	, Type(QueueType)
+	, FamilyIndex(FamilyIndex)
 {
-	GetNativeDevice().getQueue(FamilyIndex, 0u, &m_Native);
+	GetNativeDevice().getQueue(FamilyIndex, 0u, &Native);
 }
 
 void VulkanQueue::Submit(VulkanCommandBuffer* CommandBuffer, uint32_t NumSignalSemaphores, VulkanSemaphore* SignalSemaphores) const

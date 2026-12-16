@@ -12,5 +12,5 @@ public:
 	void Execute(const RenderScene&) override final {}
 protected:
 private:
-	struct ImGuiContext* m_Context = nullptr;
+	struct ImGuiContext* Context = nullptr;
 };

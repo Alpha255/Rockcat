@@ -7,7 +7,7 @@ D3D11RHI::~D3D11RHI()
 
 RHIDevice& D3D11RHI::GetDevice()
 {
-	return *m_Device;
+	return *Device;
 }
 
 void D3D11RHI::Initialize()

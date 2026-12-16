@@ -26,9 +26,9 @@ void Engine::LoadTextures()
 		"Mario\\turtle.dds",
 	};
 
-	for (uint32_t i = 0U; i < m_Textures.size(); ++i)
+	for (uint32_t i = 0U; i < Textures.size(); ++i)
 	{
-		m_Textures[i].Create(s_TexNames[i]);
+		Textures[i].Create(s_TexNames[i]);
 	}
 }
 
@@ -40,12 +40,12 @@ void Engine::LoadMaps()
 		"level1.dat"
 	};
 
-	for (uint32_t i = 0U; i < m_Maps.size(); ++i)
+	for (uint32_t i = 0U; i < Maps.size(); ++i)
 	{
-		m_Maps[i].Create(s_MapNames[i]);
+		Maps[i].Create(s_MapNames[i]);
 	}
 
-	SetMap(&m_Maps[0]);
+	SetMap(&Maps[0]);
 }
 
 void Engine::Init(HWND hWnd, uint32_t width, uint32_t height)
@@ -56,7 +56,7 @@ void Engine::Init(HWND hWnd, uint32_t width, uint32_t height)
 
 	LoadTextures();
 
-	m_Objects.emplace_back(new Mario());
+	Objects.emplace_back(new Mario());
 }
 
 void Engine::InitD3DResource()
@@ -67,44 +67,44 @@ void Engine::InitD3DResource()
 		{ "TEXCOORD",  0, DXGI_FORMAT_R32G32_FLOAT,      0, 12, D3D11_INPUT_PER_VERTEX_DATA, 0 }
 	};
 
-	m_VertexShader.Create("Mario.hlsl", "VSMain");
-	m_PixelShader.Create("Mario.hlsl", "PSMain");
-	m_PixelShaderDark.Create("Mario.hlsl", "PSMainDark");
-	m_VertexLayout.Create(m_VertexShader.GetBlob(), VertexLayout, _countof(VertexLayout));
+	VertexShader.Create("Mario.hlsl", "VSMain");
+	PixelShader.Create("Mario.hlsl", "PSMain");
+	PixelShaderDark.Create("Mario.hlsl", "PSMainDark");
+	this->VertexLayout.Create(VertexShader.GetBlob(), VertexLayout, _countof(VertexLayout));
 
-	m_VertexBuffer.CreateAsVertexBuffer(sizeof(Vertex) * m_Vertices.size(), D3DBuffer::eGpuReadCpuWrite, nullptr);
-	m_IndexBuffer.CreateAsIndexBuffer(sizeof(uint32_t) * m_Indices.size(), D3DBuffer::eGpuReadOnly, m_Indices.data());
+	VertexBuffer.CreateAsVertexBuffer(sizeof(Vertex) * Vertices.size(), D3DBuffer::eGpuReadCpuWrite, nullptr);
+	IndexBuffer.CreateAsIndexBuffer(sizeof(uint32_t) * Indices.size(), D3DBuffer::eGpuReadOnly, Indices.data());
 
-	m_AlphaBlend.Create(false, false, 0U, true,
+	AlphaBlend.Create(false, false, 0U, true,
 		D3DState::eSrcAlpha, D3DState::eInvSrcAlpha, D3DState::eAdd,
 		D3DState::eOne, D3DState::eZero, D3DState::eAdd,
 		D3DState::eColorAll);
 
-	m_Viewport = { 0.0f, 0.0f, (float)GameApplication::eWidth, (float)GameApplication::eHeight, 0U };
+	ViewportData = { 0.0f, 0.0f, (float)GameApplication::eWidth, (float)GameApplication::eHeight, 0U };
 }
 
 void Engine::DrawStaticObjects()
 {
-	assert(m_CurrentMap);
+	assert(CurrentMap);
 
-	Object2D *pMapObject = m_CurrentMap->GetMapObject();
+	Object2D *pMapObject = CurrentMap->GetMapObject();
 
-	uint32_t min = m_CurrentMap->Left() / Map::eObjectWidth;
+	uint32_t min = CurrentMap->GetLeft() / Map::eObjectWidth;
 	uint32_t max = min + GameApplication::eWidth / Map::eObjectWidth;
-	int32_t deltaLeft = m_CurrentMap->Left() - min * Map::eObjectWidth;
+	int32_t deltaLeft = CurrentMap->GetLeft() - min * Map::eObjectWidth;
 
-	for (uint32_t i = 0U; i < m_CurrentMap->Height(); ++i)
+	for (uint32_t i = 0U; i < CurrentMap->GetHeight(); ++i)
 	{
 		uint32_t left = 0U;
 
 		for (uint32_t j = min; j <= max; ++j)
 		{
-			const char mark = m_CurrentMap->GetStaticMark(i * m_CurrentMap->Width() + j);
+		const char mark = CurrentMap->GetStaticMark(i * CurrentMap->GetWidth() + j);
 
 			if (mark > 0)
 			{
 				uint32_t uvX = mark % Map::eObjectCount * Map::eObjectWidth;
-				uint32_t uvY = mark / Map::eObjectCount * Map::eObjectHeight + m_CurrentMap->GetUVYStart();
+				uint32_t uvY = mark / Map::eObjectCount * Map::eObjectHeight + CurrentMap->GetUVYStart();
 
 				uint32_t width = Map::eObjectWidth;
 				uint32_t height = Map::eObjectHeight;
@@ -137,15 +137,15 @@ void Engine::DrawStaticObjects()
 
 void Engine::DrawDynamicObjects()
 {
-	for each (std::shared_ptr<Object2D> object in m_Objects)
+	for each (std::shared_ptr<Object2D> object in Objects)
 	{
 		const Object2D::Area &area = object->GetArea();
 
-		int32_t l = area.Left - m_CurrentMap->Left();
+	int32_t l = area.Left - CurrentMap->GetLeft();
 		int32_t t = area.Top;
 
-		if (((l + object->ObjectWidth()) < 0)
-			|| ((t + object->ObjectHeight()) < 0)
+		if (((l + object->GetObjectWidth()) < 0)
+			|| ((t + object->GetObjectHeight()) < 0)
 			|| (l > GameApplication::eWidth)
 			|| (t > GameApplication::eHeight))
 		{
@@ -154,10 +154,10 @@ void Engine::DrawDynamicObjects()
 
 		const Object2D::State &state = object->GetState();
 
-		uint32_t left = state.TexIndex * object->ObjectWidth();
+		uint32_t left = state.TexIndex * object->GetObjectWidth();
 		uint32_t top = 0U;
-		uint32_t width = left + object->ObjectWidth();
-		uint32_t height = top + object->ObjectHeight();
+		uint32_t width = left + object->GetObjectWidth();
+		uint32_t height = top + object->GetObjectHeight();
 
 		if (l < 0)
 		{
@@ -166,7 +166,7 @@ void Engine::DrawDynamicObjects()
 		}
 		else if (l + area.ObjectWidth > GameApplication::eWidth)
 		{
-			width -= l + object->ObjectWidth() - GameApplication::eWidth;
+		width -= l + object->GetObjectWidth() - GameApplication::eWidth;
 		}
 
 		if (t < 0)
@@ -176,10 +176,10 @@ void Engine::DrawDynamicObjects()
 		}
 		else if (t + area.ObjectHeight > GameApplication::eHeight)
 		{
-			height -= t + object->ObjectHeight() - GameApplication::eHeight;
+		height -= t + object->GetObjectHeight() - GameApplication::eHeight;
 		}
 
-		object->UpdateArea(t, l, width, height, state.TexIndex * object->ObjectWidth(), 0U);
+		object->UpdateArea(t, l, width, height, state.TexIndex * object->GetObjectWidth(), 0U);
 
 		DrawObject(*object);
 	}
@@ -196,47 +196,47 @@ void Engine::UpdateVertexBuffer(const Object2D &object)
 	lefttop *= 2.0f;
 	lefttop -= 1.0f;
 
-	m_Vertices[0].Position = Vec3(lefttop.x, lefttop.y, 0.0f);
-	m_Vertices[1].Position = Vec3(lefttop.x + width, lefttop.y, 0.0f);
-	m_Vertices[2].Position = Vec3(lefttop.x + width, lefttop.y - height, 0.0f);
-	m_Vertices[3].Position = Vec3(lefttop.x, lefttop.y - height, 0.0f);
+	Vertices[0].Position = Vec3(lefttop.x, lefttop.y, 0.0f);
+	Vertices[1].Position = Vec3(lefttop.x + width, lefttop.y, 0.0f);
+	Vertices[2].Position = Vec3(lefttop.x + width, lefttop.y - height, 0.0f);
+	Vertices[3].Position = Vec3(lefttop.x, lefttop.y - height, 0.0f);
 
-	uint32_t imageWidth = object.GetImage()->Width();
-	uint32_t imageHeight = object.GetImage()->Height();
+	uint32_t imageWidth = object.GetImage()->GetWidth();
+	uint32_t imageHeight = object.GetImage()->GetHeight();
 	float uwidth = (float)area.ObjectWidth / imageWidth;
 	float uheight = (float)area.ObjectHeight / imageHeight;
 
 	Vec2 ulefttop((float)area.UVX / imageWidth, (float)area.UVY / imageHeight);
-	m_Vertices[0].UV = Vec2(ulefttop.x, ulefttop.y - uheight);
-	m_Vertices[1].UV = Vec2(ulefttop.x + uwidth, ulefttop.y - uheight);
-	m_Vertices[2].UV = Vec2(ulefttop.x + uwidth, ulefttop.y);
-	m_Vertices[3].UV = ulefttop;
+	Vertices[0].UV = Vec2(ulefttop.x, ulefttop.y - uheight);
+	Vertices[1].UV = Vec2(ulefttop.x + uwidth, ulefttop.y - uheight);
+	Vertices[2].UV = Vec2(ulefttop.x + uwidth, ulefttop.y);
+	Vertices[3].UV = ulefttop;
 }
 
 void Engine::DrawObject(const Object2D &object)
 {
 	UpdateVertexBuffer(object);
 
-	m_VertexBuffer.Update(m_Vertices.data(), sizeof(Vertex) * m_Vertices.size());
+	VertexBuffer.Update(Vertices.data(), sizeof(Vertex) * Vertices.size());
 
-	D3DEngine::Instance().SetVertexBuffer(m_VertexBuffer, sizeof(Vertex), 0U, 0U);
-	D3DEngine::Instance().SetIndexBuffer(m_IndexBuffer, eR32_UInt, 0U);
-	D3DEngine::Instance().SetInputLayout(m_VertexLayout);
+	D3DEngine::Instance().SetVertexBuffer(VertexBuffer, sizeof(Vertex), 0U, 0U);
+	D3DEngine::Instance().SetIndexBuffer(IndexBuffer, eR32_UInt, 0U);
+	D3DEngine::Instance().SetInputLayout(VertexLayout);
 
-	D3DEngine::Instance().SetVertexShader(m_VertexShader);
-	D3DEngine::Instance().SetPixelShader(m_CurrentMap->IsDarkMode() ? m_PixelShaderDark : m_PixelShader);
+	D3DEngine::Instance().SetVertexShader(VertexShader);
+	D3DEngine::Instance().SetPixelShader(CurrentMap->IsDarkMode() ? PixelShaderDark : PixelShader);
 
 	D3DEngine::Instance().SetShaderResourceView(object.GetImage()->GetShaderResourceView(), 0U, D3DShader::ePixelShader);
 	
 	D3DEngine::Instance().SetSamplerState(D3DStaticState::LinearSampler, 0U, D3DShader::ePixelShader);
-	D3DEngine::Instance().SetBlendState(m_AlphaBlend);
+	D3DEngine::Instance().SetBlendState(AlphaBlend);
 
-	D3DEngine::Instance().DrawIndexed((uint32_t)m_Indices.size(), 0U, 0, eTriangleList);
+	D3DEngine::Instance().DrawIndexed((uint32_t)Indices.size(), 0U, 0, eTriangleList);
 }
 
 void Engine::Update(float elapseTime, float /*totalTime*/)
 {
-	for each (std::shared_ptr<Object2D> object in m_Objects)
+	for each (std::shared_ptr<Object2D> object in Objects)
 	{
 		object->Update(elapseTime);
 	}
@@ -253,10 +253,10 @@ void Engine::HandleInput(uint32_t msg, WPARAM wParam, LPARAM /*lParam*/)
 	switch (wParam)
 	{
 	case VK_RIGHT:
-		m_CurrentMap->HorizontalScrolling(Map::eObjectHeight);
+		CurrentMap->HorizontalScrolling(Map::eObjectHeight);
 		break;
 	case VK_LEFT:
-		m_CurrentMap->HorizontalScrolling(-1 * Map::eObjectHeight);
+		CurrentMap->HorizontalScrolling(-1 * Map::eObjectHeight);
 		break;
 	}
 #endif
@@ -264,13 +264,13 @@ void Engine::HandleInput(uint32_t msg, WPARAM wParam, LPARAM /*lParam*/)
 
 void Engine::RenderScene()
 {
-	if (!m_CurrentMap)
+	if (!CurrentMap)
 	{
 		LoadMaps();
 	}
 
-	D3DEngine::Instance().ResetDefaultRenderSurfaces(m_BackColor);
-	D3DEngine::Instance().SetViewport(m_Viewport);
+	D3DEngine::Instance().ResetDefaultRenderSurfaces(BackColor);
+	D3DEngine::Instance().SetViewport(ViewportData);
 
 	DrawStaticObjects();
 
@@ -281,8 +281,8 @@ void Engine::RenderScene()
 
 void Engine::DrawMap()
 {
-	D3DEngine::Instance().ResetDefaultRenderSurfaces(m_BackColor);
-	D3DEngine::Instance().SetViewport(m_Viewport);
+	D3DEngine::Instance().ResetDefaultRenderSurfaces(BackColor);
+	D3DEngine::Instance().SetViewport(ViewportData);
 
 	DrawStaticObjects();
 
@@ -291,8 +291,8 @@ void Engine::DrawMap()
 
 void Engine::Resize(uint32_t width, uint32_t height)
 {
-	m_Viewport.Width = (float)width;
-	m_Viewport.Height = (float)height;
+	ViewportData.Width = (float)width;
+	ViewportData.Height = (float)height;
 
 	D3DEngine::Instance().Resize(width, height);
 }
@@ -302,13 +302,13 @@ void Engine::AddObject(Object2D::eType type, uint32_t left, uint32_t top)
 	switch (type)
 	{
 	case Object2D::eMonster:
-		m_Objects.emplace_back(new Monster(left, top));
+		Objects.emplace_back(new Monster(left, top));
 		break;
 	case Object2D::eWalkingTurtle:
-		m_Objects.emplace_back(new Turtle(Object2D::eWalkingTurtle, left, top));
+		Objects.emplace_back(new Turtle(Object2D::eWalkingTurtle, left, top));
 		break;
 	case Object2D::eFlyingTurtle:
-		m_Objects.emplace_back(new Turtle(Object2D::eFlyingTurtle, left, top));
+		Objects.emplace_back(new Turtle(Object2D::eFlyingTurtle, left, top));
 		break;
 	default:
 		assert(!"Unknown object type!");

@@ -141,17 +141,17 @@ namespace VulkanResult
 
 const vk::Device& VkBaseDeviceResource::GetNativeDevice() const
 {
-	return m_Device.GetNative();
+	return Device.GetNative();
 }
 
 const vk::PhysicalDevice& VkBaseDeviceResource::GetNativePhysicalDevice() const
 {
-	return m_Device.GetPhysicalDevice();
+	return Device.GetPhysicalDevice();
 }
 
 const vk::Instance& VkBaseDeviceResource::GetNativeInstance() const
 {
-	return m_Device.GetInstance();
+	return Device.GetInstance();
 }
 
 void VkBaseDeviceResource::SetObjectName(vk::ObjectType Type, uint64_t Object, const char* Name)

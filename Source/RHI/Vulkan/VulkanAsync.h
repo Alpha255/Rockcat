@@ -89,9 +89,9 @@ struct VulkanPipelineBarrier
 				VK_ACCESS_NONE_KHR,
 				VK_ACCESS_NONE_KHR
 			})
-		, m_Command(Command)
+		, Command(Command)
 	{
-		assert(m_Command != VK_NULL_HANDLE);
+		assert(this->Command != VK_NULL_HANDLE);
 	}
 
 	VkMemoryBarrier GlobalMemoryBarrier;
@@ -132,6 +132,6 @@ struct VulkanPipelineBarrier
 
 	static VkResourceState TranslateResourceState(EResourceState State);
 protected:
-	class VulkanCommandBuffer* m_Command = nullptr;
+	class VulkanCommandBuffer* Command = nullptr;
 };
 #endif

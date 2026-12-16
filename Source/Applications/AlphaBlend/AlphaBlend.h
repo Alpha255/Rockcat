@@ -15,20 +15,20 @@ public:
 	virtual void RenderScene() override;
 protected:
 private:
-	Geometry::Mesh m_FloorMesh;
-	Geometry::Mesh m_CubeMesh;
-	Geometry::Mesh m_WindowMesh;
+	Geometry::Mesh FloorMesh;
+	Geometry::Mesh CubeMesh;
+	Geometry::Mesh WindowMesh;
 
-	D3DVertexShader m_VertexShader;
-	D3DPixelShader m_PixelShader;
+	D3DVertexShader VertexShader;
+	D3DPixelShader PixelShader;
 
-	D3DBuffer m_CBufferVS;
+	D3DBuffer CBufferVS;
 
-	D3DShaderResourceView m_TexFloor;
-	D3DShaderResourceView m_TexCube;
-	D3DShaderResourceView m_TexWindow;
+	D3DShaderResourceView TexFloor;
+	D3DShaderResourceView TexCube;
+	D3DShaderResourceView TexWindow;
 
-	D3DBlendState m_AlphaBlend;
+	D3DBlendState AlphaBlend;
 
-	bool m_bAlphaBlend = true;
+	bool bAlphaBlend = true;
 };

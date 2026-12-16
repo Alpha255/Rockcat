@@ -11,34 +11,34 @@ public:
 
 	using ComponentBase::ComponentBase;
 
-	inline const BoxSphereBounds& GetBounds() const { return m_Bounds; }
-	inline void SetBounds(const BoxSphereBounds& Bounds) { m_Bounds = Bounds; }
+	inline const BoxSphereBounds& GetBounds() const { return Bounds; }
+	inline void SetBounds(const BoxSphereBounds& InBounds) { this->Bounds = InBounds; }
 
-	inline const BoxSphereBounds& GetLocalBounds() const { return m_LocalBounds; }
-	inline void SetLocalBounds(const BoxSphereBounds& Bounds) { m_LocalBounds = Bounds; }
+	inline const BoxSphereBounds& GetLocalBounds() const { return LocalBounds; }
+	inline void SetLocalBounds(const BoxSphereBounds& InBounds) { LocalBounds = InBounds; }
 
-	inline bool IsCastShadow() const { return m_CastShadow; }
-	inline void SetCastShadow(bool CastShadow) { m_CastShadow = CastShadow; }
+	inline bool IsCastShadow() const { return CastShadow; }
+	inline void SetCastShadow(bool InCastShadow) { this->CastShadow = InCastShadow; }
 
-	inline const Name& GetName() const { return m_Name; }
-	inline void SetName(Name&& InName) { m_Name = std::move(InName); }
+	inline const Name& GetName() const { return ComponentName; }
+	inline void SetName(Name&& InName) { ComponentName = std::move(InName); }
 
 	template<class Archive>
 	void serialize(Archive& Ar)
 	{
 		Ar(
 			CEREAL_BASE(ComponentBase),
-			CEREAL_NVP(m_Bounds),
-			CEREAL_NVP(m_LocalBounds),
-			CEREAL_NVP(m_CastShadow),
-			CEREAL_NVP(m_Name)
+			CEREAL_NVP(Bounds),
+			CEREAL_NVP(LocalBounds),
+			CEREAL_NVP(CastShadow),
+			CEREAL_NVP(ComponentName)
 		);
 	}
 private:
-	BoxSphereBounds m_Bounds;
-	BoxSphereBounds m_LocalBounds;
+	BoxSphereBounds Bounds;
+	BoxSphereBounds LocalBounds;
 
-	bool m_CastShadow = true;
+	bool CastShadow = true;
 
-	Name m_Name;
+	Name ComponentName;
 };

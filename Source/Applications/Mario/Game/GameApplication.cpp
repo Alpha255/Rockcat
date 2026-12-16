@@ -4,12 +4,12 @@
 
 GameApplication::GameApplication()
 {
-	m_IconID = IconMario;
+	IconID = IconMario;
 }
 
 LRESULT GameApplication::MsgProc(HWND hWnd, uint32_t msg, WPARAM wParam, LPARAM lParam)
 {
-	assert(m_Timer);
+	assert(Timer);
 
 	HandleWindowMessage(msg, wParam, lParam);
 
@@ -20,13 +20,13 @@ LRESULT GameApplication::MsgProc(HWND hWnd, uint32_t msg, WPARAM wParam, LPARAM 
 
 void GameApplication::RenderToWindow()
 {
-	if (!m_bInited)
+	if (!bInited)
 	{
-		Engine::Instance().Init(m_hWnd, m_Width, m_Height);
-		m_bInited = true;
+		Engine::Instance().Init(hWnd, Width, Height);
+		bInited = true;
 	}
 
-	Engine::Instance().Update(m_Timer->GetDeltaTime(), m_Timer->GetTotalTime());
+	Engine::Instance().Update(Timer->GetDeltaTime(), Timer->GetTotalTime());
 
 	Engine::Instance().RenderScene();
 }

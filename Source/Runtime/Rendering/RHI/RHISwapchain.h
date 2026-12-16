@@ -6,28 +6,28 @@ class RHISwapchain
 {
 public:
 	RHISwapchain(const RHISwapchainDesc& Desc)
-		: m_VSync(Desc.VSync)
-		, m_Fullscreen(Desc.Fullscreen)
-		, m_Width(Desc.Width)
-		, m_Height(Desc.Height)
-		, m_NumBackBuffer(1u)
-		, m_BackBufferIndex(0u)
-		, m_WindowHandle(Desc.WindowHandle)
+		: VSync(Desc.VSync)
+		, Fullscreen(Desc.Fullscreen)
+		, Width(Desc.Width)
+		, Height(Desc.Height)
+		, NumBackBuffer(1u)
+		, BackBufferIndex(0u)
+		, WindowHandle(Desc.WindowHandle)
 	{
 	}
 
 	virtual ~RHISwapchain() = default;
 
-	inline uint32_t GetWidth() const { return m_Width; }
-	inline uint32_t GetHeight() const { return m_Height; }
-	inline uint32_t GetNumBackBuffer() const { return m_NumBackBuffer; }
-	inline bool IsVSync() const { return m_VSync; }
-	inline bool IsFullscreen() const { return m_Fullscreen; }
+	inline uint32_t GetWidth() const { return Width; }
+	inline uint32_t GetHeight() const { return Height; }
+	inline uint32_t GetNumBackBuffer() const { return NumBackBuffer; }
+	inline bool IsVSync() const { return VSync; }
+	inline bool IsFullscreen() const { return Fullscreen; }
 
 	inline RHITexture* GetBackBuffer() const
 	{
-		assert(m_BackBuffers.size() == m_NumBackBuffer);
-		return m_BackBuffers[m_BackBufferIndex].get();
+		assert(BackBuffers.size() == NumBackBuffer);
+		return BackBuffers[BackBufferIndex].get();
 	}
 
 	virtual void Resize(uint32_t Width, uint32_t Height) = 0;
@@ -40,16 +40,16 @@ public:
 	/// the layout presentation expects). No-op for backends that don't need it.
 	virtual void TransitionToPresent(class RHICommandBuffer*) {}
 protected:
-	void SetNumBackBuffer(uint32_t Num) { m_NumBackBuffer = Num; }
+	void SetNumBackBuffer(uint32_t Num) { NumBackBuffer = Num; }
 
-	bool m_VSync;
-	bool m_Fullscreen;
-	uint32_t m_Width;
-	uint32_t m_Height;
-	uint32_t m_NumBackBuffer;
-	uint32_t m_BackBufferIndex;
-	const void* m_WindowHandle;
-	std::vector<RHITexturePtr> m_BackBuffers;
+	bool VSync;
+	bool Fullscreen;
+	uint32_t Width;
+	uint32_t Height;
+	uint32_t NumBackBuffer;
+	uint32_t BackBufferIndex;
+	const void* WindowHandle;
+	std::vector<RHITexturePtr> BackBuffers;
 };
 
 class RHIViewportClient
@@ -67,13 +67,13 @@ public:
 
 	RHITexture* GetViewSurface() const;
 
-	RHISwapchain* GetSwapchain() const { return m_Swapchain.get(); }
+	RHISwapchain* GetSwapchain() const { return Swapchain.get(); }
 
-	bool IsStereoRendering() const { return m_IsStereo; }
+	bool IsStereoRendering() const { return IsStereo; }
 private:
-	const class Window& m_Window;
-	RHISwapchainPtr m_Swapchain;
-	EFinalOutputMode m_FinalOutputMode = EFinalOutputMode::Default;
-	bool m_IsStereo = false;
-	RHITexturePtr m_OffscreenViewSurface = nullptr;
+	const class Window& WindowRef;
+	RHISwapchainPtr Swapchain;
+	EFinalOutputMode FinalOutputMode = EFinalOutputMode::Default;
+	bool IsStereo = false;
+	RHITexturePtr OffscreenViewSurface = nullptr;
 };

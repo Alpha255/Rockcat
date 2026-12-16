@@ -120,16 +120,16 @@ public:
 	virtual RHICommandListContextPtr AcquireDeferredCommandListContext() = 0;
 	virtual void ReleaseDeferredCommandListContext(RHICommandListContextPtr& CmdListContext) = 0;
 
-	const RHIDeviceCapabilities& GetCapabilities() const { return m_Capabilities; }
+	const RHIDeviceCapabilities& GetCapabilities() const { return Capabilities; }
 
 	RHIGraphicsPipeline* GetOrCreateGraphicsPipeline(const RHIGraphicsPipelineDesc& Desc);
 	RHIFrameBuffer* GetOrCreateFrameBuffer(const RHIFrameBufferDesc& Desc);
 protected:
 	virtual void SetupCapabilities() = 0;
 
-	std::mutex m_CmdListContextLock;
-	RHIDeviceCapabilities m_Capabilities;
+	std::mutex CmdListContextLock;
+	RHIDeviceCapabilities Capabilities;
 private:
-	std::unordered_map<size_t, RHIGraphicsPipelinePtr> m_GraphicsPipelineCache;
-	std::unordered_map<size_t, RHIFrameBufferPtr> m_FrameBufferCache;
+	std::unordered_map<size_t, RHIGraphicsPipelinePtr> GraphicsPipelineCache;
+	std::unordered_map<size_t, RHIFrameBufferPtr> FrameBufferCache;
 };

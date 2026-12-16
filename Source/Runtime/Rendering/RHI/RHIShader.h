@@ -112,11 +112,11 @@ class RHIShader
 {
 public:
 	RHIShader(const RHIShaderDesc& Desc)
-		: m_Stage(Desc.Stage)
+		: Stage(Desc.Stage)
 	{
 	}
 
-	ERHIShaderStage GetStage() const { return m_Stage; }
+	ERHIShaderStage GetStage() const { return Stage; }
 private:
-	ERHIShaderStage m_Stage = ERHIShaderStage::Num;
+	ERHIShaderStage Stage = ERHIShaderStage::Num;
 };

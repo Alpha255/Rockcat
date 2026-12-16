@@ -29,15 +29,15 @@ D3D12CommandList::D3D12CommandList(const D3D12Device& Device, ERHIDeviceQueue Qu
 		}
 	}
 
-	VERIFY_D3D(Device->CreateCommandAllocator(Type, IID_PPV_ARGS(m_Allocator.Reference())));
-	VERIFY_D3D(Device->CreateCommandList(0u, Type, m_Allocator.GetNative(), nullptr, IID_PPV_ARGS(Reference())));
+	VERIFY_D3D(Device->CreateCommandAllocator(Type, IID_PPV_ARGS(Allocator.Reference())));
+	VERIFY_D3D(Device->CreateCommandList(0u, Type, Allocator.GetNative(), nullptr, IID_PPV_ARGS(Reference())));
 
 	SetState(EState::Initial);
 }
 
 void D3D12CommandList::Begin()
 {
-	assert(m_State == EState::Initial || m_State == EState::Executable);
+	assert(State == EState::Initial || State == EState::Executable);
 
 	Reset(); /// #TODO
 
@@ -46,7 +46,7 @@ void D3D12CommandList::Begin()
 
 void D3D12CommandList::End()
 {
-	assert(m_State == EState::Recording);
+	assert(State == EState::Recording);
 
 	VERIFY_D3D(GetNative()->Close());
 
@@ -55,10 +55,10 @@ void D3D12CommandList::End()
 
 void D3D12CommandList::Reset()
 {
-	assert(m_State == EState::Initial || m_State == EState::Executable);
+	assert(State == EState::Initial || State == EState::Executable);
 
 	/// Resets a command list back to its initial state as if a new command list was just created.
-	VERIFY_D3D(GetNative()->Reset(m_Allocator.GetNative(), nullptr));
+	VERIFY_D3D(GetNative()->Reset(Allocator.GetNative(), nullptr));
 
 	SetState(EState::Initial);
 }
@@ -76,7 +76,7 @@ void D3D12CommandList::EndDebugMarker()
 
 void D3D12CommandList::SetVertexBuffer(const RHIBuffer* Buffer, uint32_t StartSlot, size_t Offset)
 {
-	assert(m_State == EState::Recording);
+	assert(State == EState::Recording);
 
 	auto D3DBuffer = Cast<D3D12Buffer>(Buffer);
 	D3D12_VERTEX_BUFFER_VIEW BufferView
@@ -95,7 +95,7 @@ void D3D12CommandList::SetVertexStream(uint32_t StartSlot, const RHIVertexStream
 
 void D3D12CommandList::SetIndexBuffer(const RHIBuffer* Buffer, size_t Offset, ERHIIndexFormat Format)
 {
-	assert(m_State == EState::Recording);
+	assert(State == EState::Recording);
 
 	auto D3DBuffer = Cast<D3D12Buffer>(Buffer);
 	D3D12_INDEX_BUFFER_VIEW BufferView
@@ -110,25 +110,25 @@ void D3D12CommandList::SetIndexBuffer(const RHIBuffer* Buffer, size_t Offset, ER
 
 void D3D12CommandList::SetPrimitiveTopology(ERHIPrimitiveTopology Topology)
 {
-	assert(m_State == EState::Recording);
+	assert(State == EState::Recording);
 	GetNative()->IASetPrimitiveTopology(GetPrimitiveTopology(Topology));
 }
 
 void D3D12CommandList::Draw(uint32_t VertexCount, uint32_t FirstVertex)
 {
-	assert(m_State == EState::Recording);
+	assert(State == EState::Recording);
 	GetNative()->DrawInstanced(VertexCount, 1u, FirstVertex, 0u);
 }
 
 void D3D12CommandList::DrawInstanced(uint32_t VertexCount, uint32_t InstanceCount, uint32_t FirstVertex, uint32_t FirstInstance)
 {
-	assert(m_State == EState::Recording);
+	assert(State == EState::Recording);
 	GetNative()->DrawInstanced(VertexCount, InstanceCount, FirstVertex, FirstInstance);
 }
 
 void D3D12CommandList::DrawIndirect(const RHIBuffer* IndirectBuffer, size_t Offset, uint32_t DrawCount, uint32_t Stride)
 {
-	assert(m_State == EState::Recording);
+	assert(State == EState::Recording);
 	assert(false); /// #TODO
 
 	(void)Stride;
@@ -137,19 +137,19 @@ void D3D12CommandList::DrawIndirect(const RHIBuffer* IndirectBuffer, size_t Offs
 
 void D3D12CommandList::DrawIndexed(uint32_t IndexCount, uint32_t FirstIndex, int32_t VertexOffset)
 {
-	assert(m_State == EState::Recording);
+	assert(State == EState::Recording);
 	GetNative()->DrawIndexedInstanced(IndexCount, 1, FirstIndex, VertexOffset, 0u);
 }
 
 void D3D12CommandList::DrawIndexedInstanced(uint32_t IndexCount, uint32_t InstanceCount, uint32_t FirstIndex, int32_t VertexOffset, uint32_t FirstInstance)
 {
-	assert(m_State == EState::Recording);
+	assert(State == EState::Recording);
 	GetNative()->DrawIndexedInstanced(IndexCount, InstanceCount, FirstIndex, VertexOffset, FirstInstance);
 }
 
 void D3D12CommandList::DrawIndexedIndirect(const RHIBuffer* IndirectBuffer, size_t Offset, uint32_t DrawCount, uint32_t Stride)
 {
-	assert(m_State == EState::Recording);
+	assert(State == EState::Recording);
 	assert(false); /// #TODO
 
 	(void)Stride;
@@ -158,13 +158,13 @@ void D3D12CommandList::DrawIndexedIndirect(const RHIBuffer* IndirectBuffer, size
 
 void D3D12CommandList::Dispatch(uint32_t GroupX, uint32_t GroupY, uint32_t GroupZ)
 {
-	assert(m_State == EState::Recording);
+	assert(State == EState::Recording);
 	GetNative()->Dispatch(GroupX, GroupY, GroupZ);
 }
 
 void D3D12CommandList::DispatchIndirect(const RHIBuffer* IndirectBuffer, size_t Offset)
 {
-	assert(m_State == EState::Recording);
+	assert(State == EState::Recording);
 	assert(false); /// #TODO
 
 	GetNative()->ExecuteIndirect(nullptr, 1u, Cast<D3D12Buffer>(IndirectBuffer)->GetNative(), Offset, nullptr, 0u);
@@ -176,7 +176,7 @@ void D3D12CommandList::PushConstants(ERHIShaderStage Stage, const RHIBuffer* Con
 
 void D3D12CommandList::SetGraphicsPipeline(const RHIGraphicsPipeline* GraphicsPipeline)
 {
-//	assert(m_State == EState::Recording && DstPipeline);
+//	assert(State == EState::Recording && DstPipeline);
 //
 //	auto D3D12Pipeline = static_cast<D3D12GraphicsPipeline*>(DstPipeline);
 //	assert(D3D12Pipeline);
@@ -204,7 +204,7 @@ void D3D12CommandList::ClearDepthStencilTexture(const RHITexture* Texture, bool 
 
 void D3D12CommandList::SetViewport(const RHIViewport& Viewport)
 {
-	assert(m_State == EState::Recording);
+	assert(State == EState::Recording);
 
 	D3D12_VIEWPORT D3DViewport
 	{
@@ -220,7 +220,7 @@ void D3D12CommandList::SetViewport(const RHIViewport& Viewport)
 
 void D3D12CommandList::SetViewports(const RHIViewport* Viewports, uint32_t NumViewports)
 {
-	assert(m_State == EState::Recording && Viewports);
+	assert(State == EState::Recording && Viewports);
 
 	std::vector<D3D12_VIEWPORT> D3DViewports(NumViewports);
 	for (uint32_t Index = 0u; Index < NumViewports; ++Index)
@@ -241,7 +241,7 @@ void D3D12CommandList::SetViewports(const RHIViewport* Viewports, uint32_t NumVi
 
 void D3D12CommandList::SetScissorRect(const RHIScissorRect& ScissorRect)
 {
-	assert(m_State == EState::Recording);
+	assert(State == EState::Recording);
 
 	D3D12_RECT D3DRect
 	{
@@ -255,7 +255,7 @@ void D3D12CommandList::SetScissorRect(const RHIScissorRect& ScissorRect)
 
 void D3D12CommandList::SetScissorRects(const RHIScissorRect* ScissorRects, uint32_t NumScissorRects)
 {
-	assert(m_State == EState::Recording && ScissorRects);
+	assert(State == EState::Recording && ScissorRects);
 	
 	std::vector<D3D12_RECT> D3DRects(NumScissorRects);
 	for (uint32_t Index = 0u; Index < NumScissorRects; ++Index)

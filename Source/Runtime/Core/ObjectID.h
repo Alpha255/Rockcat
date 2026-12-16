@@ -15,46 +15,46 @@ public:
 	constexpr ObjectID() = default;
 
 	constexpr ObjectID(TIndex Index) noexcept
-		: m_Index(Index)
+		: Index(Index)
 	{
 	}
 
 	constexpr ObjectID(const ObjectID& Other) noexcept
-		: m_Index(Other.m_Index)
+		: Index(Other.Index)
 	{
 	}
 
 	constexpr ObjectID(ObjectID&& Other) noexcept
-		: m_Index(Other.m_Index)
+		: Index(Other.Index)
 	{
-		Other.m_Index = NullIndex;
+		Other.Index = NullIndex;
 	}
 
-	constexpr ObjectID& operator=(const TIndex Index) { m_Index = Index; return *this; }
-	constexpr ObjectID& operator=(const ObjectID& Other) { m_Index = Other.m_Index; return *this; }
-	constexpr ObjectID& operator+=(const TIndex Value) { m_Index += Value; return *this; }
-	constexpr ObjectID& operator-=(const TIndex Value) { m_Index -= Value; return *this; }
+	constexpr ObjectID& operator=(const TIndex Index) { this->Index = Index; return *this; }
+	constexpr ObjectID& operator=(const ObjectID& Other) { Index = Other.Index; return *this; }
+	constexpr ObjectID& operator+=(const TIndex Value) { Index += Value; return *this; }
+	constexpr ObjectID& operator-=(const TIndex Value) { Index -= Value; return *this; }
 
 	friend ObjectID operator+(const ObjectID& Src, const TIndex Value) { return ObjectID(Src.GetIndex() + Value); }
 	friend ObjectID operator-(const ObjectID& Src, const TIndex Value) { return ObjectID(Src.GetIndex() - Value); }
 
-	constexpr TIndex GetIndex() const { assert(IsValid()); return m_Index; }
+	constexpr TIndex GetIndex() const { assert(IsValid()); return Index; }
 
 	constexpr operator bool() const { return IsValid(); }
-	constexpr bool IsValid() const { return m_Index != NullIndex; }
+	constexpr bool IsValid() const { return Index != NullIndex; }
 
-	constexpr bool operator==(const ObjectID& Other) const { return m_Index == Other.m_Index; }
-	constexpr bool operator!=(const ObjectID& Other) const { return m_Index != Other.m_Index; }
+	constexpr bool operator==(const ObjectID& Other) const { return Index == Other.Index; }
+	constexpr bool operator!=(const ObjectID& Other) const { return Index != Other.Index; }
 
 	template<class Archive>
 	void serialize(Archive& Ar)
 	{
 		Ar(
-			CEREAL_NVP(m_Index)
+			CEREAL_NVP(Index)
 		);
 	}
 private:
-	TIndex m_Index = NullIndex;
+	TIndex Index = NullIndex;
 };
 
 namespace std

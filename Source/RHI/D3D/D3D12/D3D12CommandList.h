@@ -61,6 +61,6 @@ public:
 	void SetScissorRect(const RHIScissorRect& ScissorRect) override final;
 	void SetScissorRects(const RHIScissorRect* ScissorRects, uint32_t NumScissorRects) override final;
 private:
-	D3D12CommandAllocator m_Allocator;
-	class D3D12GraphicsPipeline* m_CurGfxPipeline = nullptr;
+	D3D12CommandAllocator Allocator;
+	class D3D12GraphicsPipeline* CurGfxPipeline = nullptr;
 };

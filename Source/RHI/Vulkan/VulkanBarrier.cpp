@@ -134,9 +134,9 @@ VulkanPipelineBarrier& VulkanPipelineBarrier::AddImageLayoutTransition(
 		DstQueueFamilyIndex = GetDevice().GetQueue(DstQueue).GetFamilyIndex();
 	}
 
-	if (m_UseBarrier2)
+	if (UseBarrier2)
 	{
-		auto& ImageMemoryBarrier = m_ImageMemoryBarriers2.emplace_back();
+		auto& ImageMemoryBarrier = ImageMemoryBarriers2.emplace_back();
 		ImageMemoryBarrier.setSrcStageMask(GetPipelineStageFlagsForImageLayout<vk::PipelineStageFlags2, vk::PipelineStageFlagBits2>(SrcLayout))
 			.setSrcAccessMask(GetAccessFlagsForImageLayout<vk::AccessFlags2, vk::AccessFlagBits2>(SrcLayout))
 			.setDstStageMask(GetPipelineStageFlagsForImageLayout<vk::PipelineStageFlags2, vk::PipelineStageFlagBits2>(DstLayout))
@@ -150,7 +150,7 @@ VulkanPipelineBarrier& VulkanPipelineBarrier::AddImageLayoutTransition(
 	}
 	else
 	{
-		auto& ImageMemoryBarrier = m_ImageMemoryBarriers.emplace_back();
+		auto& ImageMemoryBarrier = ImageMemoryBarriers.emplace_back();
 		ImageMemoryBarrier.setSrcAccessMask(GetAccessFlagsForImageLayout<vk::AccessFlags, vk::AccessFlagBits>(SrcLayout))
 			.setDstAccessMask(GetAccessFlagsForImageLayout<vk::AccessFlags, vk::AccessFlagBits>(DstLayout))
 			.setOldLayout(SrcLayout)
@@ -160,8 +160,8 @@ VulkanPipelineBarrier& VulkanPipelineBarrier::AddImageLayoutTransition(
 			.setImage(Image)
 			.setSubresourceRange(Subresource);
 
-		m_SrcPipelineStageFlags |= GetPipelineStageFlagsForImageLayout<vk::PipelineStageFlags, vk::PipelineStageFlagBits>(SrcLayout);
-		m_DstPipelineStageFlags |= GetPipelineStageFlagsForImageLayout<vk::PipelineStageFlags, vk::PipelineStageFlagBits>(DstLayout);
+		SrcPipelineStageFlags |= GetPipelineStageFlagsForImageLayout<vk::PipelineStageFlags, vk::PipelineStageFlagBits>(SrcLayout);
+		DstPipelineStageFlags |= GetPipelineStageFlagsForImageLayout<vk::PipelineStageFlags, vk::PipelineStageFlagBits>(DstLayout);
 	}
 
 	return *this;
@@ -173,40 +173,40 @@ void VulkanPipelineBarrier::Submit(VulkanCommandBuffer* CommandBuffer)
 
 	vk::DependencyFlags DependencyFlags;
 
-	if (m_UseBarrier2)
+	if (UseBarrier2)
 	{
-		if (!m_MemoryBarriers2.empty() || !m_BufferMemoryBarriers2.empty() || !m_ImageMemoryBarriers2.empty())
+		if (!MemoryBarriers2.empty() || !BufferMemoryBarriers2.empty() || !ImageMemoryBarriers2.empty())
 		{
 			vk::DependencyInfo DependencyInfo;
 			DependencyInfo.setDependencyFlags(DependencyFlags)
-				.setMemoryBarriers(m_MemoryBarriers2)
-				.setBufferMemoryBarriers(m_BufferMemoryBarriers2)
-				.setImageMemoryBarriers(m_ImageMemoryBarriers2);
+				.setMemoryBarriers(MemoryBarriers2)
+				.setBufferMemoryBarriers(BufferMemoryBarriers2)
+				.setImageMemoryBarriers(ImageMemoryBarriers2);
 			CommandBuffer->GetNative().pipelineBarrier2(DependencyInfo);
 
-			m_MemoryBarriers2.clear();
-			m_BufferMemoryBarriers2.clear();
-			m_ImageMemoryBarriers2.clear();
+			MemoryBarriers2.clear();
+			BufferMemoryBarriers2.clear();
+			ImageMemoryBarriers2.clear();
 		}
 	}
 	else
 	{
-		if (!m_MemoryBarriers.empty() || !m_BufferMemoryBarriers.empty() || !m_ImageMemoryBarriers.empty())
+		if (!MemoryBarriers.empty() || !BufferMemoryBarriers.empty() || !ImageMemoryBarriers.empty())
 		{
 			CommandBuffer->GetNative().pipelineBarrier(
-				m_SrcPipelineStageFlags, 
-				m_DstPipelineStageFlags, 
+				SrcPipelineStageFlags, 
+				DstPipelineStageFlags, 
 				DependencyFlags, 
-				m_MemoryBarriers, 
-				m_BufferMemoryBarriers, 
-				m_ImageMemoryBarriers);
+				MemoryBarriers, 
+				BufferMemoryBarriers, 
+				ImageMemoryBarriers);
 
-			m_MemoryBarriers.clear();
-			m_BufferMemoryBarriers.clear();
-			m_ImageMemoryBarriers.clear();
+			MemoryBarriers.clear();
+			BufferMemoryBarriers.clear();
+			ImageMemoryBarriers.clear();
 
-			m_SrcPipelineStageFlags = vk::PipelineStageFlags(0u);
-			m_DstPipelineStageFlags = vk::PipelineStageFlags(0u);
+			SrcPipelineStageFlags = vk::PipelineStageFlags(0u);
+			DstPipelineStageFlags = vk::PipelineStageFlags(0u);
 		}
 	}
 }

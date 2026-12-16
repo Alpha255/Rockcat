@@ -62,16 +62,16 @@ public:
 	void SetScissorRect(const RHIScissorRect& ScissorRect) override final;
 	void SetScissorRects(const RHIScissorRect* ScissorRects, uint32_t NumScissorRects) override final;
 
-	const VulkanFence& GetFence() { return m_Fence; }
-	const std::vector<VulkanSemaphore*> GetWaitSemaphores() const { return m_WaitSemaphores; }
-	const std::vector<vk::PipelineStageFlags>& GetWaitDstStageFlags() const { return m_WaitDstStageFlags; }
+	const VulkanFence& GetFence() { return Fence; }
+	const std::vector<VulkanSemaphore*> GetWaitSemaphores() const { return WaitSemaphores; }
+	const std::vector<vk::PipelineStageFlags>& GetWaitDstStageFlags() const { return WaitDstStageFlags; }
 protected:
 	friend class VulkanCommandListContext;
 
 	void RefreshStatus() override final;
 private:
-	class VulkanCommandPool& m_Pool;
-	VulkanFence m_Fence;
-	std::vector<VulkanSemaphore*> m_WaitSemaphores;
-	std::vector<vk::PipelineStageFlags> m_WaitDstStageFlags;
+	class VulkanCommandPool& Pool;
+	VulkanFence Fence;
+	std::vector<VulkanSemaphore*> WaitSemaphores;
+	std::vector<vk::PipelineStageFlags> WaitDstStageFlags;
 };

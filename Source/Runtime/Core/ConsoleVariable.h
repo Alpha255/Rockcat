@@ -57,25 +57,25 @@ class TCVarStorage
 {
 public:
 	explicit TCVarStorage(const T& DefaultValue)
-		: m_Value(DefaultValue)
+		: Value(DefaultValue)
 	{
 	}
 
-	void Set(const T& Value)
+	void Set(const T& InValue)
 	{
-		std::lock_guard Locker(m_Lock);
-		m_Value = Value;
+		std::lock_guard Locker(Lock);
+		this->Value = InValue;
 	}
 
 	T Get() const
 	{
-		std::lock_guard Locker(m_Lock);
-		return m_Value;
+		std::lock_guard Locker(Lock);
+		return Value;
 	}
 
 private:
-	mutable std::mutex m_Lock;
-	T m_Value;
+	mutable std::mutex Lock;
+	T Value;
 };
 
 template<class T>
@@ -83,15 +83,15 @@ class TCVarStorage<T, true>
 {
 public:
 	explicit TCVarStorage(const T& DefaultValue)
-		: m_Value(DefaultValue)
+		: Value(DefaultValue)
 	{
 	}
 
-	void Set(const T& Value) { m_Value.store(Value, std::memory_order_relaxed); }
-	T Get() const { return m_Value.load(std::memory_order_relaxed); }
+	void Set(const T& InValue) { this->Value.store(InValue, std::memory_order_relaxed); }
+	T Get() const { return Value.load(std::memory_order_relaxed); }
 
 private:
-	std::atomic<T> m_Value;
+	std::atomic<T> Value;
 };
 
 class ConsoleVariableManager : public Singleton<ConsoleVariableManager>
@@ -103,7 +103,7 @@ public:
 private:
 	Name GetCategory(IConsoleVariable* CVar) const;
 
-	std::unordered_map<Name, std::unordered_map<Name, class IConsoleVariable*>> m_Variables;
+	std::unordered_map<Name, std::unordered_map<Name, class IConsoleVariable*>> Variables;
 };
 
 class IConsoleVariable
@@ -112,8 +112,8 @@ public:
 	IConsoleVariable(const char* Name, const char* Description);
 	virtual ~IConsoleVariable() = default;
 
-	const Name& GetName() const { return m_Name; }
-	std::string_view GetDescription() const { return m_Description; }
+	const Name& GetName() const { return VariableName; }
+	std::string_view GetDescription() const { return Description; }
 
 	virtual bool IsBool() const { return false; }
 	virtual bool IsInt() const { return false; }
@@ -123,11 +123,11 @@ public:
 
 	bool SetFromString(std::string_view Command);
 protected:
-	virtual bool SetValue(std::string_view Value) = 0;
+	virtual bool SetValue(std::string_view InValue) = 0;
 
 private:
-	Name m_Name;
-	string m_Description;
+	Name VariableName;
+	string Description;
 };
 
 template<class T>
@@ -136,12 +136,12 @@ class ConsoleVariable : public IConsoleVariable
 public:
 	ConsoleVariable(const char* Name, const char* Description, const T& DefaultValue)
 		: IConsoleVariable(Name, Description)
-		, m_Value(DefaultValue)
+		, Value(DefaultValue)
 	{
 	}
 
-	void Set(const T& Value) { m_Value.Set(Value); }
-	T Get() const { return m_Value.Get(); }
+	void Set(const T& InValue) { this->Value.Set(InValue); }
+	T Get() const { return Value.Get(); }
 
 	bool IsBool() const override { return std::is_same_v<T, bool>; }
 	bool IsInt() const override { return std::is_same_v<T, int32_t>; }
@@ -150,18 +150,18 @@ public:
 	bool IsString() const override { return std::is_same_v<T, std::string>; }
 
 protected:
-	bool SetValue(std::string_view Value) override
+	bool SetValue(std::string_view InValue) override
 	{
 		T Parsed{};
-		if (!TCVarParser<T>::Parse(Value, Parsed))
+		if (!TCVarParser<T>::Parse(InValue, Parsed))
 		{
 			return false;
 		}
 
-		m_Value.Set(Parsed);
+		this->Value.Set(Parsed);
 		return true;
 	}
 
 private:
-	TCVarStorage<T> m_Value;
+	TCVarStorage<T> Value;
 };

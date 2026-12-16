@@ -28,16 +28,16 @@ private:
 		eCount
 	};
 
-	Geometry::Model m_Bunny;
+	Geometry::Model Bunny;
 
-	RVertexShader m_VertexShader;
-	RPixelShader m_PixelShader[eCount];
-	RBuffer m_CBufferVS;
-	RBuffer m_CBufferPS;
+	RVertexShader VertexShader;
+	RPixelShader PixelShader[eCount];
+	RBuffer CBufferVS;
+	RBuffer CBufferPS;
 
-	Material m_BunnyMaterial;
+	Material BunnyMaterial;
 
-	int32_t m_LightingType = eHemisphericAmbient;
-	bool m_Wireframe = false;
-	bool m_DrawBoundingBox = false;
+	int32_t LightingType = eHemisphericAmbient;
+	bool Wireframe = false;
+	bool DrawBoundingBox = false;
 };

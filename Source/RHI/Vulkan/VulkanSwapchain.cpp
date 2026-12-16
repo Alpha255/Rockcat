@@ -17,7 +17,7 @@ VulkanSurface::VulkanSurface(const VulkanDevice& Device, const void* WindowHandl
 	CreateInfo.setHinstance(reinterpret_cast<::HINSTANCE>(Application::Get().GetHandle()))
 		.setHwnd(reinterpret_cast<::HWND>(const_cast<void*>(WindowHandle)));
 
-	VERIFY_VK(GetNativeInstance().createWin32SurfaceKHR(&CreateInfo, VK_ALLOCATION_CALLBACKS, &m_Native));
+	VERIFY_VK(GetNativeInstance().createWin32SurfaceKHR(&CreateInfo, VK_ALLOCATION_CALLBACKS, &Native));
 #else
 	assert(0);
 #endif
@@ -25,15 +25,15 @@ VulkanSurface::VulkanSurface(const VulkanDevice& Device, const void* WindowHandl
 
 VulkanSurface::~VulkanSurface()
 {
-	GetNativeInstance().destroy(m_Native);
-	m_Native = nullptr;
+	GetNativeInstance().destroy(Native);
+	Native = nullptr;
 }
 
 VulkanSwapchain::VulkanSwapchain(const VulkanDevice& Device, const RHISwapchainDesc& Desc)
 	: VkHwResource(Device)
 	, RHISwapchain(Desc)
-	, m_ColorFormat(Desc.HDR ? vk::Format::eA2R10G10B10UnormPack32 : vk::Format::eR8G8B8A8Unorm)
-	//, m_PresentComplete(std::move(std::make_unique<VulkanSemaphore>(Device)))
+	, ColorFormat(Desc.HDR ? vk::Format::eA2R10G10B10UnormPack32 : vk::Format::eR8G8B8A8Unorm)
+	//, PresentComplete(std::move(std::make_unique<VulkanSemaphore>(Device)))
 {
 	Create(true);
 }
@@ -42,7 +42,7 @@ void VulkanSwapchain::Create(bool RecreateSurface)
 {	
 	if (RecreateSurface)
 	{
-		m_Surface = std::make_unique<VulkanSurface>(GetDevice(), m_WindowHandle);
+		Surface = std::make_unique<VulkanSurface>(GetDevice(), WindowHandle);
 	}
 
 	/// VK_PRESENT_MODE_IMMEDIATE_KHR: Images submitted by your application are transferred to the screen right away, which may result in tearing
@@ -58,15 +58,15 @@ void VulkanSwapchain::Create(bool RecreateSurface)
 	/// images that are already queued are simply replaced with the newer ones. This mode can be used to implement triple buffering, which allows you 
 	/// to avoid tearing with significantly less latency issues than standard vertical sync that uses double buffering
 	
-	auto PresentModes = GetNativePhysicalDevice().getSurfacePresentModesKHR(m_Surface->GetNative());
-	vk::PresentModeKHR PresentMode = m_VSync ? vk::PresentModeKHR::eFifo : vk::PresentModeKHR::eMailbox;
+	auto PresentModes = GetNativePhysicalDevice().getSurfacePresentModesKHR(Surface->GetNative());
+	vk::PresentModeKHR PresentMode = VSync ? vk::PresentModeKHR::eFifo : vk::PresentModeKHR::eMailbox;
 	VERIFY(std::find(PresentModes.cbegin(), PresentModes.cend(), PresentMode) != PresentModes.end());
 
 	auto QueueFamilyProperties = GetNativePhysicalDevice().getQueueFamilyProperties();
 	std::vector<VkBool32> SurfaceSupportKHRs(QueueFamilyProperties.size());
 	for (uint32_t QueueFamilyPropertyIndex = 0u; QueueFamilyPropertyIndex < QueueFamilyProperties.size(); ++QueueFamilyPropertyIndex)
 	{
-		VERIFY_VK(GetNativePhysicalDevice().getSurfaceSupportKHR(QueueFamilyPropertyIndex, m_Surface->GetNative(), &SurfaceSupportKHRs[QueueFamilyPropertyIndex]));
+		VERIFY_VK(GetNativePhysicalDevice().getSurfaceSupportKHR(QueueFamilyPropertyIndex, Surface->GetNative(), &SurfaceSupportKHRs[QueueFamilyPropertyIndex]));
 	}
 
 	uint32_t GraphicQueue = ~0u;
@@ -99,12 +99,12 @@ void VulkanSwapchain::Create(bool RecreateSurface)
 
 	assert(GraphicQueue != ~0u && PresentQueue !=~0u && GraphicQueue == PresentQueue);
 
-	auto SurfaceCapabilities = GetNativePhysicalDevice().getSurfaceCapabilitiesKHR(m_Surface->GetNative());
+	auto SurfaceCapabilities = GetNativePhysicalDevice().getSurfaceCapabilitiesKHR(Surface->GetNative());
 
 	/// currentExtent is authoritative whenever it is defined (always the case on Win32): the window
 	/// system sizes the surface itself and the spec demands imageExtent to match it. Silently
 	/// clamping a different request here would both create a swapchain of another size than asked
-	/// for and overwrite m_Width/m_Height with that size, sending callers that compare against
+	/// for and overwrite Width/Height with that size, sending callers that compare against
 	/// their request into resizing every single frame.
 	vk::Extent2D Extent;
 	if (SurfaceCapabilities.currentExtent.width != UINT32_MAX)
@@ -115,13 +115,13 @@ void VulkanSwapchain::Create(bool RecreateSurface)
 	{
 		Extent = vk::Extent2D
 		{
-			std::max<uint32_t>(std::min<uint32_t>(m_Width, SurfaceCapabilities.maxImageExtent.width), SurfaceCapabilities.minImageExtent.width),
-			std::max<uint32_t>(std::min<uint32_t>(m_Height, SurfaceCapabilities.maxImageExtent.height), SurfaceCapabilities.minImageExtent.height),
+			std::max<uint32_t>(std::min<uint32_t>(Width, SurfaceCapabilities.maxImageExtent.width), SurfaceCapabilities.minImageExtent.width),
+			std::max<uint32_t>(std::min<uint32_t>(Height, SurfaceCapabilities.maxImageExtent.height), SurfaceCapabilities.minImageExtent.height),
 		};
 	}
 
-	m_Width = Extent.width;
-	m_Height = Extent.height;
+	Width = Extent.width;
+	Height = Extent.height;
 
 	vk::ImageUsageFlags UsageFlags(vk::ImageUsageFlagBits::eColorAttachment);
 	if (SurfaceCapabilities.supportedUsageFlags & vk::ImageUsageFlagBits::eTransferSrc)
@@ -161,12 +161,12 @@ void VulkanSwapchain::Create(bool RecreateSurface)
 		SurfaceTransformFlagBits = SurfaceCapabilities.currentTransform;
 	}
 
-	auto SurfaceFormats = GetNativePhysicalDevice().getSurfaceFormatsKHR(m_Surface->GetNative());
+	auto SurfaceFormats = GetNativePhysicalDevice().getSurfaceFormatsKHR(Surface->GetNative());
 
 	vk::ColorSpaceKHR ColorSpace = static_cast<vk::ColorSpaceKHR>(VkColorSpaceKHR::VK_COLOR_SPACE_MAX_ENUM_KHR);
 	for (auto const& SurfaceFormat : SurfaceFormats)
 	{
-		if (SurfaceFormat.format == m_ColorFormat)
+		if (SurfaceFormat.format == this->ColorFormat)
 		{
 			ColorSpace = SurfaceFormat.colorSpace;
 			break;
@@ -174,24 +174,24 @@ void VulkanSwapchain::Create(bool RecreateSurface)
 	}
 	if (ColorSpace == static_cast<vk::ColorSpaceKHR>(VkColorSpaceKHR::VK_COLOR_SPACE_MAX_ENUM_KHR))
 	{
-		vk::Format ColorFormat = vk::Format::eUndefined;
-		switch (m_ColorFormat)
+		vk::Format SurfaceColorFormat = vk::Format::eUndefined;
+		switch (this->ColorFormat)
 		{
 		case vk::Format::eR8G8B8A8Unorm:
 		case vk::Format::eR8G8B8A8Srgb:
 		case vk::Format::eB8G8R8A8Unorm:
 		case vk::Format::eB8G8R8A8Srgb:
-			ColorFormat = m_ColorFormat;
+			SurfaceColorFormat = this->ColorFormat;
 		}
 
-		if (ColorFormat != vk::Format::eUndefined)
+		if (SurfaceColorFormat != vk::Format::eUndefined)
 		{
 			for (auto const& SurfaceFormat : SurfaceFormats)
 			{
-				if (SurfaceFormat.format == ColorFormat)
+				if (SurfaceFormat.format == SurfaceColorFormat)
 				{
 					ColorSpace = SurfaceFormat.colorSpace;
-					m_ColorFormat = ColorFormat;
+					this->ColorFormat = SurfaceColorFormat;
 					break;
 				}
 			}
@@ -208,13 +208,13 @@ void VulkanSwapchain::Create(bool RecreateSurface)
 
 	/// VK_SHARING_MODE_CONCURRENT: Images can be used across multiple queue families without explicit ownership transfers,
 	/// concurrent mode requires you to specify at least two distinct queue families
-	vk::SwapchainKHR OldSwapchain = m_Native;
+	vk::SwapchainKHR OldSwapchain = Native;
 
 	vk::SwapchainCreateInfoKHR CreateInfo;
-	CreateInfo.setOldSwapchain(m_Native)
-		.setSurface(m_Surface->GetNative())
+	CreateInfo.setOldSwapchain(Native)
+		.setSurface(Surface->GetNative())
 		.setMinImageCount(PresentMode == vk::PresentModeKHR::eMailbox ? std::min<uint32_t>(SurfaceCapabilities.minImageCount + 1u, SurfaceCapabilities.maxImageCount) : SurfaceCapabilities.minImageCount)
-		.setImageFormat(m_ColorFormat)
+		.setImageFormat(this->ColorFormat)
 		.setImageColorSpace(ColorSpace)
 		.setImageExtent(Extent)
 		.setImageArrayLayers(1u)                           /// This is always 1 unless you are developing a stereoscopic 3D application
@@ -251,12 +251,12 @@ void VulkanSwapchain::Create(bool RecreateSurface)
 	if (GetDevice().GetExtensionSettings().FullscreenExclusive)
 	{
 		vk::SurfaceFullScreenExclusiveInfoEXT FullscreenExclusiveInfo;
-		FullscreenExclusiveInfo.setFullScreenExclusive(m_Fullscreen ? vk::FullScreenExclusiveEXT::eAllowed : vk::FullScreenExclusiveEXT::eDisallowed);
+		FullscreenExclusiveInfo.setFullScreenExclusive(Fullscreen ? vk::FullScreenExclusiveEXT::eAllowed : vk::FullScreenExclusiveEXT::eDisallowed);
 
 		SetPNext(CreateInfo, FullscreenExclusiveInfo);
 	}
 
-	VERIFY_VK(GetNativeDevice().createSwapchainKHR(&CreateInfo, VK_ALLOCATION_CALLBACKS, &m_Native));
+	VERIFY_VK(GetNativeDevice().createSwapchainKHR(&CreateInfo, VK_ALLOCATION_CALLBACKS, &Native));
 
 	if (OldSwapchain)
 	{
@@ -264,23 +264,23 @@ void VulkanSwapchain::Create(bool RecreateSurface)
 		OldSwapchain = nullptr;
 	}
 
-	auto Images = GetNativeDevice().getSwapchainImagesKHR(m_Native);
+	auto Images = GetNativeDevice().getSwapchainImagesKHR(Native);
 
-	m_BackBuffers.resize(Images.size());
+	BackBuffers.resize(Images.size());
 	for (uint32_t Index = 0u; Index < Images.size(); ++Index)
 	{
 		RHITextureDesc Desc;
-		Desc.SetWidth(m_Width)
-			.SetHeight(m_Height)
+		Desc.SetWidth(Width)
+			.SetHeight(Height)
 			.SetDepth(1u)
 			.SetNumArrayLayer(1u)
 			.SetNumMipLevel(1u)
 			.SetDimension(ERHITextureDimension::T_2D)
-			.SetFormat(RHI::VkFormatToRHIFormat(static_cast<uint32_t>(m_ColorFormat)))
+			.SetFormat(RHI::VkFormatToRHIFormat(static_cast<uint32_t>(this->ColorFormat)))
 			.SetSampleCount(ERHISampleCount::Sample_1_Bit)
 			.SetUsages(ERHIBufferUsageFlags::None)
 			.SetName(string::format("SwapchainImage-{}", Index));
-		m_BackBuffers[Index] = std::make_shared<VulkanTexture>(GetDevice(), Desc, Images[Index]);
+		BackBuffers[Index] = std::make_shared<VulkanTexture>(GetDevice(), Desc, Images[Index]);
 	}
 
 	SetNumBackBuffer(CreateInfo.minImageCount);
@@ -289,12 +289,12 @@ void VulkanSwapchain::Create(bool RecreateSurface)
 void VulkanSwapchain::Recreate()
 {
 	vk::SurfaceCapabilitiesKHR SurfaceCapabilities;
-	if (vk::Result::eErrorSurfaceLostKHR == GetNativePhysicalDevice().getSurfaceCapabilitiesKHR(m_Surface->GetNative(), &SurfaceCapabilities))
+	if (vk::Result::eErrorSurfaceLostKHR == GetNativePhysicalDevice().getSurfaceCapabilitiesKHR(Surface->GetNative(), &SurfaceCapabilities))
 	{
-		if (m_Native)
+		if (Native)
 		{
-			GetNativeDevice().destroy(m_Native, VK_ALLOCATION_CALLBACKS);
-			m_Native = nullptr;
+			GetNativeDevice().destroy(Native, VK_ALLOCATION_CALLBACKS);
+			Native = nullptr;
 
 			Create(true);
 		}
@@ -305,15 +305,15 @@ void VulkanSwapchain::Recreate()
 	}
 }
 
-void VulkanSwapchain::Resize(uint32_t Width, uint32_t Height)
+void VulkanSwapchain::Resize(uint32_t InWidth, uint32_t InHeight)
 {
-	if ((Width == 0u || Height == 0u) || (m_Width == Width && m_Height == Height))
+	if ((InWidth == 0u || InHeight == 0u) || (this->Width == InWidth && this->Height == InHeight))
 	{
 		return;
 	}
 
-	m_Width = Width;
-	m_Height = Height;
+	this->Width = InWidth;
+	this->Height = InHeight;
 
 	/// Recording the new size is not enough on its own: the only other caller of Create() is
 	/// AdvanceFrame(), and only once acquireNextImageKHR() complains the chain is out of date,
@@ -325,18 +325,18 @@ void VulkanSwapchain::Resize(uint32_t Width, uint32_t Height)
 
 void VulkanSwapchain::AdvanceFrame()
 {
-	assert(m_Native);
+	assert(Native);
 
 	auto Result = GetNativeDevice().acquireNextImageKHR(
-		m_Native,
+		Native,
 		std::numeric_limits<uint64_t>::max(),  /// Wait infinite ???
-		//m_PresentComplete->Get(),            /// Signal present complete semaphore
+		//PresentComplete->Get(),            /// Signal present complete semaphore
 		nullptr,
 		nullptr,                               /// No fence to signal???
-		&m_BackBufferIndex);
+		&BackBufferIndex);
 
 	/// VK_SUBOPTIMAL_KHR: A swapchain no longer matches the surface properties exactly, but can still be used to present to the surface successfully.
-	// assert(m_CurImageIndex < m_BackBuffers.size());
+	// assert(CurImageIndex < BackBuffers.size());
 
 	if (!(Result == vk::Result::eSuccess || Result == vk::Result::eSuboptimalKHR))
 	{
@@ -352,13 +352,13 @@ void VulkanSwapchain::AdvanceFrame()
 	}
 
 #if false
-	m_Device->Queue(EQueueType::Graphics)->AddWaitSemaphore(m_PresentComplete->get());
+	Device->Queue(EQueueType::Graphics)->AddWaitSemaphore(PresentComplete->get());
 #endif
 }
 
 void VulkanSwapchain::TransitionToPresent(RHICommandBuffer* CommandBuffer)
 {
-	assert(m_Native && CommandBuffer);
+	assert(Native && CommandBuffer);
 
 	auto BackBuffer = static_cast<const VulkanTexture*>(GetBackBuffer());
 	assert(BackBuffer && BackBuffer->GetNative());
@@ -383,15 +383,15 @@ void VulkanSwapchain::TransitionToPresent(RHICommandBuffer* CommandBuffer)
 
 void VulkanSwapchain::Present()
 {
-	assert(m_Native);
+	assert(Native);
 
 #if false
-	m_Device->Queue(EQueueType::Graphics)->AddSignalSemaphore(m_PresentComplete->get());
+	Device->Queue(EQueueType::Graphics)->AddSignalSemaphore(PresentComplete->get());
 #endif
 
 	const vk::SwapchainKHR Swapchains[]
 	{
-		m_Native
+		Native
 	};
 
 	/// Swapchain creation asserts the graphics queue is also the present queue.
@@ -408,7 +408,7 @@ void VulkanSwapchain::Present()
 	vk::PresentInfoKHR PresentInfo;
 	PresentInfo.setWaitSemaphores(WaitSemaphores)
 		.setSwapchains(Swapchains)
-		.setPImageIndices(&m_BackBufferIndex);
+		.setPImageIndices(&BackBufferIndex);
 
 	auto Result = PresentQueue.presentKHR(&PresentInfo);
 	if (!(Result == vk::Result::eSuccess || Result == vk::Result::eSuboptimalKHR))
@@ -437,14 +437,14 @@ VulkanSwapchain::~VulkanSwapchain()
 	/// Presentable images are owned by the swapchain and are destroyed by vkDestroySwapchainKHR.
 	/// Detach the handles first, otherwise ~VulkanTexture (VkHwResource<vk::Image>) calls
 	/// vkDestroyImage on them, which is undefined behaviour.
-	for (auto& BackBuffer : m_BackBuffers)
+	for (auto& BackBuffer : BackBuffers)
 	{
 		static_cast<VulkanTexture*>(BackBuffer.get())->GetNative() = nullptr;
 	}
-	m_BackBuffers.clear();
+	BackBuffers.clear();
 
 	/// The swapchain must be destroyed before the surface it was created from.
 	VkHwResource::Destroy();
 
-	m_Surface.reset();
+	Surface.reset();
 }

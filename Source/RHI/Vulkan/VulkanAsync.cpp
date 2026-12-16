@@ -8,7 +8,7 @@ VulkanFence::VulkanFence(const VulkanDevice& Device, bool Signaled)
 	vk::FenceCreateInfo CreateInfo;
 	CreateInfo.setFlags(Signaled ? vk::FenceCreateFlagBits::eSignaled : vk::FenceCreateFlags());
 
-	VERIFY_VK(GetNativeDevice().createFence(&CreateInfo, VK_ALLOCATION_CALLBACKS, &m_Native));
+	VERIFY_VK(GetNativeDevice().createFence(&CreateInfo, VK_ALLOCATION_CALLBACKS, &Native));
 }
 
 bool VulkanFence::IsSignaled() const
@@ -17,7 +17,7 @@ bool VulkanFence::IsSignaled() const
 	/// If the device has been lost, vkGetFenceStatus may return any of the (VK_SUCCESS|VK_NOT_READY|VK_ERROR_DEVICE_LOST). 
 	/// If the device has been lost and vkGetFenceStatus is called repeatedly, it will eventually return either VK_SUCCESS or VK_ERROR_DEVICE_LOST.
 
-	switch (GetNativeDevice().getFenceStatus(m_Native))
+	switch (GetNativeDevice().getFenceStatus(Native))
 	{
 	case vk::Result::eSuccess:
 		return true;
@@ -32,7 +32,7 @@ bool VulkanFence::IsSignaled() const
 
 void VulkanFence::Reset() const
 {
-	VERIFY_VK(GetNativeDevice().resetFences(1u, &m_Native));
+	VERIFY_VK(GetNativeDevice().resetFences(1u, &Native));
 }
 
 void VulkanFence::Wait(uint64_t Nanoseconds) const
@@ -42,7 +42,7 @@ void VulkanFence::Wait(uint64_t Nanoseconds) const
 	  If waitAll is VK_TRUE, then the condition is that all fences in pFences are signaled. 
 	  Otherwise, the condition is that at least one fence in pFences is signaled.
 	*/
-	VERIFY_VK(GetNativeDevice().waitForFences(1u, &m_Native, true, Nanoseconds));
+	VERIFY_VK(GetNativeDevice().waitForFences(1u, &Native, true, Nanoseconds));
 }
 
 VulkanSemaphore::VulkanSemaphore(const VulkanDevice& Device)
@@ -65,7 +65,7 @@ VulkanSemaphore::VulkanSemaphore(const VulkanDevice& Device)
 #endif
 	}
 
-	VERIFY_VK(GetNativeDevice().createSemaphore(&CreateInfo, VK_ALLOCATION_CALLBACKS, &m_Native));
+	VERIFY_VK(GetNativeDevice().createSemaphore(&CreateInfo, VK_ALLOCATION_CALLBACKS, &Native));
 
 	/// When a batch is submitted to a queue via a queue submission, and it includes semaphores to be signaled, 
 	/// it defines a memory dependency on the batch, and defines semaphore signal operations which set the semaphores to the signaled state.
@@ -81,7 +81,7 @@ uint64_t VulkanSemaphore::GetCounterValue() const
 	uint64_t Value = std::numeric_limits<uint64_t>::max();
 	if (GetDevice().GetExtensionSettings().TimelineSemaphore)
 	{
-		VERIFY_VK(GetNativeDevice().getSemaphoreCounterValue(m_Native, &Value));
+		VERIFY_VK(GetNativeDevice().getSemaphoreCounterValue(Native, &Value));
 	}
 	return Value;
 }
@@ -92,7 +92,7 @@ void VulkanSemaphore::Wait(uint64_t Value, uint64_t Nanoseconds) const
 	{
 		vk::SemaphoreWaitInfo WaitInfo;
 		WaitInfo.setSemaphoreCount(1u)
-			.setPSemaphores(&m_Native)
+			.setPSemaphores(&Native)
 			.setPValues(&Value);
 
 		VERIFY_VK(GetNativeDevice().waitSemaphores(&WaitInfo, Nanoseconds));
@@ -104,7 +104,7 @@ void VulkanSemaphore::Signal(uint64_t Value) const
 	if (GetDevice().GetExtensionSettings().TimelineSemaphore)
 	{
 		vk::SemaphoreSignalInfo SignalInfo;
-		SignalInfo.setSemaphore(m_Native)
+		SignalInfo.setSemaphore(Native)
 			.setValue(Value);
 
 		VERIFY_VK(GetNativeDevice().signalSemaphore(&SignalInfo));
@@ -119,7 +119,7 @@ VulkanEvent::VulkanEvent(const VulkanDevice& Device)
 	/// No command exists to wait for an event to become signaled on the host.
 
 	vk::EventCreateInfo CreateInfo;
-	VERIFY_VK(GetNativeDevice().createEvent(&CreateInfo, VK_ALLOCATION_CALLBACKS, &m_Native));
+	VERIFY_VK(GetNativeDevice().createEvent(&CreateInfo, VK_ALLOCATION_CALLBACKS, &Native));
 
 	/// The state of an event can also be updated on the device by commands inserted in command buffers.
 	/// To set the state of an event to signaled from a device, call: vkCmdSetEvent
@@ -127,7 +127,7 @@ VulkanEvent::VulkanEvent(const VulkanDevice& Device)
 
 bool VulkanEvent::IsSignaled() const
 {
-	switch (GetNativeDevice().getEventStatus(m_Native))
+	switch (GetNativeDevice().getEventStatus(Native))
 	{
 	case vk::Result::eEventSet:
 		return true;
@@ -143,12 +143,12 @@ void VulkanEvent::Signal(bool Signaled) const
 	if (Signaled)
 	{
 		/// Set the state of an event to signaled from the host
-		GetNativeDevice().setEvent(m_Native);
+		GetNativeDevice().setEvent(Native);
 	}
 	else
 	{
 		/// Set the state of an event to unsignaled from the host
-		GetNativeDevice().resetEvent(m_Native);
+		GetNativeDevice().resetEvent(Native);
 	}
 }
 
@@ -576,7 +576,7 @@ VulkanPipelineBarrier& VulkanPipelineBarrier::TransitionResourceState(VulkanImag
 			}
 		);
 
-		if (m_Command->Device()->Options().SubmitBarriersIM)
+		if (Command->GetDevice()->Options().SubmitBarriersIM)
 		{
 			///LOG_DEBUG("Transition \"{}\"'s image layout from {} to {}", image->debugName(), nameofVkImageLayout(srcState.imageLayout()), nameofVkImageLayout(dstState.imageLayout()));
 			Commit();
@@ -603,7 +603,7 @@ VulkanPipelineBarrier& VulkanPipelineBarrier::TransitionResourceState(VulkanBuff
 
 		Buffer->CurrentState = Dst;
 
-		if (m_Command->Device()->Options().SubmitBarriersIM)
+		if (Command->GetDevice()->Options().SubmitBarriersIM)
 		{
 			Commit();
 		}
@@ -614,23 +614,23 @@ VulkanPipelineBarrier& VulkanPipelineBarrier::TransitionResourceState(VulkanBuff
 
 void VulkanPipelineBarrier::Commit()
 {
-	assert(m_Command->Get() != VK_NULL_HANDLE);
+	assert(Command->Get() != VK_NULL_HANDLE);
 
 	const bool HasMemoryBarrier = GlobalMemoryBarrier.srcAccessMask != VK_ACCESS_NONE_KHR || GlobalMemoryBarrier.dstAccessMask != VK_ACCESS_NONE_KHR;
 
 	if (HasMemoryBarrier || ImageBarriers.size() > 0u || BufferBarriers.size() > 0u)
 	{
 #if true
-		if (m_Command->IsInsideRenderpass())
+		if (Command->IsInsideRenderpass())
 		{
-			m_Command->EndRenderPass();
+			Command->EndRenderPass();
 		}
 #endif
 
-		assert(!m_Command->IsInsideRenderpass());
+		assert(!Command->IsInsideRenderpass());
 
 		vkCmdPipelineBarrier(
-			m_Command->Get(),
+			Command->Get(),
 			SrcStageFlags,
 			DstStageFlags,
 			0u,

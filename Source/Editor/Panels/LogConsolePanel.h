@@ -37,11 +37,11 @@ private:
 		Math::Color TextColor = Math::Color::White;
 	};
 
-	uint32_t m_LogLevelFilter = 0u;
-	std::vector<LogLevelConfig> m_LogLevelConfigs;
-	std::mutex m_LogLock;
-	std::vector<LogMessage> m_PendingMessages;
-	std::vector<LogMessage> m_LogMessages;
-	int32_t m_NextMessageID = 0;
-	ImGuiTextFilter m_TextFilter;
+	uint32_t LogLevelFilter = 0u;
+	std::vector<LogLevelConfig> LogLevelConfigs;
+	std::mutex LogLock;
+	std::vector<LogMessage> PendingMessages;
+	std::vector<LogMessage> LogMessages;
+	int32_t NextMessageID = 0;
+	ImGuiTextFilter TextFilter;
 };

@@ -47,54 +47,54 @@ ForwardShadingPass::ForwardShadingPass(const Scene* TargetScene, const Camera* V
 
 	auto RHIDevice = IRenderer::Get().Device();
 
-	m_LinearSampler = RHIDevice->GetOrCreateSampler(desc);
+	LinearSampler = RHIDevice->GetOrCreateSampler(desc);
 
-	m_Transform = RHIDevice->CreateUniformBuffer(sizeof(Transform));
+	Transform = RHIDevice->CreateUniformBuffer(sizeof(Transform));
 
-	m_Lighting = RHIDevice->CreateUniformBuffer(sizeof(Lighting));
+	Lighting = RHIDevice->CreateUniformBuffer(sizeof(Lighting));
 
-	///m_Camera->setLookAt(Vec3(0.0f, 0.4f, 0.4f), Vec3());
+	///Camera->setLookAt(Vec3(0.0f, 0.4f, 0.4f), Vec3());
 }
 
 void ForwardShadingPass::SetupMaterial(const MeshInstance* Mesh)
 {
 	assert(Mesh && Mesh->GetMesh() && Mesh->GetMaterial());
 
-	if (m_LastMaterial != Mesh->GetMaterial())
+	if (LastMaterial != Mesh->GetMaterial())
 	{
-		m_LastMaterial = Mesh->GetMaterial();
+		LastMaterial = Mesh->GetMaterial();
 
-		m_GraphicsPipelineDesc.PrimitiveTopology = Mesh->GetMesh()->PrimitiveTopology();
-		m_GraphicsPipelineDesc.InputLayout = Mesh->GetMesh()->InputLayout();
-		m_GraphicsPipelineDesc.FrameBuffer = m_FrameBuffer.get();
-		m_GraphicsPipelineDesc.Shaders = m_LastMaterial->PipelineShaders();
-		m_GraphicsPipelineDesc.BlendState.RenderTargetBlends[0].Index = 0u;
+		GraphicsPipelineDesc.PrimitiveTopology = Mesh->GetMesh()->PrimitiveTopology();
+		GraphicsPipelineDesc.InputLayout = Mesh->GetMesh()->InputLayout();
+		GraphicsPipelineDesc.FrameBuffer = FrameBuffer.get();
+		GraphicsPipelineDesc.Shaders = LastMaterial->PipelineShaders();
+		GraphicsPipelineDesc.BlendState.RenderTargetBlends[0].Index = 0u;
 
 		auto RHIdevice = IRenderer::Get().Device();
 
-		m_GraphicsPipeline = RHIdevice->GetOrCreateGraphicsPipeline(m_GraphicsPipelineDesc);
+		GraphicsPipeline = RHIdevice->GetOrCreateGraphicsPipeline(GraphicsPipelineDesc);
 
 		/// #TODO Temp
-		auto State = m_GraphicsPipeline->State();
+		auto State = GraphicsPipeline->State();
 
-		State->SetUniformBuffer<EShaderStage::Vertex>(0u, m_Transform);
+		State->SetUniformBuffer<EShaderStage::Vertex>(0u, Transform);
 
-		State->SetUniformBuffer<EShaderStage::Fragment>(1u, m_Lighting);
+		State->SetUniformBuffer<EShaderStage::Fragment>(1u, Lighting);
 
-		State->SetImage<EShaderStage::Fragment>(2u, m_LastMaterial->Image(Material::EImageType::AlbedoOrDiffuse));
+		State->SetImage<EShaderStage::Fragment>(2u, LastMaterial->Image(Material::EImageType::AlbedoOrDiffuse));
 
-		State->SetSampler<EShaderStage::Fragment>(3u, m_LinearSampler);
+		State->SetSampler<EShaderStage::Fragment>(3u, LinearSampler);
 	}
 }
 
 void ForwardShadingPass::UpdateUniformBuffers(ICommandBuffer* Command)
 {
 	Transform TempTransform;
-	TempTransform.Projection = m_Camera->ProjectionMatrix();
-	TempTransform.View = m_Camera->ViewMatrix();
-	TempTransform.Model = m_Camera->WorldMatrix();
+	TempTransform.Projection = Camera->ProjectionMatrix();
+	TempTransform.View = Camera->ViewMatrix();
+	TempTransform.Model = Camera->WorldMatrix();
 
-	Command->CopyBuffer(m_Transform.get(), &TempTransform, sizeof(Transform));
+	Command->CopyBuffer(Transform.get(), &TempTransform, sizeof(Transform));
 
 	Command->PushConstants(EShaderStage::Vertex, nullptr, &PushConstants_0, sizeof(ModelPos));
 
@@ -105,12 +105,12 @@ void ForwardShadingPass::ApplyRenderSettings(const RenderSettings* Settings)
 {
 	assert(Settings);
 
-	m_EnableFrustumCulling = Settings->FrustumCulling;
-	m_ShadowTechnique = Settings->ShadowTechnique;
+	EnableFrustumCulling = Settings->FrustumCulling;
+	ShadowTechnique = Settings->ShadowTechnique;
 
 	auto RHIDevice = IRenderer::Get().Device();
 
-	if (!m_FrameBuffer)
+	if (!FrameBuffer)
 	{
 		auto TempFrameBufferDesc = FrameBufferDesc()
 			.AddColorAttachment(RHIDevice->CreateRenderTarget(
@@ -126,7 +126,7 @@ void ForwardShadingPass::ApplyRenderSettings(const RenderSettings* Settings)
 				EFormat::D24_UNorm_S8_UInt,
 				"Forward DepthStencil"));
 
-		m_FrameBuffer = RHIDevice->GetOrCreateFrameBuffer(TempFrameBufferDesc);
+		FrameBuffer = RHIDevice->GetOrCreateFrameBuffer(TempFrameBufferDesc);
 	}
 
 	IFrameGraphPass::ApplyRenderSettings(Settings);
@@ -152,9 +152,9 @@ bool ForwardShadingPass::BatchDrawable(const SceneNode* Object)
 				return false;
 			}
 
-			if (m_EnableFrustumCulling)
+			if (EnableFrustumCulling)
 			{
-				if (!m_Frustum.IntersectsWith(TempModel->BoundingBox()))
+				if (!Frustum.IntersectsWith(TempModel->BoundingBox()))
 				{
 					return false;
 				}
@@ -173,20 +173,20 @@ bool ForwardShadingPass::BatchDrawable(const SceneNode* Object)
 					continue;
 				}
 
-				if (m_EnableFrustumCulling)
+				if (EnableFrustumCulling)
 				{
-					if (!m_Frustum.IntersectsWith(TempMesh->BoundingBox()))
+					if (!Frustum.IntersectsWith(TempMesh->BoundingBox()))
 					{
 						continue;
 					}
 				}
 
-				auto Find = std::find_if(m_Drawables.begin(), m_Drawables.end(), [&, Mesh](const Drawable& DstDrawable) {
+				auto Find = std::find_if(Drawables.begin(), Drawables.end(), [&, Mesh](const Drawable& DstDrawable) {
 					return DstDrawable.Mesh == &Mesh;
 				});
-				if (Find == m_Drawables.end())
+				if (Find == Drawables.end())
 				{
-					m_Drawables.emplace_back(std::move(
+					Drawables.emplace_back(std::move(
 						Drawable
 						{
 							&Mesh,
@@ -195,7 +195,7 @@ bool ForwardShadingPass::BatchDrawable(const SceneNode* Object)
 				}
 				else
 				{
-					Find->m_Instances.push_back(Object);
+					Find->Instances.push_back(Object);
 				}
 			}
 
@@ -214,18 +214,18 @@ void ForwardShadingPass::Render(ICommandBuffer* Command)
 
 	SCOPED_RENDER_EVENT(Command, ForwardOpaquePass, Color::Random());
 
-	Command->ClearColorImage(m_FrameBuffer->Description().ColorAttachments[0].get(), Color::DarkBlue);
+	Command->ClearColorImage(FrameBuffer->Description().ColorAttachments[0].get(), Color::DarkBlue);
 
-	Command->ClearDepthStencilImage(m_FrameBuffer->Description().DepthStencilAttachment.get());
+	Command->ClearDepthStencilImage(FrameBuffer->Description().DepthStencilAttachment.get());
 
-	m_Scene->Traverse(std::bind(&ForwardShadingPass::BatchDrawable, this, std::placeholders::_1));
+	Scene->Traverse(std::bind(&ForwardShadingPass::BatchDrawable, this, std::placeholders::_1));
 
-	for (auto& Drawable : m_Drawables)
+	for (auto& Drawable : Drawables)
 	{
 		Draw(Command, Drawable);
 	}
 
-	m_Drawables.clear(); /// #TODO
+	Drawables.clear(); /// #TODO
 }
 
 NAMESPACE_END(RHI)

@@ -16,7 +16,7 @@ public:
 
 	inline void RegisterActiveCompiler(ERHIDeviceType DeviceType)
 	{
-		m_ActiveCompilers.insert(DeviceType);
+		ActiveCompilers.insert(DeviceType);
 	}
 
 	void Compile(Shader& InShader, ERHIDeviceType DeviceType);
@@ -34,15 +34,15 @@ private:
 
 	std::unordered_set<std::filesystem::path> ParseIncludeFiles(const Shader& InShader);
 
-	inline IShaderCompiler* GetCompiler(ERHIDeviceType DeviceType) { return m_Compilers[DeviceType].get(); }
+	inline IShaderCompiler* GetCompiler(ERHIDeviceType DeviceType) { return Compilers[DeviceType].get(); }
 
-	std::unordered_set<size_t> m_CompilingTasks;
-	std::unordered_set<ERHIDeviceType> m_ActiveCompilers;
-	Array<std::unique_ptr<IShaderCompiler>, ERHIDeviceType> m_Compilers;
-	std::shared_ptr<filewatch::FileWatch<std::string>> m_ShaderFileWatch;
-	std::unordered_map<std::filesystem::path, LinkedShaders> m_HeaderFileInfos;
-	std::unordered_map<std::filesystem::path, Shader*> m_Shaders;
+	std::unordered_set<size_t> CompilingTasks;
+	std::unordered_set<ERHIDeviceType> ActiveCompilers;
+	Array<std::unique_ptr<IShaderCompiler>, ERHIDeviceType> Compilers;
+	std::shared_ptr<filewatch::FileWatch<std::string>> ShaderFileWatch;
+	std::unordered_map<std::filesystem::path, LinkedShaders> HeaderFileInfos;
+	std::unordered_map<std::filesystem::path, Shader*> Shaders;
 
-	std::mutex m_CompileTaskLock;
-	std::mutex m_ShaderLock;
+	std::mutex CompileTaskLock;
+	std::mutex ShaderLock;
 };

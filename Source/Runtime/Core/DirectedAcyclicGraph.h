@@ -12,96 +12,96 @@ public:
 	{
 	public:
 		Node(NodeID ID)
-			: m_ID(ID)
+			: ID(ID)
 		{
 		}
 
 		void ConnectInputEdge(const EdgeID& ID)
 		{
-			assert(std::find(m_InputEdges.begin(), m_InputEdges.end(), ID) == m_InputEdges.end());
-			m_InputEdges.push_back(ID);
+			assert(std::find(InputEdges.begin(), InputEdges.end(), ID) == InputEdges.end());
+			InputEdges.push_back(ID);
 		}
 
 		void ConnectOutputEdge(const EdgeID& ID)
 		{
-			assert(std::find(m_OutputEdges.begin(), m_OutputEdges.end(), ID) == m_OutputEdges.end());
-			m_OutputEdges.push_back(ID);
+			assert(std::find(OutputEdges.begin(), OutputEdges.end(), ID) == OutputEdges.end());
+			OutputEdges.push_back(ID);
 		}
 
 		void RemoveEdge(const EdgeID& ID)
 		{
-			auto EdgeIt = std::find(m_InputEdges.begin(), m_InputEdges.end(), ID);
-			if (EdgeIt != m_InputEdges.end())
+			auto EdgeIt = std::find(InputEdges.begin(), InputEdges.end(), ID);
+			if (EdgeIt != InputEdges.end())
 			{
-				m_InputEdges.erase(EdgeIt);
+				InputEdges.erase(EdgeIt);
 			}
 
-			EdgeIt = std::find(m_OutputEdges.begin(), m_OutputEdges.end(), ID);
-			if (EdgeIt != m_OutputEdges.end())
+			EdgeIt = std::find(OutputEdges.begin(), OutputEdges.end(), ID);
+			if (EdgeIt != OutputEdges.end())
 			{
-				m_OutputEdges.erase(EdgeIt);
+				OutputEdges.erase(EdgeIt);
 			}
 		}
 
-		const std::vector<EdgeID>& GetInputEdges() const { return m_InputEdges; }
-		const std::vector<EdgeID>& GetOutputEdges() const { return m_OutputEdges; }
+		const std::vector<EdgeID>& GetInputEdges() const { return InputEdges; }
+		const std::vector<EdgeID>& GetOutputEdges() const { return OutputEdges; }
 
-		NodeID GetID() const { return m_ID; }
+		NodeID GetID() const { return ID; }
 
 		template<class Archive>
 		void serialize(Archive& Ar)
 		{
 			Ar(
-				CEREAL_NVP(m_InputEdges),
-				CEREAL_NVP(m_OutputEdges),
-				CEREAL_NVP(m_ID)
+				CEREAL_NVP(InputEdges),
+				CEREAL_NVP(OutputEdges),
+				CEREAL_NVP(ID)
 			);
 		}
 	protected:
 	private:
-		std::vector<EdgeID> m_InputEdges;
-		std::vector<EdgeID> m_OutputEdges;
-		NodeID m_ID;
+		std::vector<EdgeID> InputEdges;
+		std::vector<EdgeID> OutputEdges;
+		NodeID ID;
 	};
 
 	class Edge
 	{
 	public:
 		Edge(EdgeID ID, const NodeID& SrcNode, const NodeID& DstNode)
-			: m_ID(ID)
-			, m_SrcNode(SrcNode)
-			, m_DstNode(DstNode)
+			: ID(ID)
+			, SrcNode(SrcNode)
+			, DstNode(DstNode)
 		{
 		}
 
-		NodeID GetSourceNode() const { return m_SrcNode; }
-		NodeID GetDestinationNode() const { return m_DstNode; }
+		NodeID GetSourceNode() const { return SrcNode; }
+		NodeID GetDestinationNode() const { return DstNode; }
 
-		EdgeID GetID() const { return m_ID; }
+		EdgeID GetID() const { return ID; }
 
 		template<class Archive>
 		void serialize(Archive& Ar)
 		{
 			Ar(
-				CEREAL_NVP(m_SrcNode),
-				CEREAL_NVP(m_DstNode),
-				CEREAL_NVP(m_ID)
+				CEREAL_NVP(SrcNode),
+				CEREAL_NVP(DstNode),
+				CEREAL_NVP(ID)
 			);
 		}
 	protected:
 	private:
-		NodeID m_SrcNode;
-		NodeID m_DstNode;
-		EdgeID m_ID;
+		NodeID SrcNode;
+		NodeID DstNode;
+		EdgeID ID;
 	};
 
-	bool IsNodeExists(const NodeID& ID) const { return m_Nodes.find(ID) != m_Nodes.end(); }
-	bool IsEdgeExists(const EdgeID& ID) const { return m_Edges.find(ID) != m_Edges.end(); }
+	bool IsNodeExists(const NodeID& ID) const { return Nodes.find(ID) != Nodes.end(); }
+	bool IsEdgeExists(const EdgeID& ID) const { return Edges.find(ID) != Edges.end(); }
 
 	const Node* GetNode(const NodeID& ID) const
 	{
-		auto It = m_Nodes.find(ID);
-		if (It != m_Nodes.end())
+		auto It = Nodes.find(ID);
+		if (It != Nodes.end())
 		{
 			return &It->second;
 		}
@@ -111,8 +111,8 @@ public:
 
 	const Edge* GetEdge(const EdgeID& ID) const
 	{
-		auto It = m_Edges.find(ID);
-		if (It != m_Edges.end())
+		auto It = Edges.find(ID);
+		if (It != Edges.end())
 		{
 			return &It->second;
 		}
@@ -122,8 +122,8 @@ public:
 
 	NodeID AddNode()
 	{
-		auto ID = NodeID(m_NextNodeID++);
-		m_Nodes.insert(std::make_pair(ID, Node(ID)));
+		auto ID = NodeID(NextNodeID++);
+		Nodes.insert(std::make_pair(ID, Node(ID)));
 		return ID;
 	}
 
@@ -138,10 +138,10 @@ public:
 
 			for (auto& EdgeID : EdgesToRemove)
 			{
-				m_Edges.erase(EdgeID);
+				Edges.erase(EdgeID);
 			}
 
-			m_Nodes.erase(ID);
+			Nodes.erase(ID);
 		}
 
 		return EdgesToRemove;
@@ -151,10 +151,10 @@ public:
 	{
 		if (IsNodeExists(SrcNode) && IsNodeExists(DstNode))
 		{
-			auto ID = EdgeID(m_NextEdgeID++);
-			m_Nodes.at(SrcNode).ConnectOutputEdge(ID);
-			m_Nodes.at(DstNode).ConnectInputEdge(ID);
-			m_Edges.insert(std::make_pair(ID, Edge(ID, SrcNode, DstNode)));
+			auto ID = EdgeID(NextEdgeID++);
+			Nodes.at(SrcNode).ConnectOutputEdge(ID);
+			Nodes.at(DstNode).ConnectInputEdge(ID);
+			Edges.insert(std::make_pair(ID, Edge(ID, SrcNode, DstNode)));
 
 			return ID;
 		}
@@ -166,10 +166,10 @@ public:
 	{
 		if (auto Edge = GetEdge(ID))
 		{
-			m_Nodes.at(Edge->GetSourceNode()).RemoveEdge(ID);
-			m_Nodes.at(Edge->GetDestinationNode()).RemoveEdge(ID);
+			Nodes.at(Edge->GetSourceNode()).RemoveEdge(ID);
+			Nodes.at(Edge->GetDestinationNode()).RemoveEdge(ID);
 
-			m_Edges.erase(ID);
+			Edges.erase(ID);
 		}
 	}
 
@@ -177,16 +177,16 @@ public:
 	void serialize(Archive& Ar)
 	{
 		Ar(
-			CEREAL_NVP(m_Nodes),
-			CEREAL_NVP(m_Edges)
+			CEREAL_NVP(Nodes),
+			CEREAL_NVP(Edges)
 		);
 	}
 protected:
 private:
-	NodeID::IndexType m_NextNodeID = 0u;
-	EdgeID::IndexType m_NextEdgeID = 0u;
+	NodeID::IndexType NextNodeID = 0u;
+	EdgeID::IndexType NextEdgeID = 0u;
 
-	std::unordered_map<NodeID, Node> m_Nodes;
-	std::unordered_map<EdgeID, Edge> m_Edges;
+	std::unordered_map<NodeID, Node> Nodes;
+	std::unordered_map<EdgeID, Edge> Edges;
 };
 

@@ -20,13 +20,13 @@ public:
 		Linear
 	};
 
-	void SetMode(EMode Mode) { m_Mode = Mode; }
+	void SetMode(EMode Mode) { this->Mode = Mode; }
 
 	void Compile() override final {}
 
 	void Execute(const RenderScene&) override final {}
 protected:
 private:
-	EMode m_Mode = EMode::FullscreenTriangle;
-	ESampler m_Sampler = ESampler::Point;
+	EMode Mode = EMode::FullscreenTriangle;
+	ESampler Sampler = ESampler::Point;
 };

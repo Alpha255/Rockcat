@@ -17,16 +17,16 @@ NAMESPACE_START(RHI)
 ImGUIPass::ImGUIPass(const Scene* TargetScene, const Camera* ViewCamera)
 	: IFrameGraphPass(TargetScene, ViewCamera)
 {
-	m_Device = IRenderer::Get().Device();
-	assert(m_Device);
+	Device = IRenderer::Get().Device();
+	assert(Device);
 
 	IMGUI_CHECKVERSION();
-	m_Context = ImGui::CreateContext();
+	Context = ImGui::CreateContext();
 
-	m_Material = Material::Load("Imgui.json");
+	Material = Material::Load("Imgui.json");
 
-	m_GraphicsPipelineDesc.Shaders = m_Material->PipelineShaders();
-	m_GraphicsPipelineDesc.BlendState.RenderTargetBlends[0]
+	GraphicsPipelineDesc.Shaders = Material->PipelineShaders();
+	GraphicsPipelineDesc.BlendState.RenderTargetBlends[0]
 		.SetIndex(0u)
 		.SetEnable(true)
 		.SetColorMask(EColorWriteMask::All)
@@ -37,8 +37,8 @@ ImGUIPass::ImGUIPass(const Scene* TargetScene, const Camera* ViewCamera)
 		.SetDstAlphaBlendFactor(EBlendFactor::Zero)
 		.SetAlphaBlendOp(EBlendOp::Add);
 
-	m_GraphicsPipelineDesc.DepthStencilState.SetEnableDepth(false);
-	m_GraphicsPipelineDesc.RasterizationState.SetCullMode(ECullMode::None);
+	GraphicsPipelineDesc.DepthStencilState.SetEnableDepth(false);
+	GraphicsPipelineDesc.RasterizationState.SetCullMode(ECullMode::None);
 
 	InputLayoutDesc LayoutDesc;
 	LayoutDesc.Bindings.emplace_back(InputLayoutDesc::VertexInputBinding
@@ -70,16 +70,16 @@ ImGUIPass::ImGUIPass(const Scene* TargetScene, const Camera* ViewCamera)
 				"COLOR0"
 			});
 
-	m_InputLayout = m_Device->GetOrCreateInputLayout(
+	InputLayout = Device->GetOrCreateInputLayout(
 		LayoutDesc,
-		*(m_GraphicsPipelineDesc.Shaders.Get(EShaderStage::Vertex)->Desc())
+		*(GraphicsPipelineDesc.Shaders.Get(EShaderStage::Vertex)->Desc())
 	);
-	m_GraphicsPipelineDesc.InputLayout = m_InputLayout.get();
+	GraphicsPipelineDesc.InputLayout = InputLayout.get();
 
 	uint8_t* Pixels = nullptr;
 	int32_t Width = 0;
 	int32_t Height = 0;
-	m_Context->IO.Fonts->GetTexDataAsRGBA32(&Pixels, &Width, &Height);
+	Context->IO.Fonts->GetTexDataAsRGBA32(&Pixels, &Width, &Height);
 	ImageDesc ImageCreationDesc;
 	ImageCreationDesc
 		.SetWidth(static_cast<uint32_t>(Width))
@@ -105,26 +105,26 @@ ImGUIPass::ImGUIPass(const Scene* TargetScene, const Camera* ViewCamera)
 		Width * Height * 4u
 	};
 
-	m_FontImage = m_Device->CreateImage(ImageCreationDesc);
+	FontImage = Device->CreateImage(ImageCreationDesc);
 
 	SamplerDesc SamplerCreationDesc;
 	SamplerCreationDesc
 		.SetMinMagFilter(EFilter::Linear)
 		.SetMipmapMode(EFilter::Linear);
-	m_LinearSampler = m_Device->GetOrCreateSampler(SamplerCreationDesc);
+	LinearSampler = Device->GetOrCreateSampler(SamplerCreationDesc);
 
-	m_UniformBuffer = m_Device->CreateUniformBuffer(sizeof(Vector2));
+	UniformBuffer = Device->CreateUniformBuffer(sizeof(Vector2));
 
 	CustomStyles();
 }
 
 void ImGUIPass::ApplyRenderSettings(const RenderSettings* Settings)
 {
-	m_Context->IO.DisplaySize = ImVec2(static_cast<float>(Settings->Resolution.Width), static_cast<float>(Settings->Resolution.Height));
+	Context->IO.DisplaySize = ImVec2(static_cast<float>(Settings->Resolution.Width), static_cast<float>(Settings->Resolution.Height));
 
-	GraphicsPipelineDesc Desc = m_GraphicsPipelineDesc;
-	Desc.FrameBuffer = m_SwapchainFrameBuffer;
-	m_GraphicsPipeline = m_Device->GetOrCreateGraphicsPipeline(Desc);
+	GraphicsPipelineDesc Desc = GraphicsPipelineDesc;
+	Desc.FrameBuffer = SwapchainFrameBuffer;
+	GraphicsPipeline = Device->GetOrCreateGraphicsPipeline(Desc);
 }
 
 void ImGUIPass::Render(ICommandBuffer* Command)
@@ -137,34 +137,34 @@ void ImGUIPass::Render(ICommandBuffer* Command)
 
 	ImGui::NewFrame();
 
-	if (m_BuildWidgetsFunc)
+	if (BuildWidgetsFunc)
 	{
-		m_BuildWidgetsFunc();
+		BuildWidgetsFunc();
 	}
 
 	ImGui::Render();
 
 	FlushDrawData(Command);
 
-	auto State = m_GraphicsPipeline->State();
+	auto State = GraphicsPipeline->State();
 
-	State->SetVertexBuffer(m_VertexBuffer.get());
+	State->SetVertexBuffer(VertexBuffer.get());
 
-	State->SetIndexBuffer(m_IndexBuffer.get(), sizeof(ImDrawIdx) == sizeof(uint16_t) ? EIndexFormat::UInt16 : EIndexFormat::UInt32);
+	State->SetIndexBuffer(IndexBuffer.get(), sizeof(ImDrawIdx) == sizeof(uint16_t) ? EIndexFormat::UInt16 : EIndexFormat::UInt32);
 
-	State->SetImage<EShaderStage::Fragment>(0u, m_FontImage);
+	State->SetImage<EShaderStage::Fragment>(0u, FontImage);
 
-	State->SetSampler<EShaderStage::Fragment>(1u, m_LinearSampler);
+	State->SetSampler<EShaderStage::Fragment>(1u, LinearSampler);
 
-	State->SetViewport(Viewport(m_Context->IO.DisplaySize.x, m_Context->IO.DisplaySize.y));
+	State->SetViewport(Viewport(Context->IO.DisplaySize.x, Context->IO.DisplaySize.y));
 
-	Command->SetGraphicsPipeline(m_GraphicsPipeline.get());
+	Command->SetGraphicsPipeline(GraphicsPipeline.get());
 
-	Vector2 InvserseDisplaySize(1.0f / m_Context->IO.DisplaySize.x, 1.0f / m_Context->IO.DisplaySize.y);
+	Vector2 InvserseDisplaySize(1.0f / Context->IO.DisplaySize.x, 1.0f / Context->IO.DisplaySize.y);
 #if 0
-	Command->CopyBuffer(m_UniformBuffer.get(), &TranslateScale, sizeof(Vector4));
+	Command->CopyBuffer(UniformBuffer.get(), &TranslateScale, sizeof(Vector4));
 #else
-	Command->PushConstants(EShaderStage::Vertex, m_UniformBuffer.get(), &InvserseDisplaySize, sizeof(Vector2));
+	Command->PushConstants(EShaderStage::Vertex, UniformBuffer.get(), &InvserseDisplaySize, sizeof(Vector2));
 #endif
 
 	for (int32_t CmdIndex = 0, OffsetV = 0, OffsetI = 0; CmdIndex < ImGui::GetDrawData()->CmdListsCount; ++CmdIndex)
@@ -230,7 +230,7 @@ bool ImGUIPass::WantCaptureInput() const
 
 void ImGUIPass::OnWindowResized(uint32_t Width, uint32_t Height)
 {
-	m_Context->IO.DisplaySize = ImVec2(static_cast<float>(Width), static_cast<float>(Height));
+	Context->IO.DisplaySize = ImVec2(static_cast<float>(Width), static_cast<float>(Height));
 }
 
 void ImGUIPass::Tick(float ElapsedSeconds)
@@ -243,16 +243,16 @@ void ImGUIPass::FlushDrawData(ICommandBuffer* Command)
 	const ImDrawData* DrawData = ImGui::GetDrawData();
 	if (DrawData && DrawData->CmdListsCount > 0)
 	{
-		if (m_LastVertexCount < DrawData->TotalVtxCount)
+		if (LastVertexCount < DrawData->TotalVtxCount)
 		{
-			m_LastVertexCount = DrawData->TotalVtxCount + 5000;
-			m_VertexBuffer = m_Device->CreateVertexBuffer(sizeof(ImDrawVert) * m_LastVertexCount, EDeviceAccessFlags::GpuReadCpuWrite, nullptr);
+			LastVertexCount = DrawData->TotalVtxCount + 5000;
+			VertexBuffer = Device->CreateVertexBuffer(sizeof(ImDrawVert) * LastVertexCount, EDeviceAccessFlags::GpuReadCpuWrite, nullptr);
 		}
 
-		if (m_LastIndexCount < DrawData->TotalIdxCount)
+		if (LastIndexCount < DrawData->TotalIdxCount)
 		{
-			m_LastIndexCount = DrawData->TotalIdxCount + 5000;
-			m_IndexBuffer = m_Device->CreateIndexBuffer(sizeof(ImDrawIdx) * m_LastIndexCount, EDeviceAccessFlags::GpuReadCpuWrite, nullptr);
+			LastIndexCount = DrawData->TotalIdxCount + 5000;
+			IndexBuffer = Device->CreateIndexBuffer(sizeof(ImDrawIdx) * LastIndexCount, EDeviceAccessFlags::GpuReadCpuWrite, nullptr);
 		}
 
 		size_t VertexOffset = 0u;
@@ -263,8 +263,8 @@ void ImGUIPass::FlushDrawData(ICommandBuffer* Command)
 			size_t VertexSize = DrawList->VtxBuffer.Size * sizeof(ImDrawVert);
 			size_t IndexSize = DrawList->IdxBuffer.Size * sizeof(ImDrawIdx);
 
-			Command->CopyBuffer(m_VertexBuffer.get(), DrawList->VtxBuffer.Data, VertexSize, 0u, VertexOffset);
-			Command->CopyBuffer(m_IndexBuffer.get(), DrawList->IdxBuffer.Data, IndexSize, 0u, IndexOffset);
+			Command->CopyBuffer(VertexBuffer.get(), DrawList->VtxBuffer.Data, VertexSize, 0u, VertexOffset);
+			Command->CopyBuffer(IndexBuffer.get(), DrawList->IdxBuffer.Data, IndexSize, 0u, IndexOffset);
 
 			VertexOffset += VertexSize;
 			IndexOffset += IndexSize;

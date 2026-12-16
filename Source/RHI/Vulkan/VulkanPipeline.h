@@ -22,7 +22,7 @@ public:
 
 	virtual ~VulkanPipeline() = default;
 protected:
-	std::shared_ptr<VulkanRenderPass> m_RenderPass;
+	std::shared_ptr<VulkanRenderPass> RenderPassPtr;
 };
 
 class VulkanGraphicsPipeline final : public VulkanPipeline, public RHIGraphicsPipeline
@@ -47,22 +47,22 @@ public:
 	VulkanPipelineState(const class VulkanDevice& Device, const RHIGraphicsPipelineDesc& Desc);
 	VulkanPipelineState(const class VulkanDevice& Device, const RHIComputePipelineDesc& Desc);
 
-	vk::DescriptorSetLayout GetDescriptorSetLayout() const { return m_DescriptorSetLayout->GetNative(); }
-	vk::PipelineLayout GetPipelineLayout() const { return m_PipelineLayout->GetNative(); }
+	vk::DescriptorSetLayout GetDescriptorSetLayout() const { return DescriptorSetLayout->GetNative(); }
+	vk::PipelineLayout GetPipelineLayout() const { return PipelineLayout->GetNative(); }
 private:
-	inline bool SetDirty(bool Dirty) { m_Dirty = Dirty; return m_Dirty; }
+	inline bool SetDirty(bool InDirty) { this->Dirty = InDirty; return this->Dirty; }
 
-	void CreateLayouts(const class VulkanDevice& Device, const RHIGraphicsPipelineDesc& Desc);
+	void CreateLayouts(const class VulkanDevice& InDevice, const RHIGraphicsPipelineDesc& Desc);
 	void InitWriteDescriptorSets(const RHIGraphicsPipelineDesc& Desc);
 
-	std::unique_ptr<VulkanDescriptorSetLayout> m_DescriptorSetLayout;
-	std::unique_ptr<VulkanPipelineLayout> m_PipelineLayout;
+	std::unique_ptr<VulkanDescriptorSetLayout> DescriptorSetLayout;
+	std::unique_ptr<VulkanPipelineLayout> PipelineLayout;
 
-	std::vector<vk::DescriptorImageInfo> m_ImageInfos;
-	std::vector<vk::DescriptorBufferInfo> m_BufferInfos;
-	std::vector<vk::WriteDescriptorSet> m_Writes;
+	std::vector<vk::DescriptorImageInfo> ImageInfos;
+	std::vector<vk::DescriptorBufferInfo> BufferInfos;
+	std::vector<vk::WriteDescriptorSet> Writes;
 
-	vk::DescriptorSet m_Set;
+	vk::DescriptorSet Set;
 
-	bool m_Dirty = false;
+	bool Dirty = false;
 };

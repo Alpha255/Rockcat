@@ -136,9 +136,9 @@ static ImGuiKey ImGui_ImplWin32_VirtualKeyToImGuiKey(WPARAM wParam)
 
 void ImGuiEditorTest::Initialize()
 {
-    m_Editor = std::make_shared<ImGuiEditor>(m_Window->GetWidth(), m_Window->GetHeight());
+    Editor = std::make_shared<ImGuiEditor>(Window->GetWidth(), Window->GetHeight());
 
-	auto WindowHandle = const_cast<void*>(m_Window->GetHandle());
+	auto WindowHandle = const_cast<void*>(Window->GetHandle());
 	VERIFY(CreateDeviceD3D(reinterpret_cast<::HWND>(WindowHandle)));
 
     // Setup Platform/Renderer backends
@@ -156,7 +156,7 @@ void ImGuiEditorTest::Tick(float ElapsedSeconds)
 
 void ImGuiEditorTest::RenderGUI()
 {
-    m_Editor->Draw();
+    Editor->Draw();
 }
 
 void ImGuiEditorTest::Render(RHITexture*)

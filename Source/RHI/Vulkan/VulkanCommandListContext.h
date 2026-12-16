@@ -16,12 +16,12 @@ protected:
 	void SubmitCommandBuffer(RHICommandBuffer* CommandBuffer) override final;
 	RHICommandBufferPtr AllocateCommandBuffer(ERHICommandBufferLevel Level) override final
 	{
-		return m_Pool.AllocateCommandBuffer(Level);
+		return Pool.AllocateCommandBuffer(Level);
 	}
 private:
-	VulkanCommandPool m_Pool;
-	std::vector<std::unique_ptr<VulkanDescriptorPool>> m_FulledDescriptorPools;
-	std::unique_ptr<VulkanDescriptorPool> m_DescriptorPool;
-	class VulkanQueue& m_Queue;
-	const class VulkanDevice& m_Device;
+	VulkanCommandPool Pool;
+	std::vector<std::unique_ptr<VulkanDescriptorPool>> FulledDescriptorPools;
+	std::unique_ptr<VulkanDescriptorPool> DescriptorPool;
+	class VulkanQueue& Queue;
+	const class VulkanDevice& Device;
 };

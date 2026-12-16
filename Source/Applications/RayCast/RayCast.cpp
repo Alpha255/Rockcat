@@ -29,46 +29,46 @@ void AppRayCast::LoadMesh()
 		-FLT_MAX, -FLT_MAX, -FLT_MAX
 	};
 
-	m_Verties.resize(vertexCount);
+	Verties.resize(vertexCount);
 	for (uint32_t i = 0U; i < vertexCount; ++i)
 	{
-		meshFile >> m_Verties[i].Pos.x >> m_Verties[i].Pos.y >> m_Verties[i].Pos.z;
-		meshFile >> m_Verties[i].Normal.x >> m_Verties[i].Normal.y >> m_Verties[i].Normal.z;
+		meshFile >> Verties[i].Pos.x >> Verties[i].Pos.y >> Verties[i].Pos.z;
+		meshFile >> Verties[i].Normal.x >> Verties[i].Normal.y >> Verties[i].Normal.z;
 
-		Math::XMVECTOR vPos = Math::XMLoadFloat3(&m_Verties[i].Pos);
+		Math::XMVECTOR vPos = Math::XMLoadFloat3(&Verties[i].Pos);
 
 		vMin = Math::XMVectorMin(vMin, vPos);
 		vMax = Math::XMVectorMax(vMax, vPos);
 	}
 
-	Math::XMStoreFloat3(&m_MeshBox.Center, Math::XMVectorAdd(vMax, vMin));
-	m_MeshBox.Center *= 0.5f;
-	Math::XMStoreFloat3(&m_MeshBox.Extents, Math::XMVectorSubtract(vMax, vMin));
-	m_MeshBox.Extents *= 0.5f;
+	Math::XMStoreFloat3(&MeshBox.Center, Math::XMVectorAdd(vMax, vMin));
+	MeshBox.Center *= 0.5f;
+	Math::XMStoreFloat3(&MeshBox.Extents, Math::XMVectorSubtract(vMax, vMin));
+	MeshBox.Extents *= 0.5f;
 
 	meshFile >> ignore;
 	meshFile >> ignore;
 	meshFile >> ignore;
 
-	m_Indices.resize(indexCount * 3U);
+	Indices.resize(indexCount * 3U);
 	for (uint32_t i = 0U; i < indexCount; ++i)
 	{
-		meshFile >> m_Indices[i * 3 + 0] >> m_Indices[i * 3 + 1] >> m_Indices[i * 3 + 2];
+		meshFile >> Indices[i * 3 + 0] >> Indices[i * 3 + 1] >> Indices[i * 3 + 2];
 	}
 
 	meshFile.close();
 
-	m_VertexBuffer.CreateAsVertexBuffer(sizeof(Vertex) * vertexCount, D3DBuffer::eGpuReadOnly, &m_Verties[0]);
-	m_IndexBuffer.CreateAsIndexBuffer(sizeof(uint32_t) * indexCount * 3, D3DBuffer::eGpuReadOnly, &m_Indices[0]);
+	VertexBuffer.CreateAsVertexBuffer(sizeof(Vertex) * vertexCount, D3DBuffer::eGpuReadOnly, &Verties[0]);
+	IndexBuffer.CreateAsIndexBuffer(sizeof(uint32_t) * indexCount * 3, D3DBuffer::eGpuReadOnly, &Indices[0]);
 }
 
 void AppRayCast::Initialize()
 {
 	LoadMesh();
-	m_VertexShader.Create("RayCast.hlsl", "VSMain");
-	m_PixelShader.Create("RayCast.hlsl", "PSMain");
+	VertexShader.Create("RayCast.hlsl", "VSMain");
+	PixelShader.Create("RayCast.hlsl", "PSMain");
 
-	m_ConstantBuffer.CreateAsConstantBuffer(sizeof(ConstantsBuffer), D3DBuffer::eGpuReadCpuWrite);
+	ConstantBuffer.CreateAsConstantBuffer(sizeof(ConstantsBuffer), D3DBuffer::eGpuReadCpuWrite);
 
 	const D3D11_INPUT_ELEMENT_DESC layout[] =
 	{
@@ -76,7 +76,7 @@ void AppRayCast::Initialize()
 		{ "NORMAL",   0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 12, D3D11_INPUT_PER_VERTEX_DATA, 0 },
 		{ "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 24, D3D11_INPUT_PER_VERTEX_DATA, 0 }
 	};
-	m_VertexLayout.Create(m_VertexShader.GetBlob(), layout, _countof(layout));
+	VertexLayout.Create(VertexShader.GetBlob(), layout, _countof(layout));
 }
 
 void AppRayCast::RenderScene()
@@ -84,29 +84,29 @@ void AppRayCast::RenderScene()
 	static ConstantsBuffer CBuffer;
 
     D3DEngine::Instance().ResetDefaultRenderSurfaces();
-    D3DEngine::Instance().SetViewport(D3DViewport(0.0f, 0.0f, (float)m_Width, (float)m_Height));
+    D3DEngine::Instance().SetViewport(D3DViewport(0.0f, 0.0f, (float)Width, (float)Height));
 
-	D3DEngine::Instance().SetVertexShader(m_VertexShader);
-	D3DEngine::Instance().SetPixelShader(m_PixelShader);
+	D3DEngine::Instance().SetVertexShader(VertexShader);
+	D3DEngine::Instance().SetPixelShader(PixelShader);
 
-	D3DEngine::Instance().SetVertexBuffer(m_VertexBuffer, sizeof(Vertex), 0U, 0U);
-	D3DEngine::Instance().SetIndexBuffer(m_IndexBuffer, eR32_UInt, 0U);
-	D3DEngine::Instance().SetInputLayout(m_VertexLayout);
+	D3DEngine::Instance().SetVertexBuffer(VertexBuffer, sizeof(Vertex), 0U, 0U);
+	D3DEngine::Instance().SetIndexBuffer(IndexBuffer, eR32_UInt, 0U);
+	D3DEngine::Instance().SetInputLayout(VertexLayout);
 
 	D3DEngine::Instance().SetRasterizerState(D3DStaticState::Wireframe);
 
-	CBuffer.WVP = Matrix::Transpose(m_Camera->GetWVPMatrix());
+	CBuffer.WVP = Matrix::Transpose(Camera->GetWVPMatrix());
 	CBuffer.Color = Color::White;
-	m_ConstantBuffer.Update(&CBuffer, sizeof(ConstantsBuffer));
-	D3DEngine::Instance().SetConstantBuffer(m_ConstantBuffer, 0U, D3DShader::eVertexShader);
-	D3DEngine::Instance().SetConstantBuffer(m_ConstantBuffer, 0U, D3DShader::ePixelShader);
+	ConstantBuffer.Update(&CBuffer, sizeof(ConstantsBuffer));
+	D3DEngine::Instance().SetConstantBuffer(ConstantBuffer, 0U, D3DShader::eVertexShader);
+	D3DEngine::Instance().SetConstantBuffer(ConstantBuffer, 0U, D3DShader::ePixelShader);
 
-	D3DEngine::Instance().DrawIndexed((uint32_t)m_Indices.size(), 0U, 0, eTriangleList);
+	D3DEngine::Instance().DrawIndexed((uint32_t)Indices.size(), 0U, 0, eTriangleList);
 
-	if (m_PickedTriangleIndex != UINT_MAX)
+	if (PickedTriangleIndex != UINT_MAX)
 	{
 		CBuffer.Color = Color::Red;
-		m_ConstantBuffer.Update(&CBuffer, sizeof(ConstantsBuffer));
+		ConstantBuffer.Update(&CBuffer, sizeof(ConstantsBuffer));
 
 		D3DEngine::Instance().SetRasterizerState(D3DStaticState::Solid);
 
@@ -114,17 +114,17 @@ void AppRayCast::RenderScene()
 		/// the depth test.  This is because we redraw the picked triangle with a different material
 		/// to highlight it.
 
-		D3DEngine::Instance().DrawIndexed(3U, 3U * m_PickedTriangleIndex, 0, eTriangleList);
+		D3DEngine::Instance().DrawIndexed(3U, 3U * PickedTriangleIndex, 0, eTriangleList);
 	}
 }
 
 void AppRayCast::Pick(int32_t x, int32_t y)
 {
 	/// Compute picking ray in view space.
-	Matrix proj = m_Camera->GetProjMatrix();
+	Matrix proj = Camera->GetProjMatrix();
 	
-	float vx = (2.0f * x / m_Width - 1.0f) / proj.m[0][0];
-	float vy = (-2.0f * y / m_Height + 1.0f) / proj.m[1][1];
+	float vx = (2.0f * x / Width - 1.0f) / proj.m[0][0];
+	float vy = (-2.0f * y / Height + 1.0f) / proj.m[1][1];
 
 	/// Ray definition in view space.
 	Math::XMVECTOR vRayOrigin = 
@@ -137,10 +137,10 @@ void AppRayCast::Pick(int32_t x, int32_t y)
 	};
 
 	/// Tranform ray to local space of Mesh.
-	Matrix view = m_Camera->GetViewMatrix();
+	Matrix view = Camera->GetViewMatrix();
 	view.Inverse();
 
-	Matrix world = m_Camera->GetWorldMatrix();
+	Matrix world = Camera->GetWorldMatrix();
 	world.Inverse();
 
 	Matrix toLocal = view * world;
@@ -157,7 +157,7 @@ void AppRayCast::Pick(int32_t x, int32_t y)
 	/// the Mesh, so do not waste effort doing ray/triangle tests.
 
 	/// Assume we have not picked anything yet, so init to -1.
-	m_PickedTriangleIndex = UINT_MAX;
+	PickedTriangleIndex = UINT_MAX;
 	float tmin0 = 0.0f;
 	if (!IsIntersectRayAxisAlignedBox(vRayOrigin, vRayDir, tmin0))
 	{
@@ -166,12 +166,12 @@ void AppRayCast::Pick(int32_t x, int32_t y)
 
 	/// Find the nearest ray/triangle intersection.
 	tmin0 = FLT_MAX;
-	for (uint32_t i = 0U; i < m_Indices.size() / 3U; ++i)
+	for (uint32_t i = 0U; i < Indices.size() / 3U; ++i)
 	{
 		/// We have to iterate over all the triangles in order to find the nearest intersection.
-		Vec3 v0 = m_Verties[m_Indices[i * 3 + 0]].Pos;
-		Vec3 v1 = m_Verties[m_Indices[i * 3 + 1]].Pos;
-		Vec3 v2 = m_Verties[m_Indices[i * 3 + 2]].Pos;
+		Vec3 v0 = Verties[Indices[i * 3 + 0]].Pos;
+		Vec3 v1 = Verties[Indices[i * 3 + 1]].Pos;
+		Vec3 v2 = Verties[Indices[i * 3 + 2]].Pos;
 
 		float tmin1 = FLT_MAX;
 		if (IsIntersectRayTriangle(vRayOrigin, vRayDir, v0, v1, v2, tmin1))
@@ -180,7 +180,7 @@ void AppRayCast::Pick(int32_t x, int32_t y)
 			{
 				/// This is the new nearest picked triangle.
 				tmin0 = tmin1;
-				m_PickedTriangleIndex = i;
+				PickedTriangleIndex = i;
 			}
 		}
 	}
@@ -211,8 +211,8 @@ bool AppRayCast::IsIntersectRayAxisAlignedBox(const Math::XMVECTOR &vOrigin, con
 		FLT_MAX, FLT_MAX, FLT_MAX, FLT_MAX
 	};
 
-	Math::XMVECTOR vCenter = Math::XMLoadFloat3(&m_MeshBox.Center);
-	Math::XMVECTOR vExtents = Math::XMLoadFloat3(&m_MeshBox.Extents);
+	Math::XMVECTOR vCenter = Math::XMLoadFloat3(&MeshBox.Center);
+	Math::XMVECTOR vExtents = Math::XMLoadFloat3(&MeshBox.Extents);
 
 	/// Adjust ray origin to be relative to center of the box.
 	Math::XMVECTOR vAxisOrigin = Math::XMVectorSubtract(vCenter, vOrigin);

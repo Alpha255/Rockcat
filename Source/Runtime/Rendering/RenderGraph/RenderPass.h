@@ -7,10 +7,10 @@ class RenderPass
 public:
 	RenderPass(DAGNodeID ID, const char* Name, class RenderGraph& Graph);
 
-	const char* GetName() const { return m_Name.data(); }
-	void SetName(const char* Name) { m_Name = Name; }
+	const char* GetName() const { return PassName.data(); }
+	void SetName(const char* Name) { PassName = Name; }
 
-	DAGNodeID GetNodeID() const { return m_NodeID; }
+	DAGNodeID GetNodeID() const { return NodeID; }
 
 	RDGResource& AddInput(RDGResource::EType Type, const char* Name) { return AddResource(Type, Name, RDGResource::EVisibility::Input); }
 	RDGResource& AddOutput(RDGResource::EType Type, const char* Name) { return AddResource(Type, Name, RDGResource::EVisibility::Output); }
@@ -23,7 +23,7 @@ public:
 protected:
 	class ResourceManager& GetResourceManager();
 
-	inline class RenderGraph& GetGraph() { return m_Graph; }
+	inline class RenderGraph& GetGraph() { return Graph; }
 	const RenderSettings& GetRenderSettings() const;
 
 	RDGResource& AddResource(RDGResource::EType Type, const char* Name, RDGResource::EVisibility Visibility);
@@ -43,10 +43,10 @@ protected:
 private:
 	std::vector<const RDGResource*> GetResources(RDGResource::EVisibility Visibility) const;
 
-	DAGNodeID m_NodeID;
-	std::string_view m_Name;
-	std::vector<RenderPassField> m_Fields;
-	class RenderGraph& m_Graph;
+	DAGNodeID NodeID;
+	std::string_view PassName;
+	std::vector<RenderPassField> Fields;
+	class RenderGraph& Graph;
 };
 
 struct RDGResourceDesc
@@ -108,30 +108,30 @@ public:
 	};
 
 	RDGRenderPass(RDGEvent&& Event, ERDGPassFlags Flags)
-		: m_Event(std::move(Event))
-		, m_Flags(Flags)
+		: Event(std::move(Event))
+		, Flags(Flags)
 	{
 	}
 
-	inline RDGEvent& GetEvent() { return m_Event; }
-	inline ERDGPassFlags GetFlags() const { return m_Flags; }
-	inline bool IsAsyncCompute() const { return EnumHasAnyFlags(m_Flags, ERDGPassFlags::AsyncCompute); }
-	inline bool IsCulled() const { return m_Culled; }
+	inline RDGEvent& GetEvent() { return Event; }
+	inline ERDGPassFlags GetFlags() const { return Flags; }
+	inline bool IsAsyncCompute() const { return EnumHasAnyFlags(Flags, ERDGPassFlags::AsyncCompute); }
+	inline bool IsCulled() const { return Culled; }
 
-	inline const std::vector<RDGTextureState>& GetTextureStates() const { return m_TextureStates; }
-	inline const std::vector<RDGBufferState>& GetBufferStates() const { return m_BufferStates; }
+	inline const std::vector<RDGTextureState>& GetTextureStates() const { return TextureStates; }
+	inline const std::vector<RDGBufferState>& GetBufferStates() const { return BufferStates; }
 protected:
 
 	virtual void Execute() {}
 
-	bool m_AllowAsyncExecute = true;
-	bool m_Culled = false;
+	bool AllowAsyncExecute = true;
+	bool Culled = false;
 
-	RDGEvent m_Event;
-	ERDGPassFlags m_Flags = ERDGPassFlags::None;
+	RDGEvent Event;
+	ERDGPassFlags Flags = ERDGPassFlags::None;
 
-	std::vector<RDGTextureState> m_TextureStates;
-	std::vector<RDGBufferState> m_BufferStates;
+	std::vector<RDGTextureState> TextureStates;
+	std::vector<RDGBufferState> BufferStates;
 };
 
 template<class LAMBDA>
@@ -140,14 +140,14 @@ class RDGLambdaRenderPass : public RDGRenderPass
 public:
 	RDGLambdaRenderPass(RDGEvent&& Event, ERDGPassFlags Flags, LAMBDA&& Lambda)
 		: RDGRenderPass(std::forward<RDGEvent>(Event), Flags)
-		, m_Lambda(std::move(Lambda))
+		, Lambda(std::move(Lambda))
 	{
 	}
 protected:
 	inline void Execute() override
 	{
-		m_Lambda();
+		Lambda();
 	}
 private:
-	LAMBDA m_Lambda;
+	LAMBDA Lambda;
 };

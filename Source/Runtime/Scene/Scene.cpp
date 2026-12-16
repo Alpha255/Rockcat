@@ -31,40 +31,40 @@ void Scene::Tick(float ElapsedSeconds)
 
 void Scene::AddPrimitive(const PrimitiveComponent* PrimitiveComp)
 {
-	m_AddedPrimitives.push_back(PrimitiveComp);
+	AddedPrimitives.push_back(PrimitiveComp);
 }
 
 void Scene::RemovePrimitive(const PrimitiveComponent* PrimitiveComp)
 {
 	assert(TFTask::IsGameThread());
 
-	m_RemovedPrimitives.push_back(PrimitiveComp);
+	RemovedPrimitives.push_back(PrimitiveComp);
 }
  
 void Scene::OnPostLoad()
 {
-	m_AssimpLoadRequests.reset(new AssetLoadRequests());
-	m_AssimpLoadRequests->reserve(m_AssimpScenes.size());
+	AssimpLoadRequests.reset(new AssetLoadRequests());
+	AssimpLoadRequests->reserve(AssimpScenes.size());
 
-	for (const auto& Path : m_AssimpScenes)
+	for (const auto& ScenePath : AssimpScenes)
 	{
-		std::filesystem::path AiScenePath(Path);
+		std::filesystem::path AiScenePath(ScenePath);
 		if (!std::filesystem::exists(AiScenePath))
 		{
-			AiScenePath = Paths::GltfSampleModelPath() / Path;
+			AiScenePath = Paths::GltfSampleModelPath() / ScenePath;
 			if (!std::filesystem::exists(AiScenePath))
 			{
-				LOG_WARNING(LogDefault, "Assimp scene \"{}\" not exists", Path);
+				LOG_WARNING(LogDefault, "Assimp scene \"{}\" not exists", ScenePath);
 				continue;
 			}
 		}
 
-		m_AssimpLoadRequests->emplace_back(AssetLoadRequest{AiScenePath.string()});
+		AssimpLoadRequests->emplace_back(AssetLoadRequest{AiScenePath.string()});
 	}
 
-	for (auto& Request : *m_AssimpLoadRequests)
+	for (auto& Request : *AssimpLoadRequests)
 	{
-		Request.OnLoaded = [LocalLoadRequests = m_AssimpLoadRequests.get(), this](Asset&) {
+		Request.OnLoaded = [LocalLoadRequests = AssimpLoadRequests.get(), this](Asset&) {
 			for (const auto& LocalRequest : *LocalLoadRequests)
 			{
 				if (!LocalRequest.Target->IsReady())
@@ -90,7 +90,7 @@ void Scene::OnPostLoad()
 		};
 	}
 
-	AssetDatabase::Get().RequestLoad(*m_AssimpLoadRequests);
+	AssetDatabase::Get().RequestLoad(*AssimpLoadRequests);
 }
 
 Scene::~Scene()

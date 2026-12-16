@@ -13,13 +13,13 @@ DEFINE_LOG_CATEGORY(LogShaderLibrary);
 
 void ShaderLibrary::Initialize()
 {
-	m_Compilers[ERHIDeviceType::Vulkan] = std::make_unique<DxcShaderCompiler>(true);
-	m_Compilers[ERHIDeviceType::D3D11] = std::make_unique<D3DShaderCompiler>();
-	m_Compilers[ERHIDeviceType::D3D12] = std::make_unique<DxcShaderCompiler>(false);
+	Compilers[ERHIDeviceType::Vulkan] = std::make_unique<DxcShaderCompiler>(true);
+	Compilers[ERHIDeviceType::D3D11] = std::make_unique<D3DShaderCompiler>();
+	Compilers[ERHIDeviceType::D3D12] = std::make_unique<DxcShaderCompiler>(false);
 
 #if SHADER_HOT_RELOAD
 	auto ShaderPath = Paths::ShaderPath().string();
-	m_ShaderFileWatch = std::make_shared<filewatch::FileWatch<std::string>>(ShaderPath, std::regex(R"(.*\.(vert|frag|comp|hlsl|hlsli)$)"),
+	ShaderFileWatch = std::make_shared<filewatch::FileWatch<std::string>>(ShaderPath, std::regex(R"(.*\.(vert|frag|comp|hlsl|hlsli)$)"),
 		[this](const std::string& SubPath, filewatch::Event FileEvent) {
 			static std::unordered_map<std::string, std::chrono::steady_clock::time_point> s_EventTimeMap;
 			static const std::chrono::milliseconds s_DeltaTime(500);
@@ -46,15 +46,15 @@ void ShaderLibrary::Initialize()
 
 void ShaderLibrary::OnShaderFileModified(const std::filesystem::path& Path)
 {
-	std::lock_guard Lock(m_ShaderLock);
+	std::lock_guard Lock(ShaderLock);
 
-	auto HeaderIt = m_HeaderFileInfos.find(Path);
-	if (HeaderIt == m_HeaderFileInfos.cend())
+	auto HeaderIt = HeaderFileInfos.find(Path);
+	if (HeaderIt == HeaderFileInfos.cend())
 	{
-		auto ShaderIt = m_Shaders.find(Path);
-		if (ShaderIt != m_Shaders.cend())
+		auto ShaderIt = Shaders.find(Path);
+		if (ShaderIt != Shaders.cend())
 		{
-			for (auto DeviceType : m_ActiveCompilers)
+			for (auto DeviceType : ActiveCompilers)
 			{
 				QueueCompile(*ShaderIt->second, DeviceType);
 			}
@@ -70,7 +70,7 @@ void ShaderLibrary::OnShaderFileModified(const std::filesystem::path& Path)
 				auto IncludeFiles = ParseIncludeFiles(*LinkedShader);
 				if (IncludeFiles.contains(Path))
 				{
-					for (auto DeviceType : m_ActiveCompilers)
+					for (auto DeviceType : ActiveCompilers)
 					{
 						QueueCompile(*LinkedShader, DeviceType);
 					}
@@ -86,12 +86,12 @@ void ShaderLibrary::OnShaderFileModified(const std::filesystem::path& Path)
 
 void ShaderLibrary::RegisterShader(Shader& InShader)
 {
-	std::lock_guard Lock(m_ShaderLock);
+	std::lock_guard Lock(ShaderLock);
 
-	m_Shaders[InShader.GetPath()] = &InShader;
+	Shaders[InShader.GetPath()] = &InShader;
 	for (auto& HeaderFile : ParseIncludeFiles(InShader))
 	{
-		m_HeaderFileInfos[HeaderFile].insert(&InShader);
+		HeaderFileInfos[HeaderFile].insert(&InShader);
 	}
 }
 
@@ -134,7 +134,7 @@ void ShaderLibrary::Compile(Shader& InShader, ERHIDeviceType DeviceType)
 	if (std::filesystem::exists(CachedBinaryPath))
 	{
 		std::shared_ptr<ShaderBinary> CachedBinary = ShaderBinary::Load(CachedBinaryPath);
-		if (CachedBinary->GetBlob().IsValid() && CachedBinary->m_ShaderLastWriteTime == InShader.GetLastWriteTime())
+		if (CachedBinary->GetBlob().IsValid() && CachedBinary->ShaderLastWriteTime == InShader.GetLastWriteTime())
 		{
 			InShader.SetBinary(CachedBinary);
 			LOG_DEBUG(LogShaderLibrary, "Load shader binary from \"{}\".", CachedBinaryPath.string());
@@ -188,34 +188,34 @@ void ShaderLibrary::QueueCompile(Shader& InShader, ERHIDeviceType DeviceType)
 
 bool ShaderLibrary::RegisterCompileTask(size_t Hash)
 {
-	std::lock_guard Lock(m_CompileTaskLock);
-	if (m_CompilingTasks.find(Hash) != m_CompilingTasks.cend())
+	std::lock_guard Lock(CompileTaskLock);
+	if (CompilingTasks.find(Hash) != CompilingTasks.cend())
 	{
 		return false;
 	}
 
-	m_CompilingTasks.insert(Hash);
+	CompilingTasks.insert(Hash);
 	return true;
 }
 
 void ShaderLibrary::DeregisterCompileTask(size_t Hash)
 {
-	std::lock_guard Lock(m_CompileTaskLock);
-	m_CompilingTasks.erase(Hash);
+	std::lock_guard Lock(CompileTaskLock);
+	CompilingTasks.erase(Hash);
 }
 
 void ShaderLibrary::Finalize()
 {
-	m_HeaderFileInfos.clear();
-	m_Shaders.clear();
+	HeaderFileInfos.clear();
+	Shaders.clear();
 
-	for (auto& Compiler : m_Compilers)
+	for (auto& Compiler : Compilers)
 	{
 		if (Compiler)
 		{
 			Compiler.reset();
 		}
 	}
-	m_ShaderFileWatch.reset();
+	ShaderFileWatch.reset();
 }
 #endif

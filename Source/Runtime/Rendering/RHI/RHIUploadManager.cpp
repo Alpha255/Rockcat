@@ -54,13 +54,13 @@ RHIUploadManager::StagingBuffer RHIUploadManager::AcquireStagingBuffer(RHIComman
 
 	size_t AlignedSize = Align(Size, Alignment);
 	{
-		std::lock_guard Locker(m_StagingBlockListLock);
-		for (auto It = m_StagingBlockList.begin(); It != m_StagingBlockList.end(); ++It)
+		std::lock_guard Locker(StagingBlockListLock);
+		for (auto It = StagingBlockList.begin(); It != StagingBlockList.end(); ++It)
 		{
 			if (It->Buffer->GetSize() >= AlignedSize)
 			{
 				t_StagingBlock = std::move((*It));
-				m_StagingBlockList.erase(It);
+				StagingBlockList.erase(It);
 
 				t_StagingBlock.Offset = AlignedSize;
 				std::atomic_ref<uint32_t>(t_StagingBlock.NumAlloc).fetch_add(1u);
@@ -78,14 +78,14 @@ RHIUploadManager::StagingBuffer RHIUploadManager::AcquireStagingBuffer(RHIComman
 
 		if (t_StagingBlock.Buffer)
 		{
-			m_StagingBlockList.emplace_back(std::move(t_StagingBlock));
+			StagingBlockList.emplace_back(std::move(t_StagingBlock));
 		}
 	}
 
 	RHIBufferDesc Desc;
 	Desc.SetSize(std::max(AlignedSize, GetDefaultBlockSize()))
 		.SetAccessFlags(ERHIDeviceAccessFlags::GpuReadCpuWrite);
-	t_StagingBlock.Buffer = m_Device.CreateBuffer(Desc);
+	t_StagingBlock.Buffer = Device.CreateBuffer(Desc);
 	t_StagingBlock.Offset = AlignedSize;
 	std::atomic_ref<uint32_t>(t_StagingBlock.NumAlloc).fetch_add(1u);
 
@@ -103,8 +103,8 @@ RHIUploadManager::StagingBuffer RHIUploadManager::AcquireStagingBuffer(RHIComman
 
 void RHIUploadManager::QueueReleaseStagingBuffer(StagingBuffer& Buffer)
 {
-	std::lock_guard Locker(m_PendingFreeLock);
-	m_PendingFreeStagingBufferList.emplace_back(std::move(Buffer));
+	std::lock_guard Locker(PendingFreeLock);
+	PendingFreeStagingBufferList.emplace_back(std::move(Buffer));
 }
 
 void RHIUploadManager::QueueUploadBuffer(const RHIBuffer* Buffer, const void* Data, size_t Size, size_t SrcOffset)
@@ -124,9 +124,9 @@ void RHIUploadManager::QueueUploadBuffer(const RHIBuffer* Buffer, const void* Da
 
 void RHIUploadManager::QueueSubmitUploadCommandBuffer(RHICommandBuffer* UploadCommandBuffer)
 {
-	if (m_Device.GetCapabilities().SupportsTransferQueue)
+	if (Device.GetCapabilities().SupportsTransferQueue)
 	{
-		auto CommandListContext = m_Device.GetImmediateCommandListContext(ERHIDeviceQueue::Transfer);
+		auto CommandListContext = Device.GetImmediateCommandListContext(ERHIDeviceQueue::Transfer);
 		CommandListContext->SubmitUploadCommandBuffer(UploadCommandBuffer);
 	}
 	else
@@ -210,9 +210,9 @@ RHICommandBuffer* RHIUploadManager::GetUploadCommandBuffer()
 {
 	RHICommandListContext* CommandListContext = nullptr;
 
-	if (m_Device.GetCapabilities().SupportsTransferQueue)
+	if (Device.GetCapabilities().SupportsTransferQueue)
 	{
-		CommandListContext = m_Device.GetImmediateCommandListContext(ERHIDeviceQueue::Transfer);
+		CommandListContext = Device.GetImmediateCommandListContext(ERHIDeviceQueue::Transfer);
 		assert(CommandListContext);
 		return CommandListContext->GetUploadCommandBufferAsync();
 	}
@@ -220,7 +220,7 @@ RHICommandBuffer* RHIUploadManager::GetUploadCommandBuffer()
 	{
 		if (!t_CommandListContext)
 		{
-			t_CommandListContext = m_Device.AcquireDeferredCommandListContext();
+			t_CommandListContext = Device.AcquireDeferredCommandListContext();
 		}
 
 		CommandListContext = t_CommandListContext.get();
@@ -231,20 +231,20 @@ RHICommandBuffer* RHIUploadManager::GetUploadCommandBuffer()
 
 void RHIUploadManager::FlushPendingFreeStagingBuffers()
 {
-	for (auto It = m_PendingFreeStagingBufferList.begin(); It != m_PendingFreeStagingBufferList.end(); ++It)
+	for (auto It = PendingFreeStagingBufferList.begin(); It != PendingFreeStagingBufferList.end(); ++It)
 	{
 		if (It->CommandBuffer->GetFenceSignaledCounter() > It->Version)
 		{
 			if (std::atomic_ref<uint32_t>(It->Owner->NumAlloc).fetch_sub(1u) == 0u)
 			{
 				{
-					std::lock_guard Locker(m_StagingBlockListLock);
-					m_StagingBlockList.emplace_back(std::move(*(It->Owner)));
+					std::lock_guard Locker(StagingBlockListLock);
+					StagingBlockList.emplace_back(std::move(*(It->Owner)));
 				}
 
 				{
-					std::lock_guard Locker(m_PendingFreeLock);
-					It = m_PendingFreeStagingBufferList.erase(It);
+					std::lock_guard Locker(PendingFreeLock);
+					It = PendingFreeStagingBufferList.erase(It);
 				}
 			}
 		}

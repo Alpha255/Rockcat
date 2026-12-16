@@ -23,16 +23,16 @@ public:
 	virtual void RenderScene() override;
 protected:
 private:
-	Geometry::Mesh m_FlatSphere;
-	Geometry::Mesh m_Sphere;
+	Geometry::Mesh FlatSphere;
+	Geometry::Mesh Sphere;
 
-	D3DVertexShader m_VertexShader[eShadingModeCount];
-	D3DPixelShader m_PixelShader[eShadingModeCount];
+	D3DVertexShader VertexShader[eShadingModeCount];
+	D3DPixelShader PixelShader[eShadingModeCount];
 
-	D3DBuffer m_CBufferVS;
-	D3DBuffer m_CBufferPS;
+	D3DBuffer CBufferVS;
+	D3DBuffer CBufferPS;
 
-	Material m_SphereMaterial;
+	Material SphereMaterial;
 
-	eShadingMode m_ShadingMode = eFlat;
+	eShadingMode ShadingMode = eFlat;
 };

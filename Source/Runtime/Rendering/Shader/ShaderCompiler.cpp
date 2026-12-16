@@ -4,13 +4,13 @@
 DEFINE_LOGGER_CATEGORY(LogShaderCompiler);
 
 DxcShaderCompiler::DxcShaderCompiler(bool GenerateSpirv)
-	: m_GenSpirv(GenerateSpirv)
+	: GenSpirv(GenerateSpirv)
 {
-	VERIFY(DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(m_Utils.Reference())) == S_OK);
-	VERIFY(DxcCreateInstance(CLSID_DxcCompiler, IID_PPV_ARGS(m_Compiler.Reference())) == S_OK);
+	VERIFY(DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(Utils.Reference())) == S_OK);
+	VERIFY(DxcCreateInstance(CLSID_DxcCompiler, IID_PPV_ARGS(Compiler.Reference())) == S_OK);
 
 	DxcVersionInfo VersionInfo;
-	VERIFY(m_Compiler->QueryInterface(IID_PPV_ARGS(VersionInfo.Reference())) == S_OK);
+	VERIFY(Compiler->QueryInterface(IID_PPV_ARGS(VersionInfo.Reference())) == S_OK);
 
 	uint32_t Major = 0u, Minor = 0u;
 	VERIFY(VersionInfo->GetVersion(&Major, &Minor) == S_OK);
@@ -30,7 +30,7 @@ ShaderBlob DxcShaderCompiler::Compile(
 
 	DxcBlobEncoding SourceBlob;
 
-	VERIFY(m_Utils->CreateBlobFromPinned(SourceCode, static_cast<uint32_t>(SourceCodeSize), DXC_CP_ACP, SourceBlob.Reference()) == S_OK);
+	VERIFY(Utils->CreateBlobFromPinned(SourceCode, static_cast<uint32_t>(SourceCodeSize), DXC_CP_ACP, SourceBlob.Reference()) == S_OK);
 
 	struct LocalShaderDefinition
 	{
@@ -39,7 +39,7 @@ ShaderBlob DxcShaderCompiler::Compile(
 	};
 
 	std::vector<LocalShaderDefinition> LocalShaderDefinitions(Definitions.GetDefines().size());
-	std::vector<DxcDefine> DxcDefines(m_GenSpirv ? Definitions.GetDefines().size() + 1u : Definitions.GetDefines().size());
+	std::vector<DxcDefine> DxcDefines(GenSpirv ? Definitions.GetDefines().size() + 1u : Definitions.GetDefines().size());
 
 	uint32_t Index = 0u;
 	for (const auto& [Name, Value] : Definitions.GetDefines())
@@ -57,7 +57,7 @@ ShaderBlob DxcShaderCompiler::Compile(
 		++Index;
 	}
 
-	if (m_GenSpirv)
+	if (GenSpirv)
 	{
 		DxcDefines[Index].Name = L"_SPIRV_";
 		DxcDefines[Index].Value = L"1";
@@ -70,7 +70,7 @@ ShaderBlob DxcShaderCompiler::Compile(
 	std::vector<const wchar_t*> Args;
 	//auto IncludeDirectoryArg = String::ToWide(String::Format("-I %s", ASSET_PATH_SHADERS));
 	//Args.push_back(IncludeDirectoryArg.c_str());
-	if (m_GenSpirv)
+	if (GenSpirv)
 	{
 		Args.push_back(L"-spirv");
 		//Args.push_back(L"-fspv-debug=vulkan-with-source");
@@ -82,7 +82,7 @@ ShaderBlob DxcShaderCompiler::Compile(
 #endif
 
 	DxcCompilerArgs CompilerArgs;
-	VERIFY(m_Utils->BuildArguments(
+	VERIFY(Utils->BuildArguments(
 		WSourceName.c_str(),
 		WEntryPoint.c_str(),
 		WProfile.c_str(),
@@ -100,10 +100,10 @@ ShaderBlob DxcShaderCompiler::Compile(
 	};
 
 	DxcIncludeHandler IncludeHandler;
-	VERIFY(m_Utils->CreateDefaultIncludeHandler(IncludeHandler.Reference()) == S_OK);
+	VERIFY(Utils->CreateDefaultIncludeHandler(IncludeHandler.Reference()) == S_OK);
 
 	DxcResult Result;
-	VERIFY(m_Compiler->Compile(
+	VERIFY(Compiler->Compile(
 		&Buffer,
 		CompilerArgs->GetArguments(),
 		CompilerArgs->GetCount(),

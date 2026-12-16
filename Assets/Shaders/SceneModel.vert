@@ -53,8 +53,9 @@ VSOutput main(VSInput input)
         dot(WorldPosition, C.Col3));
     output.WorldPosition = WorldPosition.xyz;
     output.WorldNormal = WorldNormal;
-    // Assimp converts UVs to a bottom-left origin while decoded images keep a top-left origin.
-    output.UV = float2(input.UV.x, 1.0f - input.UV.y);
+    // AssimpSceneLoader uses aiProcess_ConvertToLeftHanded, so the UVs already match the top-left
+    // origin of the decoded texture images.
+    output.UV = input.UV;
     output.Color = input.Color;
     return output;
 }

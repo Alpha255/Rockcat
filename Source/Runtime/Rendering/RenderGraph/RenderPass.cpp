@@ -4,26 +4,26 @@
 #include "Rendering/RenderGraph/ResourceManager.h"
 
 RenderPass::RenderPass(DAGNodeID ID, const char* Name, RenderGraph& Graph)
-	: m_NodeID(ID)
-	, m_Name(Name)
-	, m_Graph(Graph)
+	: NodeID(ID)
+	, PassName(Name)
+	, Graph(Graph)
 {
 	assert(Name);
 }
 
 ResourceManager& RenderPass::GetResourceManager()
 {
-	return m_Graph.GetResourceManager();
+	return Graph.GetResourceManager();
 }
 
 const RenderSettings& RenderPass::GetRenderSettings() const
 {
-	return m_Graph.GetRenderSettings();
+	return Graph.GetRenderSettings();
 }
 
 void RenderPass::AddField(RDGResourceID ID, RDGResource::EVisibility Visibility)
 {
-	for (auto& Field : m_Fields)
+	for (auto& Field : Fields)
 	{
 		if (Field.ResourceID == ID)
 		{
@@ -32,7 +32,7 @@ void RenderPass::AddField(RDGResourceID ID, RDGResource::EVisibility Visibility)
 		}
 	}
 
-	m_Fields.emplace_back(RenderPassField{ ID, Visibility });
+	Fields.emplace_back(RenderPassField{ ID, Visibility });
 }
 
 std::vector<const RDGResource*> RenderPass::GetResources(RDGResource::EVisibility Visibility) const

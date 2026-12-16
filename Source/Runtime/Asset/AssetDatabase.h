@@ -70,10 +70,10 @@ private:
 	void ProcessAssetLoadRequest(AssetLoadRequest& Request);
 	void ProcessCompletedTasks();
 
-	std::unordered_map<std::filesystem::path, AssetLoadTask> m_AssetLoadTasks;
-	std::vector<std::unique_ptr<AssetLoader>> m_AssetLoaders;
+	std::unordered_map<std::filesystem::path, AssetLoadTask> AssetLoadTasks;
+	std::vector<std::unique_ptr<AssetLoader>> AssetLoaders;
 
-	std::mutex m_Lock;
+	std::mutex Lock;
 };
 
 class AssetDatabase2 : public Singleton<AssetDatabase>

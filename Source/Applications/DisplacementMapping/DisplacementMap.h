@@ -12,5 +12,5 @@ public:
 	virtual void RenderScene();
 protected:
 private:
-	bool m_bWireframe = false;
+	bool bWireframe = false;
 };

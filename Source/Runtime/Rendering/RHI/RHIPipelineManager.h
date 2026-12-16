@@ -6,7 +6,7 @@ class RHIPipelineManager
 {
 public:
 	RHIPipelineManager(class RHIDevice& Device)
-		: m_Device(Device)
+		: Device(Device)
 	{
 	}
 
@@ -31,8 +31,8 @@ protected:
 
 	void RegisterShaderPipelineMap(std::string_view ShaderFile, RHIGraphicsPipelineProxy* Proxy);
 private:
-	std::unordered_map<size_t, RHIGraphicsPipelineProxy> m_GraphicsPipelineProxies;
-	std::unordered_map<size_t, RHIComputePipelineProxy> m_ComputePipelineProxies;
+	std::unordered_map<size_t, RHIGraphicsPipelineProxy> GraphicsPipelineProxies;
+	std::unordered_map<size_t, RHIComputePipelineProxy> ComputePipelineProxies;
 
-	class RHIDevice& m_Device;
+	class RHIDevice& Device;
 };

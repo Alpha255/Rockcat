@@ -32,5 +32,5 @@ public:
 private:
 	void AllocateAndBindMemory(ERHIDeviceAccessFlags AccessFlags);
 
-	VulkanDeviceMemory m_Memory;
+	VulkanDeviceMemory Memory;
 };

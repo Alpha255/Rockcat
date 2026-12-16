@@ -128,10 +128,10 @@ ApplicationFXAA::ApplicationFXAA()
 void ApplicationFXAA::CreateTextures()
 {
 	g_Renderer->CreateTexture2D(s_Textures.CopyResolveTex, DXGI_FORMAT_R8G8B8A8_UNORM, 
-		m_Width, m_Height, D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE);
+		Width, Height, D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE);
 
 	g_Renderer->CreateTexture2D(s_Textures.ProxyTex, DXGI_FORMAT_R8G8B8A8_UNORM,
-		m_Width, m_Height, D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE);
+		Width, Height, D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE);
 
 	/// Shadow map surfaces
 	g_Renderer->CreateTexture2D(s_Textures.DepthTex, DXGI_FORMAT_R24G8_TYPELESS,
@@ -322,8 +322,8 @@ void ApplicationFXAA::SetupScene()
 	CreateStates();
 	CreateConstantsBuffers();
 
-	s_Viewport = { 0.0f, 0.0f, float(m_Width), float(m_Height), 0.0f, 1.0f };
-	s_ScissorRect = { 0, 0, (long)m_Width, (long)m_Height };
+	s_Viewport = { 0.0f, 0.0f, float(Width), float(Height), 0.0f, 1.0f };
+	s_ScissorRect = { 0, 0, (long)Width, (long)Height };
 }
 
 void ApplicationFXAA::DrawDebugShadowMap()
@@ -350,7 +350,7 @@ void ApplicationFXAA::DrawDebugShadowMap()
 	g_Renderer->SetPixelShader(s_Shaders.QuadPS);
 	g_Renderer->SetShaderResource(s_Views.DepthTexSRV, 1U, D3DGraphic::ePixelShader);
 
-	g_Renderer->DrawQuad(0.5f, 0.0f, m_Width / 8.0f, m_Height / 8.0f);
+	g_Renderer->DrawQuad(0.5f, 0.0f, Width / 8.0f, Height / 8.0f);
 }
 
 void ApplicationFXAA::DrawShadowMap()
@@ -417,7 +417,7 @@ void ApplicationFXAA::RenderScene()
 
 	//ConstantsFxaa cbFxaa;
 	//memset(&cbFxaa, 0, sizeof(ConstantsFxaa));
-	//cbFxaa.Fxaa = Vec4(1.0f / m_Width, 1.0f / m_Height, 0.0f, 0.0f);
+	//cbFxaa.Fxaa = Vec4(1.0f / Width, 1.0f / Height, 0.0f, 0.0f);
 	//g_Renderer->UpdateBuffer(s_ConstantsBuffers.Fxaa, &cbFxaa, sizeof(ConstantsFxaa));
 
 	//g_Renderer->SetConstantBuffer(s_ConstantsBuffers.Fxaa, 1U, D3DGraphic::eVertexShader);
@@ -502,16 +502,16 @@ void ApplicationFXAA::ResizeWindow(uint32_t width, uint32_t height)
 
 	Base::ResizeWindow(width, height);
 
-	s_Viewport = { 0.0f, 0.0f, float(m_Width), float(m_Height), 0.0f, 1.0f };
-	s_ScissorRect = { 0, 0, (long)m_Width, (long)m_Height };
+	s_Viewport = { 0.0f, 0.0f, float(Width), float(Height), 0.0f, 1.0f };
+	s_ScissorRect = { 0, 0, (long)Width, (long)Height };
 }
 
 void ApplicationFXAA::MouseMove(WPARAM wParam, int x, int y)
 {
 	if ((wParam & MK_LBUTTON) != 0)
 	{
-		float dx = DirectX::XMConvertToRadians(0.25f * static_cast<float>(x - m_LastMousePos[0]));
-		float dy = DirectX::XMConvertToRadians(0.25f * static_cast<float>(y - m_LastMousePos[1]));
+		float dx = DirectX::XMConvertToRadians(0.25f * static_cast<float>(x - LastMousePos[0]));
+		float dy = DirectX::XMConvertToRadians(0.25f * static_cast<float>(y - LastMousePos[1]));
 
 		s_Theta += dx;
 		s_Phi += dy;
@@ -520,14 +520,14 @@ void ApplicationFXAA::MouseMove(WPARAM wParam, int x, int y)
 	}
 	else if ((wParam & MK_RBUTTON) != 0)
 	{
-		float dx = 0.0051f * static_cast<float>(x - m_LastMousePos[0]);
-		float dy = 0.0051f * static_cast<float>(y - m_LastMousePos[1]);
+		float dx = 0.0051f * static_cast<float>(x - LastMousePos[0]);
+		float dy = 0.0051f * static_cast<float>(y - LastMousePos[1]);
 
 		s_Radius += dx - dy;
 
 		s_Radius = Math::Clamp(s_Radius, 3.0f, 15.0f);
 	}
 
-	m_LastMousePos[0] = x;
-	m_LastMousePos[1] = y;
+	LastMousePos[0] = x;
+	LastMousePos[1] = y;
 }

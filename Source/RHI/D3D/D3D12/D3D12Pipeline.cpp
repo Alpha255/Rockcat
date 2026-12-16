@@ -169,7 +169,7 @@ void D3D12RootSignature::Create(const D3D12Device& Device, const std::vector<D3D
 
 D3D12GraphicsPipelineState::D3D12GraphicsPipelineState(const D3D12Device& Device, const RHIGraphicsPipelineDesc& Desc)
 {
-	m_RootSignature = std::make_unique<D3D12RootSignature>(Device, Desc);
+	RootSignature = std::make_unique<D3D12RootSignature>(Device, Desc);
 
 	Array<D3D12_SHADER_BYTECODE, ERHIShaderStage> ShaderByteCodes;
 	//for (uint32_t Stage = ERHIShaderStage::Vertex; Stage < ERHIShaderStage::Compute; ++Stage)
@@ -183,7 +183,7 @@ D3D12GraphicsPipelineState::D3D12GraphicsPipelineState(const D3D12Device& Device
 
 	D3D12_GRAPHICS_PIPELINE_STATE_DESC CreateDesc
 	{
-		m_RootSignature->GetNative(),
+		RootSignature->GetNative(),
 		ShaderByteCodes[ERHIShaderStage::Vertex],
 		ShaderByteCodes[ERHIShaderStage::Fragment],
 		ShaderByteCodes[ERHIShaderStage::Domain],
@@ -306,7 +306,7 @@ D3D12GraphicsPipelineState::D3D12GraphicsPipelineState(const D3D12Device& Device
 
 D3D12GraphicsPipeline::D3D12GraphicsPipeline(const D3D12Device& Device, const RHIGraphicsPipelineDesc& Desc)
 {
-	//m_State = std::make_shared<D3D12GraphicsPipelineState>(Device, Desc);
+	//State = std::make_shared<D3D12GraphicsPipelineState>(Device, Desc);
 }
 
 #if 0

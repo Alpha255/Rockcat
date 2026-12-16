@@ -22,5 +22,5 @@ public:
 protected:
 	virtual RHIFrameBuffer* GetFrameBuffer();
 private:
-	RHIFrameBuffer* m_FrameBuffer = nullptr;
+	RHIFrameBuffer* FrameBuffer = nullptr;
 };

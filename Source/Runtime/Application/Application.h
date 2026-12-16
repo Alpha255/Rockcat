@@ -19,10 +19,10 @@ public:
 
 	virtual void PumpMessages() = 0;
 
-	inline bool IsActive() const { return m_Status == EStatus::Active; }
-	inline bool IsQuit() const { return m_Status == EStatus::Quit; }
+	inline bool IsActive() const { return Status == EStatus::Active; }
+	inline bool IsQuit() const { return Status == EStatus::Quit; }
 
-	inline void* GetHandle() const { return m_Handle; }
+	inline void* GetHandle() const { return Handle; }
 
 	virtual std::shared_ptr<Window> MakeWindow(uint32_t Width, uint32_t Height, EWindowMode WindowMode, const char* Title = nullptr) = 0;
 
@@ -55,9 +55,9 @@ protected:
 		Quit
 	};
 
-	inline void SetStatus(EStatus Status) { m_Status = Status; }
+	inline void SetStatus(EStatus InStatus) { this->Status = InStatus; }
 
-	inline std::shared_ptr<Window> GetMainWindow() const { return m_MainWindow; }
+	inline std::shared_ptr<Window> GetMainWindow() const { return MainWindow; }
 
 	virtual void Initialize();
 	virtual void Finalize();
@@ -82,18 +82,18 @@ protected:
 
 	virtual EKeyboardKey DecodeKeyboardKey(uint64_t KeyCode, int64_t Mask, KeyModifiers& Modifiers) = 0;
 private:
-	EStatus m_Status = EStatus::Active;
-	//std::unique_ptr<GameInstance> m_GameInstance;
-	//std::unique_ptr<class RenderBackend> m_RenderBackend;
-	//std::unique_ptr<class Window> m_Window;
+	EStatus Status = EStatus::Active;
+	//std::unique_ptr<GameInstance> GameInstance;
+	//std::unique_ptr<class RenderBackend> RenderBackend;
+	//std::unique_ptr<class Window> Window;
 
 #if WITH_EDITOR
-	//std::unique_ptr<class Editor> m_Editor;
+	//std::unique_ptr<class Editor> Editor;
 #endif
-	void* m_Handle = nullptr;
-	std::shared_ptr<Window> m_MainWindow;
-	std::shared_ptr<class CpuTimer> m_Timer;
-	std::vector<MessageHandler*> m_MessageHandlers;
+	void* Handle = nullptr;
+	std::shared_ptr<Window> MainWindow;
+	std::shared_ptr<class CpuTimer> Timer;
+	std::vector<MessageHandler*> MessageHandlers;
 };
 
 #define REGISTER_APPLICATION(ApplicationClass) \

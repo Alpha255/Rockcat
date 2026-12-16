@@ -37,34 +37,34 @@ public:
 	TFTaskEvent& operator=(TFTaskEvent&& Other) noexcept = default;
 
 	TFTaskEvent(std::future<void>&& Future) noexcept
-		: m_Future(std::move(Future))
+		: Future(std::move(Future))
 	{
 	}
 
 	inline void Wait()
 	{
-		if (m_Future.valid())
+		if (Future.valid())
 		{
-			m_Future.get();
+			Future.get();
 		}
 	}
 
 	inline void WaitForSeconds(size_t Seconds)
 	{
-		if (m_Future.valid())
+		if (Future.valid())
 		{
-			m_Future.wait_for(std::chrono::seconds(Seconds));
+			Future.wait_for(std::chrono::seconds(Seconds));
 		}
 	}
 
 	inline void WaitForMilliseconds(size_t Milliseconds)
 	{
-		if (m_Future.valid())
+		if (Future.valid())
 		{
-			m_Future.wait_for(std::chrono::milliseconds(Milliseconds));
+			Future.wait_for(std::chrono::milliseconds(Milliseconds));
 		}
 	}
 private:
-	std::future<void> m_Future;
+	std::future<void> Future;
 };
 using TFTaskEventPtr = std::shared_ptr<TFTaskEvent>;

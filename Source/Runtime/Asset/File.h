@@ -8,33 +8,33 @@ class File
 {
 public:
 	File(const std::filesystem::path& Path)
-		: m_Path(Path)
-		, m_Name(std::move(Path.filename().string()))
-		, m_Stem(std::move(Path.stem().string()))
-		, m_Extension(std::move(Path.extension().string()))
-		, m_LastWriteTime(GetLastWriteTime(m_Path))
+		: Path(Path)
+		, FileName(std::move(Path.filename().string()))
+		, Stem(std::move(Path.stem().string()))
+		, Extension(std::move(Path.extension().string()))
+		, LastWriteTime(GetLastWriteTime(this->Path))
 	{
 	}
 
 	File(std::filesystem::path&& Path)
-		: m_Path(std::move(Path))
-		, m_Name(std::move(m_Path.filename().string()))
-		, m_Stem(std::move(m_Path.stem().string()))
-		, m_Extension(std::move(m_Path.extension().string()))
-		, m_LastWriteTime(GetLastWriteTime(m_Path))
+		: Path(std::move(Path))
+		, FileName(std::move(this->Path.filename().string()))
+		, Stem(std::move(this->Path.stem().string()))
+		, Extension(std::move(this->Path.extension().string()))
+		, LastWriteTime(GetLastWriteTime(this->Path))
 	{
 	}
 
 	virtual ~File() = default;
 
-	inline const std::filesystem::path& GetPath() const { return m_Path; }
-	inline const string& GetName() const { return m_Name; }
-	inline const string& GetStem() const { return m_Stem; }
-	inline const string& GetExtension() const { return m_Extension; }
+	inline const std::filesystem::path& GetPath() const { return Path; }
+	inline const string& GetName() const { return FileName; }
+	inline const string& GetStem() const { return Stem; }
+	inline const string& GetExtension() const { return Extension; }
 	inline std::time_t GetLastWriteTime() const
 	{
-		m_LastWriteTime = GetLastWriteTime(m_Path);
-		return m_LastWriteTime;
+		LastWriteTime = GetLastWriteTime(Path);
+		return LastWriteTime;
 	}
 
 	inline std::shared_ptr<DataBlock> ReadTextData() const
@@ -48,16 +48,16 @@ public:
 
 	virtual bool IsDirty() const
 	{
-		std::time_t LastWriteTime = m_LastWriteTime;
+		std::time_t PreviousWriteTime = this->LastWriteTime;
 		GetLastWriteTime();
-		return m_LastWriteTime != LastWriteTime;
+		return this->LastWriteTime != PreviousWriteTime;
 	}
 
 	template<class Archive>
 	void serialize(Archive& Ar)
 	{
 		Ar(
-			CEREAL_NVP(m_LastWriteTime)
+			CEREAL_NVP(LastWriteTime)
 		);
 	}
 
@@ -84,7 +84,7 @@ protected:
 	template<class T>
 	inline void SetPath(T&& Path)
 	{
-		m_Path = std::forward<T>(Path);
+		this->Path = std::forward<T>(Path);
 	}
 
 	static void SetLastWriteTime(const std::filesystem::path& Path, const std::chrono::system_clock::time_point& Timepoint = std::chrono::system_clock::from_time_t(0))
@@ -115,11 +115,11 @@ protected:
 		{
 			auto Duration = std::filesystem::file_time_type::clock::now().time_since_epoch();
 			auto SysTimepoint = std::chrono::system_clock::time_point(std::chrono::duration_cast<std::chrono::system_clock::duration>(Duration));
-			m_LastWriteTime = std::chrono::system_clock::to_time_t(SysTimepoint);
+			LastWriteTime = std::chrono::system_clock::to_time_t(SysTimepoint);
 		}
 		else
 		{
-			m_LastWriteTime = std::chrono::system_clock::to_time_t(Timepoint);
+			LastWriteTime = std::chrono::system_clock::to_time_t(Timepoint);
 		}
 	}
 
@@ -139,11 +139,11 @@ protected:
 		return Block;
 	}
 private:
-	std::filesystem::path m_Path; /// Notice the order of the members
+	std::filesystem::path Path; /// Notice the order of the members
 
-	string m_Name;
-	string m_Stem;
-	string m_Extension;
+	string FileName;
+	string Stem;
+	string Extension;
 
-	mutable std::time_t m_LastWriteTime = 0u;
+	mutable std::time_t LastWriteTime = 0u;
 };

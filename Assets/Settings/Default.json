@@ -2,8 +2,8 @@
     "struct RHI::RenderSettings": {
         "class Gear::Serializeable<struct RHI::RenderSettings>": {
             "class Gear::File": {
-                "m_Path": "Settings\\Default.json",
-                "m_LastWriteTime": {
+                "Path": "Settings\\Default.json",
+                "LastWriteTime": {
                     "Year": 2022,
                     "Month": 5,
                     "Day": 18,

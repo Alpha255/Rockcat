@@ -75,46 +75,46 @@ public:
 
 	inline const class Image *GetImage() const
 	{
-		assert(m_Image);
-		return m_Image;
+		assert(ImagePtr);
+		return ImagePtr;
 	}
 
 	inline const Area &GetArea() const
 	{
-		return m_Area;
+		return AreaData;
 	}
 
 	inline const State &GetState() const
 	{
-		return m_State;
+		return StateData;
 	}
 
 	inline void UpdateState(eOrientation orientation, eMotion motion)
 	{
-		m_State.Orientation = orientation;
-		m_State.Motion = motion;
+		StateData.Orientation = orientation;
+		StateData.Motion = motion;
 	}
 
 	inline void UpdateArea(uint32_t top, uint32_t left, uint32_t width, uint32_t height, uint32_t uvX, uint32_t uvY)
 	{
-		m_Area.Top = top;
-		m_Area.Left = left;
-		m_Area.ObjectWidth = width;
-		m_Area.ObjectHeight = height;
-		m_Area.UVX = uvX;
-		m_Area.UVY = uvY;
+		AreaData.Top = top;
+		AreaData.Left = left;
+		AreaData.ObjectWidth = width;
+		AreaData.ObjectHeight = height;
+		AreaData.UVX = uvX;
+		AreaData.UVY = uvY;
 	}
 
-	inline uint32_t ObjectWidth() const
+	inline uint32_t GetObjectWidth() const
 	{
-		assert(m_ObjectWidth > 0U);
-		return m_ObjectWidth;
+		assert(ObjectWidth > 0U);
+		return ObjectWidth;
 	}
 
-	inline uint32_t ObjectHeight() const
+	inline uint32_t GetObjectHeight() const
 	{
-		assert(m_ObjectHeight > 0U);
-		return m_ObjectHeight;
+		assert(ObjectHeight > 0U);
+		return ObjectHeight;
 	}
 
 	void virtual Update(float /*elapseTime*/) {}
@@ -122,18 +122,18 @@ public:
 	bool IsCollide(const Object2D &object);
 	bool IsCollide(const class Map &map);
 protected:
-	eType m_Type = eTypeCount;
+	eType Type = eTypeCount;
 
-	Area m_Area;
-	State m_State;
+	Area AreaData;
+	State StateData;
 
-	uint32_t m_ObjectWidth = 0U;
-	uint32_t m_ObjectHeight = 0U;
+	uint32_t ObjectWidth = 0U;
+	uint32_t ObjectHeight = 0U;
 
-	Vec2 m_Velocity = {};
-	Vec2 m_Acceleration = {};
+	Vec2 Velocity = {};
+	Vec2 Acceleration = {};
 
-	const class Image *m_Image = nullptr;
+	const class Image *ImagePtr = nullptr;
 	typedef Object2D Base;
 private:
 };

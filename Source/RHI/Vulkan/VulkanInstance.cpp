@@ -218,10 +218,10 @@ VulkanInstance::VulkanInstance(VulkanExtensionSettings& Settings, ERHIDebugLayer
 		}
 	}
 
-	VERIFY_VK(vk::createInstance(&CreateInfo, nullptr, &m_Instance));
+	VERIFY_VK(vk::createInstance(&CreateInfo, nullptr, &Instance));
 
 #if USE_DYNAMIC_VK_LOADER
-	VULKAN_HPP_DEFAULT_DISPATCHER.init(m_Instance);
+	VULKAN_HPP_DEFAULT_DISPATCHER.init(Instance);
 #endif
 
 	SetupRuntimeDebug(DebugLayerLevel, DebugUtilExt ? DebugUtilExt->IsEnabled() : false, DebugReportExt ? DebugReportExt->IsEnabled() : false);
@@ -234,8 +234,8 @@ void VulkanInstance::SetupRuntimeDebug(ERHIDebugLayerLevel DebugLayerLevel, bool
 		if (EnableDebugUtils)
 		{
 #if !USE_DYNAMIC_VK_LOADER
-			PFN_CreateDebugUtilsMessengerEXT = reinterpret_cast<PFN_vkCreateDebugUtilsMessengerEXT>(m_Instance.getProcAddr("vkCreateDebugUtilsMessengerEXT"));
-			PFN_DestroyDebugUtilsMessengerEXT = reinterpret_cast<PFN_vkDestroyDebugUtilsMessengerEXT>(m_Instance.getProcAddr("vkDestroyDebugUtilsMessengerEXT"));
+			PFN_CreateDebugUtilsMessengerEXT = reinterpret_cast<PFN_vkCreateDebugUtilsMessengerEXT>(Instance.getProcAddr("vkCreateDebugUtilsMessengerEXT"));
+			PFN_DestroyDebugUtilsMessengerEXT = reinterpret_cast<PFN_vkDestroyDebugUtilsMessengerEXT>(Instance.getProcAddr("vkDestroyDebugUtilsMessengerEXT"));
 			assert(PFN_CreateDebugUtilsMessengerEXT && PFN_DestroyDebugUtilsMessengerEXT);
 #endif
 
@@ -264,13 +264,13 @@ void VulkanInstance::SetupRuntimeDebug(ERHIDebugLayerLevel DebugLayerLevel, bool
 				.setPfnUserCallback(vkDebugUtilsMessengerCallback)
 				.setPUserData(this);
 
-			VERIFY_VK(m_Instance.createDebugUtilsMessengerEXT(&CreateInfo, nullptr, &m_DebugUtilsMessenger));
+			VERIFY_VK(Instance.createDebugUtilsMessengerEXT(&CreateInfo, nullptr, &DebugUtilsMessenger));
 		}
 		else if (EnableDebugReports)
 		{
 #if !USE_DYNAMIC_VK_LOADER
-			PFN_CreateDebugReportCallbackEXT = reinterpret_cast<PFN_vkCreateDebugReportCallbackEXT>(m_Instance.getProcAddr("vkCreateDebugReportCallbackEXT"));
-			PFN_DestroyDebugReportCallbackEXT = reinterpret_cast<PFN_vkDestroyDebugReportCallbackEXT>(m_Instance.getProcAddr("DestroyDebugReportCallbackEXT"));
+			PFN_CreateDebugReportCallbackEXT = reinterpret_cast<PFN_vkCreateDebugReportCallbackEXT>(Instance.getProcAddr("vkCreateDebugReportCallbackEXT"));
+			PFN_DestroyDebugReportCallbackEXT = reinterpret_cast<PFN_vkDestroyDebugReportCallbackEXT>(Instance.getProcAddr("DestroyDebugReportCallbackEXT"));
 			assert(PFN_CreateDebugReportCallbackEXT && PFN_DestroyDebugReportCallbackEXT);
 #endif
 
@@ -294,25 +294,25 @@ void VulkanInstance::SetupRuntimeDebug(ERHIDebugLayerLevel DebugLayerLevel, bool
 				.setPfnCallback(vkDebugReportCallback)
 				.setPUserData(this);
 
-			VERIFY_VK(m_Instance.createDebugReportCallbackEXT(&CreateInfo, nullptr, &m_DebugReportCallback));
+			VERIFY_VK(Instance.createDebugReportCallbackEXT(&CreateInfo, nullptr, &DebugReportCallback));
 		}
 	}
 }
 
 VulkanInstance::~VulkanInstance()
 {
-	if (m_DebugUtilsMessenger)
+	if (DebugUtilsMessenger)
 	{
-		m_Instance.destroy(m_DebugUtilsMessenger);
-		m_DebugUtilsMessenger = nullptr;
+		Instance.destroy(DebugUtilsMessenger);
+		DebugUtilsMessenger = nullptr;
 	}
 
-	if (m_DebugReportCallback)
+	if (DebugReportCallback)
 	{
-		m_Instance.destroy(m_DebugReportCallback);
-		m_DebugReportCallback = nullptr;
+		Instance.destroy(DebugReportCallback);
+		DebugReportCallback = nullptr;
 	}
 
-	m_Instance.destroy();
-	m_Instance = nullptr;
+	Instance.destroy();
+	Instance = nullptr;
 }

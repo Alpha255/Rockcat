@@ -28,34 +28,34 @@ public:
 	RHICommandListContextPtr AcquireDeferredCommandListContext() override final;
 	void ReleaseDeferredCommandListContext(RHICommandListContextPtr& CmdListContext) override final;
 
-	inline const vk::Device& GetNative() const { return m_LogicalDevice; }
-	inline const vk::PhysicalDevice& GetPhysicalDevice() const { return m_PhysicalDevice; }
+	inline const vk::Device& GetNative() const { return LogicalDevice; }
+	inline const vk::PhysicalDevice& GetPhysicalDevice() const { return PhysicalDevice; }
 
 	const vk::Instance& GetInstance() const;
-	const vk::PhysicalDeviceLimits& GetPhysicalDeviceLimits() const { return m_PhysicalDeviceLimits; }
+	const vk::PhysicalDeviceLimits& GetPhysicalDeviceLimits() const { return PhysicalDeviceLimits; }
 
 	const class VulkanQueue& GetQueue(ERHIDeviceQueue Queue) const;
 
 	void SetupCapabilities() override final;
 
-	inline const VulkanDevelopSettings& GetDevelopSettings() const { return *m_DevelopSettings; }
-	inline const VulkanExtensionSettings& GetExtensionSettings() const { return m_DevelopSettings->Extensions; }
+	inline const VulkanDevelopSettings& GetDevelopSettings() const { return *DevelopSettings; }
+	inline const VulkanExtensionSettings& GetExtensionSettings() const { return DevelopSettings->Extensions; }
 private:
-	std::unique_ptr<class VulkanInstance> m_Instance;
-	Array<std::unique_ptr<class VulkanQueue>, ERHIDeviceQueue> m_Queues;
+	std::unique_ptr<class VulkanInstance> Instance;
+	Array<std::unique_ptr<class VulkanQueue>, ERHIDeviceQueue> Queues;
 
-	Array<std::shared_ptr<class VulkanCommandListContext>, ERHIDeviceQueue> m_ImmediateCmdListContexts;
-	std::queue<std::shared_ptr<class VulkanCommandListContext>> m_ThreadedCmdListContexts;
+	Array<std::shared_ptr<class VulkanCommandListContext>, ERHIDeviceQueue> ImmediateCmdListContexts;
+	std::queue<std::shared_ptr<class VulkanCommandListContext>> ThreadedCmdListContexts;
 
-	vk::PhysicalDeviceLimits m_PhysicalDeviceLimits;
+	vk::PhysicalDeviceLimits PhysicalDeviceLimits;
 
-	vk::PhysicalDevice m_PhysicalDevice;
-	vk::Device m_LogicalDevice;
+	vk::PhysicalDevice PhysicalDevice;
+	vk::Device LogicalDevice;
 
-	std::shared_ptr<class VulkanPipelineCache> m_PipelineCache;
-	std::shared_ptr<VulkanDevelopSettings> m_DevelopSettings;
+	std::shared_ptr<class VulkanPipelineCache> PipelineCache;
+	std::shared_ptr<VulkanDevelopSettings> DevelopSettings;
 
 #if USE_DYNAMIC_VK_LOADER
-	const vk::detail::DynamicLoader m_DynamicLoader;
+	const vk::detail::DynamicLoader DynamicLoader;
 #endif
 };

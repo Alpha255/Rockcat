@@ -13,7 +13,7 @@ public:
 	{
 		using RDGPassType = RDGLambdaRenderPass<LAMBDA>;
 
-		return m_Passes.emplace_back(std::make_shared<RDGPassType>(std::forward<RDGEvent>(Event), Flags, std::forward<LAMBDA>(Lambda)));
+		return Passes.emplace_back(std::make_shared<RDGPassType>(std::forward<RDGEvent>(Event), Flags, std::forward<LAMBDA>(Lambda)));
 	}
 
 	void Execute();
@@ -21,10 +21,10 @@ public:
 	RDGTexture* CreateTexture(const RHITextureDesc& Desc);
 	RDGBuffer* CreateBuffer(const RHIBufferDesc& Desc);
 
-	const struct RenderSettings& GetRenderSettings() const { return m_Settings; }
+	const struct RenderSettings& GetRenderSettings() const { return Settings; }
 private:
 	void Compile();
 
-	std::vector<std::shared_ptr<RDGRenderPass>> m_Passes;
-	const struct RenderSettings& m_Settings;
+	std::vector<std::shared_ptr<RDGRenderPass>> Passes;
+	const struct RenderSettings& Settings;
 };

@@ -48,14 +48,14 @@ public:
 	using Function = TRet(*)(TArgs..., TArgs2...);
 
 	StaticDelegate(Function Executer, TArgs2&&... Args2)
-		: m_Executer(Executer)
-		, m_Args(std::forward<TArgs2>(Args2)...)
+		: Executer(Executer)
+		, Args(std::forward<TArgs2>(Args2)...)
 	{
 	}
 
 	StaticDelegate(Function Executer, const std::tuple<TArgs2...>& Args2)
-		: m_Executer(Executer)
-		, m_Args(Args2)
+		: Executer(Executer)
+		, Args(Args2)
 	{
 	}
 
@@ -64,13 +64,13 @@ public:
 		return ExecuteInternal(std::forward<TArgs>(Args)..., std::index_sequence_for<TArgs2...>());
 	}
 private:
-	Function m_Executer;
-	std::tuple<TArgs2...> m_Args;
+	Function Executer;
+	std::tuple<TArgs2...> Args;
 
 	template<size_t... ArgIndex>
 	TRet ExecuteInternal(TArgs&&... Args, std::index_sequence<ArgIndex...>)
 	{
-		return m_Executer(std::forward<TArgs>(Args)..., std::get<ArgIndex>(m_Args)...);
+		return Executer(std::forward<TArgs>(Args)..., std::get<ArgIndex>(Args)...);
 	}
 };
 
@@ -84,16 +84,16 @@ public:
 	using Function = typename IDelegatesInternal::MemberFunction<IsConst, T, TRet, TArgs..., TArgs2...>::Type;
 
 	RawDelegate(T* Object, Function Executer, TArgs2&&... Args2)
-		: m_Object(Object)
-		, m_Executer(Executer)
-		, m_Args(std::forward<TArgs2>(Args2)...)
+		: Object(Object)
+		, Executer(Executer)
+		, Args(std::forward<TArgs2>(Args2)...)
 	{
 	}
 
 	RawDelegate(T* Object, Function Executer, const std::tuple<TArgs2...>& Args2)
-		: m_Object(Object)
-		, m_Executer(Executer)
-		, m_Args(Args2)
+		: Object(Object)
+		, Executer(Executer)
+		, Args(Args2)
 	{
 	}
 
@@ -102,19 +102,19 @@ public:
 		return ExecuteInternal(std::forward<TArgs>(Args)..., std::index_sequence_for<TArgs2...>());
 	}
 private:
-	T* m_Object;
-	Function m_Executer;
-	std::tuple<TArgs2...> m_Args;
+	T* Object;
+	Function Executer;
+	std::tuple<TArgs2...> Args;
 
 	template<size_t... ArgIndex>
 	TRet ExecuteInternal(TArgs&&... Args, std::index_sequence<ArgIndex...>)
 	{
-		if (!m_Object)
+		if (!Object)
 		{
 			return TRet();
 		}
 
-		return (m_Object->*m_Executer)(std::forward<TArgs>(Args)..., std::get<ArgIndex>(m_Args)...);
+		return (Object->*Executer)(std::forward<TArgs>(Args)..., std::get<ArgIndex>(Args)...);
 	}
 };
 
@@ -126,14 +126,14 @@ class LambdaDelegate<TLambda, TRet(TArgs...), TArgs2...> : public IDelegate<TRet
 {
 public:
 	explicit LambdaDelegate(TLambda&& Lambda, TArgs2&&... Args)
-		: m_Lambda(std::forward<TLambda>(Lambda))
-		, m_Args(std::forward<TArgs2>(Args)...)
+		: Lambda(std::forward<TLambda>(Lambda))
+		, Args(std::forward<TArgs2>(Args)...)
 	{
 	}
 
 	explicit LambdaDelegate(TLambda&& Lambda, const std::tuple<TArgs2...>& Args)
-		: m_Lambda(std::forward<TLambda>(Lambda))
-		, m_Args(Args)
+		: Lambda(std::forward<TLambda>(Lambda))
+		, Args(Args)
 	{
 	}
 
@@ -142,13 +142,13 @@ public:
 		return ExecuteInternal(std::forward<TArgs>(Args)..., std::index_sequence_for<TArgs2...>());
 	}
 private:
-	TLambda m_Lambda;
-	std::tuple<TArgs2...> m_Args;
+	TLambda Lambda;
+	std::tuple<TArgs2...> Args;
 
 	template<size_t... ArgIndex>
 	TRet ExecuteInternal(TArgs&&... Args, std::index_sequence<ArgIndex...>)
 	{
-		return (TRet)((m_Lambda)(std::forward<TArgs>(Args)..., std::get<ArgIndex>(m_Args)...));
+		return (TRet)((Lambda)(std::forward<TArgs>(Args)..., std::get<ArgIndex>(Args)...));
 	}
 };
 
@@ -162,16 +162,16 @@ public:
 	using Function = typename IDelegatesInternal::MemberFunction<IsConst, T, TRet, TArgs..., TArgs2...>::Type;
 
 	SPDelegate(std::shared_ptr<T> Object, Function Executer, TArgs2&&... Args)
-		: m_Object(Object)
-		, m_Executer(Executer)
-		, m_Args(std::forward<TArgs2>(Args)...)
+		: Object(Object)
+		, Executer(Executer)
+		, Args(std::forward<TArgs2>(Args)...)
 	{
 	}
 
 	SPDelegate(std::shared_ptr<T> Object, Function Executer, const std::tuple<TArgs2...>& Args)
-		: m_Object(Object)
-		, m_Executer(Executer)
-		, m_Args(Args)
+		: Object(Object)
+		, Executer(Executer)
+		, Args(Args)
 	{
 	}
 
@@ -180,20 +180,20 @@ public:
 		return ExecuteInternal(std::forward<TArgs>(Args)..., std::index_sequence_for<TArgs2...>());
 	}
 private:
-	std::weak_ptr<T> m_Object;
-	Function m_Executer;
-	std::tuple<TArgs2...> m_Args;
+	std::weak_ptr<T> Object;
+	Function Executer;
+	std::tuple<TArgs2...> Args;
 
 	template<size_t... ArgIndex>
 	TRet ExecuteInternal(TArgs&&... Args, std::index_sequence<ArgsIndex...>)
 	{
-		if (m_Object.expired())
+		if (this->Object.expired())
 		{
 			return TRet();
 		}
 
-		std::shared_ptr<T> Object = m_Object.lock();
-		return (Object.get()->*m_Executer)(std::forward<TArgs>(Args)..., std::get<ArgIndex>(m_Args)...);
+		std::shared_ptr<T> Object = this->Object.lock();
+		return (Object.get()->*Executer)(std::forward<TArgs>(Args)..., std::get<ArgIndex>(Args)...);
 	}
 };
 
@@ -311,30 +311,29 @@ public:
 
 	bool HasBound() const
 	{
-		return (m_Delegate);
+		return (Implementation);
 	}
 
 	TRet Execute(TArgs... Args) const
 	{
-		assert(m_Delegate);
-		m_Delegate->Execute(std::forward<TArgs>(Args)...);
+		assert(Implementation);
+		Implementation->Execute(std::forward<TArgs>(Args)...);
 	}
 
 	TRet ExecuteIfBound(TArgs... Args)
 	{
 		if (HasBound())
 		{
-			m_Delegate->Execute(std::forward<TArgs>(Args)...);
+			Implementation->Execute(std::forward<TArgs>(Args)...);
 		}
 	}
 private:
 	template<class T, class... TArgs>
 	void Bind(TArgs&&... Args)
 	{
-		m_Delegate.reset();
-		m_Delegate = std::make_unique<T>(std::forward<TArgs>(Args)...);
+		Implementation.reset();
+		Implementation = std::make_unique<T>(std::forward<TArgs>(Args)...);
 	}
 
-	std::unique_ptr<DelegateType> m_Delegate;
+	std::unique_ptr<DelegateType> Implementation;
 };
-

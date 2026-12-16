@@ -12,65 +12,65 @@ public:
 	using EntityIterator = std::vector<Entity>::const_iterator;
 
 	SceneVisitor(const Scene& InScene)
-		: m_Scene(InScene)
-		, m_Iterator(std::next(InScene.GetAllEntities().cbegin(), InScene.GetRoot().GetIndex()))
+		: Scene(InScene)
+		, Iterator(std::next(InScene.GetAllEntities().cbegin(), InScene.GetRoot().GetIndex()))
 	{
 	}
 
 	EntityIterator Next() { return Next(Policy()); }
 private:
 	inline void MoveTo(const EntityID& Diff) { MoveTo(Diff.GetIndex()); }
-	inline void MoveTo(const EntityID::IndexType Diff) { m_Iterator = std::next(m_Scene.GetAllEntities().cbegin(), Diff); }
+	inline void MoveTo(const EntityID::IndexType Diff) { Iterator = std::next(Scene.GetAllEntities().cbegin(), Diff); }
 
 	EntityIterator Next(DepthFirst)
 	{
-		if (m_Iterator->HasSibling())
+		if (Iterator->HasSibling())
 		{
-			m_Stack.push(m_Iterator->GetSibling().GetIndex());
+			Stack.push(Iterator->GetSibling().GetIndex());
 		}
 
-		if (m_Iterator->HasChild())
+		if (Iterator->HasChild())
 		{
-			MoveTo(m_Iterator->GetChild());
+			MoveTo(Iterator->GetChild());
 		}
-		else if (!m_Stack.empty())
+		else if (!Stack.empty())
 		{
-			MoveTo(m_Stack.top());
-			m_Stack.pop();
+			MoveTo(Stack.top());
+			Stack.pop();
 		}
 		else
 		{
-			m_Iterator = EntityIterator();
+			Iterator = EntityIterator();
 		}
 
-		return m_Iterator;
+		return Iterator;
 	}
 
 	EntityIterator Next(BreadthFirst)
 	{
-		if (m_Iterator->HasChild())
+		if (Iterator->HasChild())
 		{
-			m_Stack.push(m_Iterator->GetChild().GetIndex());
+			Stack.push(Iterator->GetChild().GetIndex());
 		}
 
-		if (m_Iterator->HasSibling())
+		if (Iterator->HasSibling())
 		{
-			MoveTo(m_Iterator->GetSibling());
+			MoveTo(Iterator->GetSibling());
 		}
-		else if (!m_Stack.empty())
+		else if (!Stack.empty())
 		{
-			MoveTo(m_Stack.top());
-			m_Stack.pop();
+			MoveTo(Stack.top());
+			Stack.pop();
 		}
 		else
 		{
-			m_Iterator = EntityIterator();
+			Iterator = EntityIterator();
 		}
 
-		return m_Iterator;
+		return Iterator;
 	}
 
-	const Scene& m_Scene;
-	EntityIterator m_Iterator;
-	std::stack<EntityID::IndexType> m_Stack;
+	const Scene& Scene;
+	EntityIterator Iterator;
+	std::stack<EntityID::IndexType> Stack;
 };

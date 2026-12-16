@@ -9,7 +9,7 @@ VulkanPipelineCache::VulkanPipelineCache(const VulkanDevice& Device)
 	: VkHwResource(Device)
 {
 	vk::PipelineCacheCreateInfo Desc;
-	VERIFY_VK(GetNativeDevice().createPipelineCache(&Desc, VK_ALLOCATION_CALLBACKS, &m_Native));
+	VERIFY_VK(GetNativeDevice().createPipelineCache(&Desc, VK_ALLOCATION_CALLBACKS, &Native));
 }
 
 VulkanPipeline::VulkanPipeline(const VulkanDevice& Device)
@@ -21,7 +21,7 @@ VulkanGraphicsPipeline::VulkanGraphicsPipeline(const VulkanDevice& Device, vk::P
 	: VulkanPipeline(Device)
 	, RHIGraphicsPipeline(Desc)
 {
-	m_PipelineState = std::make_shared<VulkanPipelineState>(Device, Desc);
+	PipelineState = std::make_shared<VulkanPipelineState>(Device, Desc);
 
 	std::vector<VulkanShader> Shaders;
 	std::vector<vk::PipelineShaderStageCreateInfo> ShaderStageCreateInfos;
@@ -172,7 +172,7 @@ VulkanGraphicsPipeline::VulkanGraphicsPipeline(const VulkanDevice& Device, vk::P
 		.setPDepthStencilState(&DepthStencilStateCreateInfo)
 		.setPColorBlendState(&BlendStateCreateInfo)
 		.setPDynamicState(&DynamicStateCreateInfo)
-		.setLayout(Cast<VulkanPipelineState>(m_PipelineState)->GetPipelineLayout());
+		.setLayout(Cast<VulkanPipelineState>(PipelineState)->GetPipelineLayout());
 
 	if (Device.GetExtensionSettings().DynamicRendering)
 	{
@@ -181,11 +181,11 @@ VulkanGraphicsPipeline::VulkanGraphicsPipeline(const VulkanDevice& Device, vk::P
 	}
 	else
 	{
-		m_RenderPass = std::make_shared<VulkanRenderPass>(Device, Desc.RenderPass);
-		PipelineCreateInfo.setRenderPass(m_RenderPass->GetNative());
+		RenderPassPtr = std::make_shared<VulkanRenderPass>(Device, Desc.RenderPass);
+		PipelineCreateInfo.setRenderPass(RenderPassPtr->GetNative());
 	}
 
-	VERIFY_VK(GetNativeDevice().createGraphicsPipelines(PipelineCache, 1u, &PipelineCreateInfo, VK_ALLOCATION_CALLBACKS, &m_Native));
+	VERIFY_VK(GetNativeDevice().createGraphicsPipelines(PipelineCache, 1u, &PipelineCreateInfo, VK_ALLOCATION_CALLBACKS, &Native));
 }
 
 VulkanPipelineState::VulkanPipelineState(const VulkanDevice& Device, const RHIGraphicsPipelineDesc& Desc)
@@ -203,10 +203,10 @@ VulkanPipelineState::VulkanPipelineState(const VulkanDevice& Device, const RHICo
 	assert(false); // TODO
 }
 
-void VulkanPipelineState::CreateLayouts(const VulkanDevice& Device, const RHIGraphicsPipelineDesc& Desc)
+void VulkanPipelineState::CreateLayouts(const VulkanDevice& InDevice, const RHIGraphicsPipelineDesc& Desc)
 {
-	m_DescriptorSetLayout = std::make_unique<VulkanDescriptorSetLayout>(Device, Desc);
-	m_PipelineLayout = std::make_unique<VulkanPipelineLayout>(Device, m_DescriptorSetLayout->GetNative());
+	DescriptorSetLayout = std::make_unique<VulkanDescriptorSetLayout>(InDevice, Desc);
+	PipelineLayout = std::make_unique<VulkanPipelineLayout>(InDevice, DescriptorSetLayout->GetNative());
 }
 
 void VulkanPipelineState::InitWriteDescriptorSets(const RHIGraphicsPipelineDesc& Desc)
@@ -221,8 +221,8 @@ void VulkanPipelineState::InitWriteDescriptorSets(const RHIGraphicsPipelineDesc&
 		const Shader& Shader = *Desc.Shaders[Index];
 		for (auto& Variable : Shader.GetVariables())
 		{
-			auto& Write = m_Writes.emplace_back(vk::WriteDescriptorSet());
-			Write.setDstSet(m_Set)
+			auto& Write = Writes.emplace_back(vk::WriteDescriptorSet());
+			Write.setDstSet(Set)
 				.setDescriptorCount(1u)
 				.setDescriptorType(GetDescriptorType(Variable.Type))
 				.setDstBinding(Variable.Binding);
@@ -236,18 +236,18 @@ void VulkanPipelineState::InitWriteDescriptorSets(const RHIGraphicsPipelineDesc&
 			case ERHIResourceType::UniformBufferDynamic:
 			case ERHIResourceType::StorageBufferDynamic:
 			{
-				size_t DescriptorIndex = m_BufferInfos.size();
+				size_t DescriptorIndex = BufferInfos.size();
 
-				m_BufferInfos.emplace_back(vk::DescriptorBufferInfo())
+				BufferInfos.emplace_back(vk::DescriptorBufferInfo())
 					.setBuffer(nullptr)
 					.setOffset(0u)
 					.setRange(0u);
-				Write.setPBufferInfo(&m_BufferInfos.back());
+				Write.setPBufferInfo(&BufferInfos.back());
 
 				Variable.BindOnSet([this, DescriptorIndex](const RHIResource* Buffer) {
 					auto VkBuffer = Cast<VulkanBuffer>(Buffer);
 					assert(VkBuffer);
-					auto& Info = m_BufferInfos[DescriptorIndex];
+					auto& Info = BufferInfos[DescriptorIndex];
 					if (SetDirty(Info.buffer != VkBuffer->GetNative()))
 					{
 						Info.setBuffer(VkBuffer->GetNative())
@@ -260,30 +260,30 @@ void VulkanPipelineState::InitWriteDescriptorSets(const RHIGraphicsPipelineDesc&
 			case ERHIResourceType::SampledImage:
 			case ERHIResourceType::StorageImage:
 			{
-				size_t DescriptorIndex = m_ImageInfos.size();
+				size_t DescriptorIndex = ImageInfos.size();
 
-				m_ImageInfos.emplace_back(vk::DescriptorImageInfo())
+				ImageInfos.emplace_back(vk::DescriptorImageInfo())
 					.setImageView(nullptr)
 					.setImageLayout(vk::ImageLayout::eUndefined)
 					.setSampler(nullptr);
-				Write.setPImageInfo(&m_ImageInfos.back());
+				Write.setPImageInfo(&ImageInfos.back());
 
 				Variable.BindOnSet([this, DescriptorIndex](const RHIResource* Texture) {
 					auto VkTexture = Cast<VulkanTexture>(Texture);
 					assert(VkTexture);
-					auto& Info = m_ImageInfos[DescriptorIndex];
+					auto& Info = ImageInfos[DescriptorIndex];
 				});
 				break;
 			}
 			case ERHIResourceType::CombinedImageSampler:
 			{
-				size_t DescriptorIndex = m_ImageInfos.size();
+				size_t DescriptorIndex = ImageInfos.size();
 
-				m_ImageInfos.emplace_back(vk::DescriptorImageInfo())
+				ImageInfos.emplace_back(vk::DescriptorImageInfo())
 					.setImageView(nullptr)
 					.setImageLayout(vk::ImageLayout::eUndefined)
 					.setSampler(nullptr);
-				Write.setPImageInfo(&m_ImageInfos.back());
+				Write.setPImageInfo(&ImageInfos.back());
 
 				Variable.BindOnSetCombinedTextureSampler([this, DescriptorIndex](const RHITexture* Texture, const RHISampler* Sampler) {
 					});
@@ -292,18 +292,18 @@ void VulkanPipelineState::InitWriteDescriptorSets(const RHIGraphicsPipelineDesc&
 			}
 			case ERHIResourceType::Sampler:
 			{
-				size_t DescriptorIndex = m_ImageInfos.size();
+				size_t DescriptorIndex = ImageInfos.size();
 
-				m_ImageInfos.emplace_back(vk::DescriptorImageInfo())
+				ImageInfos.emplace_back(vk::DescriptorImageInfo())
 					.setImageView(nullptr)
 					.setImageLayout(vk::ImageLayout::eUndefined)
 					.setSampler(nullptr);
-				Write.setPImageInfo(&m_ImageInfos.back());
+				Write.setPImageInfo(&ImageInfos.back());
 
 				Variable.BindOnSet([this, DescriptorIndex](const RHIResource* Sampler) {
 					auto VkSampler = Cast<VulkanSampler>(Sampler);
 					assert(VkSampler);
-					auto& Info = m_ImageInfos[DescriptorIndex];
+					auto& Info = ImageInfos[DescriptorIndex];
 					if (SetDirty(Info.sampler != VkSampler->GetNative()))
 					{
 						Info.setSampler(VkSampler->GetNative());
@@ -325,7 +325,7 @@ VulkanComputePipeline::VulkanComputePipeline(const VulkanDevice& Device, vk::Pip
 {
 	assert(Desc.ComputeShader);
 
-	m_PipelineState = std::make_shared<VulkanPipelineState>(Device, Desc);
+	PipelineState = std::make_shared<VulkanPipelineState>(Device, Desc);
 
 	auto Module = Cast<VulkanShader>(Desc.ComputeShader->GetRHI(Device));
 	assert(Module);
@@ -337,7 +337,7 @@ VulkanComputePipeline::VulkanComputePipeline(const VulkanDevice& Device, vk::Pip
 
 	vk::ComputePipelineCreateInfo PipelineCreateInfo;
 	PipelineCreateInfo.setStage(ShaderStageCreateInfo)
-		.setLayout(Cast<VulkanPipelineState>(m_PipelineState)->GetPipelineLayout());
+		.setLayout(Cast<VulkanPipelineState>(PipelineState)->GetPipelineLayout());
 
-	VERIFY_VK(GetNativeDevice().createComputePipelines(PipelineCache, 1u, &PipelineCreateInfo, VK_ALLOCATION_CALLBACKS, &m_Native));
+	VERIFY_VK(GetNativeDevice().createComputePipelines(PipelineCache, 1u, &PipelineCreateInfo, VK_ALLOCATION_CALLBACKS, &Native));
 }

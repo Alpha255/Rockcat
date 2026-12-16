@@ -14,27 +14,27 @@ namespace RayTracer
 		};
 
 		TextureAtlas(int a_width = 0, int a_height = 0)
-			:m_width(a_width), m_height(a_height)
+			:width(a_width), height(a_height)
 		{
-			m_emptyRects.clear();
-			m_emptyRects.emplace_back(Rect(m_width, m_height));
+			emptyRects.clear();
+			emptyRects.emplace_back(Rect(width, height));
 		}
 
 		Rect Insert(int a_width, int a_height);
 		void Insert(std::vector<Rect>&a_textures, std::vector<Rect>&a_destination);
 
-		HeuristicPolicy GetHeuristicPolicy() const { return m_heuristicPolicy; }
-		void SetHeuristicPolicy(HeuristicPolicy a_val) { m_heuristicPolicy = a_val; }
+		HeuristicPolicy GetHeuristicPolicy() const { return heuristicPolicy; }
+		void SetHeuristicPolicy(HeuristicPolicy a_val) { heuristicPolicy = a_val; }
 	private:
 		Rect FindTheRectangle(const Rect& a_Texture, float& score1, float& score2);
 		bool CheckTheSplit(const Rect & a_target, const Rect& a_Source);
 		void MergeRect();
 	private:
-		bool m_AllowReorder = true;
-		HeuristicPolicy m_heuristicPolicy = HeuristicPolicy::BSSF;
-		const int m_width = 0;
-		const int m_height = 0;
-		std::vector<Rect> m_emptyRects;
+		bool AllowReorder = true;
+		HeuristicPolicy heuristicPolicy = HeuristicPolicy::BSSF;
+		const int width = 0;
+		const int height = 0;
+		std::vector<Rect> emptyRects;
 
 	};
 }

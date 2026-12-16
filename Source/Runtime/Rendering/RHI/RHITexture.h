@@ -178,37 +178,37 @@ class RHITexture : public RHIResource
 {
 public:
 	RHITexture(const RHITextureDesc& Desc)
-		: m_Width(Desc.Width)
-		, m_Height(Desc.Height)
-		, m_Depth(Desc.Depth)
-		, m_NumArrayLayer(Desc.NumArrayLayer)
-		, m_NumMipLevel(Desc.NumMipLevel)
-		, m_Dimension(Desc.Dimension)
-		, m_Format(Desc.Format)
-		, m_State(Desc.PermanentState)
+		: Width(Desc.Width)
+		, Height(Desc.Height)
+		, Depth(Desc.Depth)
+		, NumArrayLayer(Desc.NumArrayLayer)
+		, NumMipLevel(Desc.NumMipLevel)
+		, Dimension(Desc.Dimension)
+		, Format(Desc.Format)
+		, ResourceState(Desc.PermanentState)
 		, RHIResource(Desc.DebugName)
 	{
 	}
 
-	inline uint32_t GetWidth() const { return m_Width; }
-	inline uint32_t GetHeight() const { return m_Height; }
-	inline uint32_t GetDepth() const { return m_Depth; }
-	inline uint32_t GetNumArrayLayer() const { return m_NumArrayLayer; }
-	inline uint32_t GetNumMipLevel() const { return m_NumMipLevel; }
-	inline ERHITextureDimension GetDimension() const { return m_Dimension; }
-	inline ERHIFormat GetFormat() const { return m_Format; }
-	inline ERHIResourceState GetState() const { return m_State; }
+	inline uint32_t GetWidth() const { return Width; }
+	inline uint32_t GetHeight() const { return Height; }
+	inline uint32_t GetDepth() const { return Depth; }
+	inline uint32_t GetNumArrayLayer() const { return NumArrayLayer; }
+	inline uint32_t GetNumMipLevel() const { return NumMipLevel; }
+	inline ERHITextureDimension GetDimension() const { return Dimension; }
+	inline ERHIFormat GetFormat() const { return Format; }
+	inline ERHIResourceState GetState() const { return ResourceState; }
 private:
-	uint32_t m_Width;
-	uint32_t m_Height;
-	uint32_t m_Depth;
+	uint32_t Width;
+	uint32_t Height;
+	uint32_t Depth;
 
-	uint32_t m_NumArrayLayer;
-	uint32_t m_NumMipLevel;
+	uint32_t NumArrayLayer;
+	uint32_t NumMipLevel;
 
-	ERHITextureDimension m_Dimension;
-	ERHIFormat m_Format;
-	ERHIResourceState m_State;
+	ERHITextureDimension Dimension;
+	ERHIFormat Format;
+	ERHIResourceState ResourceState;
 };
 
 enum class ERHIFilter : uint8_t

@@ -25,11 +25,11 @@ public:
 	};
 
 	RHICommandBuffer(ERHICommandBufferLevel Level)
-		: m_Level(Level)
+		: Level(Level)
 	{
 	}
 
-	inline ERHICommandBufferLevel GetLevel() const { return m_Level; }
+	inline ERHICommandBufferLevel GetLevel() const { return Level; }
 
 	virtual void Begin() = 0;
 	virtual void End() = 0;
@@ -71,24 +71,24 @@ public:
 	virtual void SetScissorRect(const RHIScissorRect& ScissorRect) = 0;
 	virtual void SetScissorRects(const RHIScissorRect* ScissorRects, uint32_t NumScissorRects) = 0;
 
-	inline bool IsReady() const { return m_Status == EStatus::Initial; }
-	inline bool IsRecording() const { return m_Status == EStatus::Recording; }
-	inline bool IsInsideRenderPass() const { return m_Status == EStatus::InsideRenderPass; }
-	inline bool IsEnded() const { return m_Status == EStatus::Ended; }
-	inline bool IsSubmitted() const { return m_Status == EStatus::Submitted; }
-	inline bool IsNeedReset() const { return m_Status == EStatus::NeedReset; }
+	inline bool IsReady() const { return Status == EStatus::Initial; }
+	inline bool IsRecording() const { return Status == EStatus::Recording; }
+	inline bool IsInsideRenderPass() const { return Status == EStatus::InsideRenderPass; }
+	inline bool IsEnded() const { return Status == EStatus::Ended; }
+	inline bool IsSubmitted() const { return Status == EStatus::Submitted; }
+	inline bool IsNeedReset() const { return Status == EStatus::NeedReset; }
 
-	inline uint64_t GetFenceSignaledCounter() const { return m_FenceSignaledCounter.load(std::memory_order_relaxed); }
+	inline uint64_t GetFenceSignaledCounter() const { return FenceSignaledCounter.load(std::memory_order_relaxed); }
 protected:
 	friend class RHICommandListContext;
 
-	inline void SetStatus(EStatus State) { m_Status = State; }
+	inline void SetStatus(EStatus State) { Status = State; }
 	virtual void RefreshStatus() = 0;
 
-	EStatus m_Status = EStatus::Initial;
-	std::atomic<uint64_t> m_FenceSignaledCounter = 0u;
+	EStatus Status = EStatus::Initial;
+	std::atomic<uint64_t> FenceSignaledCounter = 0u;
 private:
-	ERHICommandBufferLevel m_Level;
+	ERHICommandBufferLevel Level;
 };
 
 class RHICommandBufferPool

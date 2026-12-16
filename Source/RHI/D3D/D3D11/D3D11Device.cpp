@@ -1,9 +1,9 @@
 #include "RHI/D3D/D3D11/D3D11Device.h"
 
 D3D11Device::D3D11Device(const DxgiFactory& Factory)
-	: m_Adapter(std::move(std::make_unique<DxgiAdapter>(Factory)))
+	: Adapter(std::move(std::make_unique<DxgiAdapter>(Factory)))
 {
-	assert(m_Adapter->IsValid());
+	assert(Adapter->IsValid());
 
 	std::vector<D3D_FEATURE_LEVEL> FeatureLevels
 	{
@@ -27,7 +27,7 @@ D3D11Device::D3D11Device(const DxgiFactory& Factory)
 	for (auto Level : FeatureLevels)
 	{
 		if (SUCCEEDED(D3D11CreateDevice(
-			m_Adapter->GetNative(), 
+			Adapter->GetNative(), 
 			D3D_DRIVER_TYPE_UNKNOWN,
 			nullptr,
 			Flags,
@@ -46,7 +46,7 @@ D3D11Device::D3D11Device(const DxgiFactory& Factory)
 	if (IsValid())
 	{
 		DXGI_ADAPTER_DESC AdapterDesc;
-		VERIFY_D3D11(m_Adapter->GetNative()->GetDesc(&AdapterDesc));
+		VERIFY_D3D11(Adapter->GetNative()->GetDesc(&AdapterDesc));
 
 		auto GetFeatureLevelName = [](D3D_FEATURE_LEVEL Level)->const char* const
 		{
@@ -110,7 +110,7 @@ D3D11Device::D3D11Device(const DxgiFactory& Factory)
 		};
 		for (uint32_t QueueIndex = 0u; QueueIndex < QueueTypes.size(); ++QueueIndex)
 		{
-			//m_Queues[QueueIndex] = std::make_unique<D3D11CommandQueue>(Get(), QueueTypes[QueueIndex]);
+			//Queues[QueueIndex] = std::make_unique<D3D11CommandQueue>(Get(), QueueTypes[QueueIndex]);
 		}
 	}
 	else

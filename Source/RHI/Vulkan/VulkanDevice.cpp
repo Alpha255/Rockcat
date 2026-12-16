@@ -23,14 +23,14 @@
 VulkanDevice::VulkanDevice()
 {
 #if USE_DYNAMIC_VK_LOADER
-	const PFN_vkGetInstanceProcAddr vkGetInstanceProcAddr = m_DynamicLoader.getProcAddress<PFN_vkGetInstanceProcAddr>("vkGetInstanceProcAddr");
+	const PFN_vkGetInstanceProcAddr vkGetInstanceProcAddr = DynamicLoader.getProcAddress<PFN_vkGetInstanceProcAddr>("vkGetInstanceProcAddr");
 	assert(vkGetInstanceProcAddr);
 	VULKAN_HPP_DEFAULT_DISPATCHER.init(vkGetInstanceProcAddr);
 #endif
 
-	m_DevelopSettings = VulkanDevelopSettings::Load(Paths::ConfigPath() / "VkDevelopSettings.json");
+	DevelopSettings = VulkanDevelopSettings::Load(Paths::ConfigPath() / "VkDevelopSettings.json");
 
-	m_Instance = std::make_unique<VulkanInstance>(m_DevelopSettings->Extensions, m_DevelopSettings->DebugLayerLevel);
+	Instance = std::make_unique<VulkanInstance>(DevelopSettings->Extensions, DevelopSettings->DebugLayerLevel);
 
 	auto GetQueueFamilyIndex = [](
 		const vk::PhysicalDevice& PhysicalDevice, 
@@ -83,18 +83,18 @@ VulkanDevice::VulkanDevice()
 	std::vector<const vk::PhysicalDevice*> OtherGpus;
 	uint32_t GraphicsQueueIndex = ~0u, ComputeQueueIndex = ~0u, TransferQueueIndex = ~0u, PresentQueueIndex = ~0u;
 
-	auto PhysicalDevices = m_Instance->GetNative().enumeratePhysicalDevices();
-	for (const auto& PhysicalDevice : PhysicalDevices)
+	auto PhysicalDevices = Instance->GetNative().enumeratePhysicalDevices();
+	for (const auto& Candidate : PhysicalDevices)
 	{
-		if (GetQueueFamilyIndex(PhysicalDevice, GraphicsQueueIndex, ComputeQueueIndex, TransferQueueIndex, PresentQueueIndex))
+		if (GetQueueFamilyIndex(Candidate, GraphicsQueueIndex, ComputeQueueIndex, TransferQueueIndex, PresentQueueIndex))
 		{
-			if (PhysicalDevice.getProperties().deviceType == vk::PhysicalDeviceType::eDiscreteGpu)
+			if (Candidate.getProperties().deviceType == vk::PhysicalDeviceType::eDiscreteGpu)
 			{
-				DiscreteGpus.push_back(&PhysicalDevice);
+				DiscreteGpus.push_back(&Candidate);
 			}
 			else
 			{
-				OtherGpus.push_back(&PhysicalDevice);
+				OtherGpus.push_back(&Candidate);
 			}
 		}
 	}
@@ -104,19 +104,19 @@ VulkanDevice::VulkanDevice()
 		LOG_WARNING(LogVulkan, "Can't find discrete GPU");
 	}
 
-	m_PhysicalDevice = DiscreteGpus.size() > 0u ? *DiscreteGpus[0] : (OtherGpus.size() > 0u ? *OtherGpus[0] : vk::PhysicalDevice{});
-	assert(m_PhysicalDevice);
+	this->PhysicalDevice = DiscreteGpus.size() > 0u ? *DiscreteGpus[0] : (OtherGpus.size() > 0u ? *OtherGpus[0] : vk::PhysicalDevice{});
+	assert(this->PhysicalDevice);
 
-	GetQueueFamilyIndex(m_PhysicalDevice, GraphicsQueueIndex, ComputeQueueIndex, TransferQueueIndex, PresentQueueIndex);
+	GetQueueFamilyIndex(this->PhysicalDevice, GraphicsQueueIndex, ComputeQueueIndex, TransferQueueIndex, PresentQueueIndex);
 
-	auto WantedLayers = VulkanLayer::GetWantedDeviceLayers(m_DevelopSettings->Extensions);
-	auto WantedExtensions = VulkanExtension::GetWantedDeviceExtensions(m_DevelopSettings->Extensions);
+	auto WantedLayers = VulkanLayer::GetWantedDeviceLayers(DevelopSettings->Extensions);
+	auto WantedExtensions = VulkanExtension::GetWantedDeviceExtensions(DevelopSettings->Extensions);
 
 	std::vector<const char*> EnabledLayers;
 	std::vector<const char*> EnabledExtensions;
 
 	string LogValidDeviceLayers("Found available device layers:\n");
-	auto LayerProperties = m_PhysicalDevice.enumerateDeviceLayerProperties();
+	auto LayerProperties = this->PhysicalDevice.enumerateDeviceLayerProperties();
 
 	for (const auto& LayerProperty : LayerProperties)
 	{
@@ -142,7 +142,7 @@ VulkanDevice::VulkanDevice()
 	}
 
 	string LogValidDeviceExtensions("Found available device extensions:\n");
-	auto ExtensionProperties = m_PhysicalDevice.enumerateDeviceExtensionProperties();
+	auto ExtensionProperties = this->PhysicalDevice.enumerateDeviceExtensionProperties();
 
 	for (const auto& ExtensionProperty : ExtensionProperties)
 	{
@@ -175,13 +175,13 @@ VulkanDevice::VulkanDevice()
 	if (ComputeQueueIndex != GraphicsQueueIndex)
 	{
 		QueueFamilyIndices.insert(ComputeQueueIndex);
-		m_Capabilities.SupportsAsyncCompute = true;
+		Capabilities.SupportsAsyncCompute = true;
 	}
 
 	if (TransferQueueIndex != GraphicsQueueIndex)
 	{
 		QueueFamilyIndices.insert(TransferQueueIndex);
-		m_Capabilities.SupportsTransferQueue = true;
+		Capabilities.SupportsTransferQueue = true;
 	}
 
 	const float Priority = 1.0f;
@@ -194,7 +194,7 @@ VulkanDevice::VulkanDevice()
 			.setPQueuePriorities(&Priority);
 	}
 
-	auto DeviceFeatures = m_PhysicalDevice.getFeatures();
+	auto DeviceFeatures = this->PhysicalDevice.getFeatures();
 
 	vk::DeviceCreateInfo CreateInfo;
 	CreateInfo.setQueueCreateInfos(QueueCreateInfos)
@@ -206,13 +206,13 @@ VulkanDevice::VulkanDevice()
 	{
 		if (Extension->IsEnabled() && Extension->GetOnDeviceCreation())
 		{
-			Extension->GetOnDeviceCreation()(m_DevelopSettings->Extensions, CreateInfo);
+			Extension->GetOnDeviceCreation()(DevelopSettings->Extensions, CreateInfo);
 		}
 	}
 
-	VERIFY_VK(m_PhysicalDevice.createDevice(&CreateInfo, nullptr, &m_LogicalDevice));
+	VERIFY_VK(this->PhysicalDevice.createDevice(&CreateInfo, nullptr, &LogicalDevice));
 
-	auto PhysicalDeviceProperties = m_PhysicalDevice.getProperties();
+	auto PhysicalDeviceProperties = this->PhysicalDevice.getProperties();
 	LOG_INFO(LogVulkan, "Created vulkan device on adapter: \"{}\", DeviceID = {}. DeviceType = {}. VulkanAPI @{}.{}.{}, Driver @{}.{}.{}",
 		PhysicalDeviceProperties.deviceName.data(),
 		PhysicalDeviceProperties.deviceID,
@@ -224,11 +224,11 @@ VulkanDevice::VulkanDevice()
 		VK_VERSION_MINOR(PhysicalDeviceProperties.driverVersion),
 		VK_VERSION_PATCH(PhysicalDeviceProperties.driverVersion));
 
-	m_PhysicalDeviceLimits = PhysicalDeviceProperties.limits;
+	PhysicalDeviceLimits = PhysicalDeviceProperties.limits;
 	SetupCapabilities();
 
 #if USE_DYNAMIC_VK_LOADER
-	VULKAN_HPP_DEFAULT_DISPATCHER.init(m_LogicalDevice);
+	VULKAN_HPP_DEFAULT_DISPATCHER.init(LogicalDevice);
 #endif
 
 	auto CreateQueueAndImmdiateCmdListContext = [this](ERHIDeviceQueue Queue, uint32_t QueueFamilyIndex, bool Enabled) {
@@ -236,27 +236,27 @@ VulkanDevice::VulkanDevice()
 
 		if (Enabled)
 		{
-			m_Queues[Queue].reset(new VulkanQueue(*this, Queue, QueueFamilyIndex));
-			m_ImmediateCmdListContexts[Queue] = std::make_shared<VulkanCommandListContext>(*this, *m_Queues[Queue]);
+			Queues[Queue].reset(new VulkanQueue(*this, Queue, QueueFamilyIndex));
+			ImmediateCmdListContexts[Queue] = std::make_shared<VulkanCommandListContext>(*this, *Queues[Queue]);
 		}
 		else
 		{
-			m_ImmediateCmdListContexts[Queue] = m_ImmediateCmdListContexts[GraphicsQueueIndex];
+			ImmediateCmdListContexts[Queue] = ImmediateCmdListContexts[GraphicsQueueIndex];
 		}
 	};
 
 	CreateQueueAndImmdiateCmdListContext(ERHIDeviceQueue::Graphics, GraphicsQueueIndex, true);
-	CreateQueueAndImmdiateCmdListContext(ERHIDeviceQueue::Transfer, TransferQueueIndex, m_Capabilities.SupportsTransferQueue);
-	CreateQueueAndImmdiateCmdListContext(ERHIDeviceQueue::Compute, ComputeQueueIndex, m_Capabilities.SupportsAsyncCompute);
+	CreateQueueAndImmdiateCmdListContext(ERHIDeviceQueue::Transfer, TransferQueueIndex, Capabilities.SupportsTransferQueue);
+	CreateQueueAndImmdiateCmdListContext(ERHIDeviceQueue::Compute, ComputeQueueIndex, Capabilities.SupportsAsyncCompute);
 	
 	assert(PresentQueueIndex == GraphicsQueueIndex);
 
 	for (uint8_t Index = 0u; Index < TFTaskExecutorManager::Get().GetNumWorkerThreads(); ++Index)
 	{
-		m_ThreadedCmdListContexts.emplace(std::make_shared<VulkanCommandListContext>(*this, *m_Queues[ERHIDeviceQueue::Graphics]));
+		ThreadedCmdListContexts.emplace(std::make_shared<VulkanCommandListContext>(*this, *Queues[ERHIDeviceQueue::Graphics]));
 	}
 
-	m_PipelineCache = std::make_shared<VulkanPipelineCache>(*this);
+	PipelineCache = std::make_shared<VulkanPipelineCache>(*this);
 
 	/// Without this the first resource that needs device memory (VulkanTexture::AllocateAndBindMemory /
 	/// VulkanBuffer) dereferences a null LazySingleton and trips its assert.
@@ -292,7 +292,7 @@ RHIFrameBufferPtr VulkanDevice::CreateFrameBuffer(const RHIFrameBufferDesc& Desc
 
 RHIGraphicsPipelinePtr VulkanDevice::CreateGraphicsPipeline(const RHIGraphicsPipelineDesc& Desc) const
 {
-	return std::make_shared<VulkanGraphicsPipeline>(*this, m_PipelineCache->GetNative(), Desc);
+	return std::make_shared<VulkanGraphicsPipeline>(*this, PipelineCache->GetNative(), Desc);
 }
 
 RHIPipelineStatePtr VulkanDevice::CreatePipelineState(const RHIGraphicsPipelineDesc& Desc) const
@@ -317,76 +317,76 @@ RHISwapchainPtr VulkanDevice::CreateSwapchain(const RHISwapchainDesc& Desc) cons
 
 RHICommandListContext* VulkanDevice::GetImmediateCommandListContext(ERHIDeviceQueue Queue)
 {
-	return m_ImmediateCmdListContexts[Queue].get();
+	return ImmediateCmdListContexts[Queue].get();
 }
 
 RHICommandListContextPtr VulkanDevice::AcquireDeferredCommandListContext()
 {
-	std::lock_guard Locker(m_CmdListContextLock);
+	std::lock_guard Locker(CmdListContextLock);
 	
-	if (m_ThreadedCmdListContexts.empty())
+	if (ThreadedCmdListContexts.empty())
 	{
-		return std::make_shared<VulkanCommandListContext>(*this, *m_Queues[ERHIDeviceQueue::Graphics]);
+		return std::make_shared<VulkanCommandListContext>(*this, *Queues[ERHIDeviceQueue::Graphics]);
 	}
 
-	auto CommandListContext = m_ThreadedCmdListContexts.front();
-	m_ThreadedCmdListContexts.pop();
+	auto CommandListContext = ThreadedCmdListContexts.front();
+	ThreadedCmdListContexts.pop();
 	return CommandListContext;
 }
 
 void VulkanDevice::ReleaseDeferredCommandListContext(RHICommandListContextPtr& CmdListContext)
 {
-	std::lock_guard Locker(m_CmdListContextLock);
+	std::lock_guard Locker(CmdListContextLock);
 
-	m_ThreadedCmdListContexts.emplace(Cast<VulkanCommandListContext>(std::move(CmdListContext)));
+	ThreadedCmdListContexts.emplace(Cast<VulkanCommandListContext>(std::move(CmdListContext)));
 }
 
 const vk::Instance& VulkanDevice::GetInstance() const
 {
-	return m_Instance->GetNative();
+	return Instance->GetNative();
 }
 
 const VulkanQueue& VulkanDevice::GetQueue(ERHIDeviceQueue Queue) const
 {
 	assert(Queue < ERHIDeviceQueue::Num);
-	return *m_Queues[Queue];
+	return *Queues[Queue];
 }
 
 void VulkanDevice::SetupCapabilities()
 {
-	m_Capabilities.MaxTextureDimension1D = m_PhysicalDeviceLimits.maxImageDimension1D;
-	m_Capabilities.MaxTextureDimension2D = m_PhysicalDeviceLimits.maxImageDimension2D;
-	m_Capabilities.MaxTextureDimension3D = m_PhysicalDeviceLimits.maxImageDimension3D;
-	m_Capabilities.MaxTextureArrayLayers = m_PhysicalDeviceLimits.maxImageArrayLayers;
-	m_Capabilities.MaxInputBindings = m_PhysicalDeviceLimits.maxVertexInputBindings;
-	m_Capabilities.MaxInputAttributes = m_PhysicalDeviceLimits.maxVertexInputAttributes;
-	m_Capabilities.MaxComputeWorkGroupCountX = m_PhysicalDeviceLimits.maxComputeWorkGroupSize[0];
-	m_Capabilities.MaxComputeWorkGroupCountY = m_PhysicalDeviceLimits.maxComputeWorkGroupSize[1];
-	m_Capabilities.MaxComputeWorkGroupCountZ = m_PhysicalDeviceLimits.maxComputeWorkGroupSize[2];
-	m_Capabilities.MaxViewports = m_PhysicalDeviceLimits.maxViewports;
-	m_Capabilities.MaxFrameBufferWidth = m_PhysicalDeviceLimits.maxFramebufferWidth;
-	m_Capabilities.MaxFrameBufferHeight = m_PhysicalDeviceLimits.maxFramebufferHeight;
-	m_Capabilities.MaxFrameBufferLayers = m_PhysicalDeviceLimits.maxFramebufferLayers;
-	m_Capabilities.MaxColorAttachments = m_PhysicalDeviceLimits.maxColorAttachments;
-	m_Capabilities.MaxDrawIndexedIndexValue = m_PhysicalDeviceLimits.maxDrawIndexedIndexValue;
-	m_Capabilities.MaxDrawIndirectNum = m_PhysicalDeviceLimits.maxDrawIndirectCount;
-	m_Capabilities.MaxSamplersPerStage = m_PhysicalDeviceLimits.maxPerStageDescriptorSamplers;
-	m_Capabilities.MaxResourcesPerStage = m_PhysicalDeviceLimits.maxPerStageResources;
-	m_Capabilities.MaxDescriptorSets = m_PhysicalDeviceLimits.maxBoundDescriptorSets;
-	m_Capabilities.MaxSamplerAnisotropy = m_PhysicalDeviceLimits.maxSamplerAnisotropy;
+	Capabilities.MaxTextureDimension1D = PhysicalDeviceLimits.maxImageDimension1D;
+	Capabilities.MaxTextureDimension2D = PhysicalDeviceLimits.maxImageDimension2D;
+	Capabilities.MaxTextureDimension3D = PhysicalDeviceLimits.maxImageDimension3D;
+	Capabilities.MaxTextureArrayLayers = PhysicalDeviceLimits.maxImageArrayLayers;
+	Capabilities.MaxInputBindings = PhysicalDeviceLimits.maxVertexInputBindings;
+	Capabilities.MaxInputAttributes = PhysicalDeviceLimits.maxVertexInputAttributes;
+	Capabilities.MaxComputeWorkGroupCountX = PhysicalDeviceLimits.maxComputeWorkGroupSize[0];
+	Capabilities.MaxComputeWorkGroupCountY = PhysicalDeviceLimits.maxComputeWorkGroupSize[1];
+	Capabilities.MaxComputeWorkGroupCountZ = PhysicalDeviceLimits.maxComputeWorkGroupSize[2];
+	Capabilities.MaxViewports = PhysicalDeviceLimits.maxViewports;
+	Capabilities.MaxFrameBufferWidth = PhysicalDeviceLimits.maxFramebufferWidth;
+	Capabilities.MaxFrameBufferHeight = PhysicalDeviceLimits.maxFramebufferHeight;
+	Capabilities.MaxFrameBufferLayers = PhysicalDeviceLimits.maxFramebufferLayers;
+	Capabilities.MaxColorAttachments = PhysicalDeviceLimits.maxColorAttachments;
+	Capabilities.MaxDrawIndexedIndexValue = PhysicalDeviceLimits.maxDrawIndexedIndexValue;
+	Capabilities.MaxDrawIndirectNum = PhysicalDeviceLimits.maxDrawIndirectCount;
+	Capabilities.MaxSamplersPerStage = PhysicalDeviceLimits.maxPerStageDescriptorSamplers;
+	Capabilities.MaxResourcesPerStage = PhysicalDeviceLimits.maxPerStageResources;
+	Capabilities.MaxDescriptorSets = PhysicalDeviceLimits.maxBoundDescriptorSets;
+	Capabilities.MaxSamplerAnisotropy = PhysicalDeviceLimits.maxSamplerAnisotropy;
 }
 
 void VulkanDevice::WaitIdle() const
 {
-	assert(m_LogicalDevice);
-	m_LogicalDevice.waitIdle();
+	assert(LogicalDevice);
+	LogicalDevice.waitIdle();
 }
 
 VulkanDevice::~VulkanDevice()
 {
-	if (m_LogicalDevice)
+	if (LogicalDevice)
 	{
-		m_LogicalDevice.waitIdle();
+		LogicalDevice.waitIdle();
 	}
 
 	/// These two hold Vulkan resources of their own (staging buffers and their memory bindings).
@@ -395,24 +395,24 @@ VulkanDevice::~VulkanDevice()
 	RHIUploadManager::Destroy();
 	VulkanMemoryAllocator::Destroy();
 
-	while (!m_ThreadedCmdListContexts.empty())
+	while (!ThreadedCmdListContexts.empty())
 	{
-		m_ThreadedCmdListContexts.pop();
+		ThreadedCmdListContexts.pop();
 	}
-	for (auto& Context : m_ImmediateCmdListContexts)
+	for (auto& Context : ImmediateCmdListContexts)
 	{
 		Context.reset();
 	}
-	for (auto& Queue : m_Queues)
+	for (auto& Queue : Queues)
 	{
 		Queue.reset();
 	}
-	m_PipelineCache.reset();
+	PipelineCache.reset();
 
-	if (m_LogicalDevice)
+	if (LogicalDevice)
 	{
-		m_LogicalDevice.destroy();
-		m_LogicalDevice = nullptr;
+		LogicalDevice.destroy();
+		LogicalDevice = nullptr;
 	}
-	m_Instance.reset();
+	Instance.reset();
 }

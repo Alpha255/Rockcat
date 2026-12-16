@@ -38,15 +38,15 @@ private:
 	bool IsDescendantOf(const std::filesystem::path& Path, const std::filesystem::path& Ancestor) const;
 	bool CreateDirectoryEntry(const std::filesystem::directory_entry& Entry, DirectoryEntry& Result) const;
 
-	FOnSelectionChanged m_OnSelectionChanged;
-	std::filesystem::path m_RootDirectory;
-	std::filesystem::path m_CurrentDirectory;
-	std::filesystem::path m_SelectedPath;
-	std::vector<DirectoryEntry> m_Entries;
-	std::vector<DirectoryEntry> m_SearchEntries;
-	std::map<std::filesystem::path, std::vector<std::filesystem::path>> m_SubDirectories;
-	std::filesystem::path m_SearchDirectory;
-	ImGuiTextFilter m_SearchFilter;
-	bool m_DirectoryDirty = true;
-	bool m_SearchCacheDirty = true;
+	FOnSelectionChanged OnSelectionChanged;
+	std::filesystem::path RootDirectory;
+	std::filesystem::path CurrentDirectory;
+	std::filesystem::path SelectedPath;
+	std::vector<DirectoryEntry> Entries;
+	std::vector<DirectoryEntry> SearchEntries;
+	std::map<std::filesystem::path, std::vector<std::filesystem::path>> SubDirectories;
+	std::filesystem::path SearchDirectory;
+	ImGuiTextFilter SearchFilter;
+	bool DirectoryDirty = true;
+	bool SearchCacheDirty = true;
 };

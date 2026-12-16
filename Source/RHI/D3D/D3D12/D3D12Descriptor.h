@@ -16,7 +16,7 @@ public:
 
 	bool IsFull() const
 	{
-		return m_FreeRanges.size() > 0u;
+		return FreeRanges.size() > 0u;
 	}
 protected:
 	struct FreeRange
@@ -25,10 +25,10 @@ protected:
 		HeapOffset End{};
 	};
 private:
-	D3D12_CPU_DESCRIPTOR_HANDLE m_CpuHandleStart{};
-	D3D12_GPU_DESCRIPTOR_HANDLE m_GpuHandleStart{};
-	const uint32_t m_DescriptorSize = 0u;
-	std::deque<FreeRange> m_FreeRanges;
+	D3D12_CPU_DESCRIPTOR_HANDLE CpuHandleStart{};
+	D3D12_GPU_DESCRIPTOR_HANDLE GpuHandleStart{};
+	const uint32_t DescriptorSize = 0u;
+	std::deque<FreeRange> FreeRanges;
 };
 
 struct D3D12DescriptorHandle
@@ -47,11 +47,11 @@ public:
 	void Free(const D3D12DescriptorHandle& DescriptorHandle);
 protected:
 private:
-	const class D3D12Device& m_Device;
+	const class D3D12Device& Device;
 
-	D3D12_DESCRIPTOR_HEAP_DESC m_Description{};
-	uint32_t m_DescriptorSize = 0u;
+	D3D12_DESCRIPTOR_HEAP_DESC Description{};
+	uint32_t DescriptorSize = 0u;
 
-	std::vector<std::unique_ptr<D3D12DescriptorHeap>> m_Heaps;
-	std::deque<D3D12DescriptorHeap::HeapIndex> m_FreeHeaps;
+	std::vector<std::unique_ptr<D3D12DescriptorHeap>> Heaps;
+	std::deque<D3D12DescriptorHeap::HeapIndex> FreeHeaps;
 };

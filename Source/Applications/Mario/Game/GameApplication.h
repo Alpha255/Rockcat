@@ -21,7 +21,7 @@ public:
 	virtual void InitRenderer() override;
 protected:
 private:
-	bool m_bInited = false;
+	bool bInited = false;
 };
 
 

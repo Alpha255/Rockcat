@@ -37,13 +37,13 @@ void ImGuiConfiguration::LoadDefaultFonts()
 	auto AddFont = [this, &IO](const std::filesystem::path& FontPath) -> bool {
 		assert(std::filesystem::exists(FontPath));
 
-		const float DefaultFontSize = kDefaultFontSize * m_DisplayScale;
+		const float DefaultFontSize = kDefaultFontSize * DisplayScale;
 		bool MergeWithIconFont = false;
 		auto FontName = FontPath.stem().string();
-		auto FontIt = m_Fonts.find(FontName);
-		if (FontIt == m_Fonts.end())
+		auto FontIt = Fonts.find(FontName);
+		if (FontIt == Fonts.end())
 		{
-			auto& FontConfig = m_Fonts.insert(std::make_pair(FontName, ImGuiFont
+			auto& FontConfig = Fonts.insert(std::make_pair(FontName, ImGuiFont
 				{
 					ImGuiFontConfigs(),
 					IO.Fonts->AddFontFromFileTTF(FontPath.string().c_str(), DefaultFontSize)
@@ -62,7 +62,7 @@ void ImGuiConfiguration::LoadDefaultFonts()
 			/// which outlives the call, hence copying is safe.
 			const ImGuiFontConfigs& SourceConfigs = FontIt->second.Configs;
 			const float SourceSize = SourceConfigs.SizePixels > 0.0f ? SourceConfigs.SizePixels : SourceConfigs.FontSize;
-			const float ScaledFontSize = SourceSize * m_DisplayScale;
+			const float ScaledFontSize = SourceSize * DisplayScale;
 
 			ImGuiFontConfigs ScaledConfigs = SourceConfigs;
 			ScaledConfigs.SizePixels = ScaledFontSize;
@@ -96,11 +96,11 @@ void ImGuiConfiguration::LoadDefaultFonts()
 	}
 	else
 	{
-		ImGuiScopedFont::AllFonts = &m_Fonts;
-		if (!m_DefaultFont.empty())
+		ImGuiScopedFont::AllFonts = &Fonts;
+		if (!DefaultFont.empty())
 		{
-			auto FontIt = m_Fonts.find(m_DefaultFont);
-			if (FontIt != m_Fonts.end())
+			auto FontIt = Fonts.find(DefaultFont);
+			if (FontIt != Fonts.end())
 			{
 				IO.FontDefault = FontIt->second.Font;
 			}
@@ -139,11 +139,11 @@ void ImGuiConfiguration::LoadDefaultThemes()
 	{
 		auto ThemePath = Entry.path();
 		auto ThemeName = ThemePath.stem().string();
-		if (!m_Themes.contains(ThemeName))
+		if (!Themes.contains(ThemeName))
 		{
-			auto Theme = ImGuiTheme::Load(ThemePath);
-			Theme->Name = ThemeName;
-			m_Themes.insert(std::make_pair(ThemeName, std::move(Theme)));
+			auto LoadedTheme = ImGuiTheme::Load(ThemePath);
+			LoadedTheme->Name = ThemeName;
+			Themes.insert(std::make_pair(ThemeName, std::move(LoadedTheme)));
 		}
 		else
 		{
@@ -151,7 +151,7 @@ void ImGuiConfiguration::LoadDefaultThemes()
 		}
 	}
 	
-	SetTheme(m_DefaultTheme, true);
+	SetTheme(DefaultTheme, true);
 }
 
 void ImGuiConfiguration::SetTheme(const char* const ThemeName, bool Force)
@@ -161,38 +161,38 @@ void ImGuiConfiguration::SetTheme(const char* const ThemeName, bool Force)
 
 void ImGuiConfiguration::ApplyTheme()
 {
-	if (m_Theme)
+	if (Theme)
 	{
 		/// Themes carry paddings, radii and indents authored in logical units, so they have to be
 		/// stretched once the whole UI moves to another density.
-		ImGui::GetStyle() = static_cast<const ImGuiStyle&>(*m_Theme);
-		ImGui::GetStyle().ScaleAllSizes(m_DisplayScale);
+		ImGui::GetStyle() = static_cast<const ImGuiStyle&>(*Theme);
+		ImGui::GetStyle().ScaleAllSizes(DisplayScale);
 	}
 }
 
 void ImGuiConfiguration::SetTheme(const std::string& ThemeName, bool Force)
 {
-	if (!ThemeName.empty() && (m_DefaultTheme != ThemeName || Force))
+	if (!ThemeName.empty() && (DefaultTheme != ThemeName || Force))
 	{
-		auto ThemeIt = m_Themes.find(ThemeName);
-		if (ThemeIt != m_Themes.end())
+		auto ThemeIt = Themes.find(ThemeName);
+		if (ThemeIt != Themes.end())
 		{
-			m_DefaultTheme = ThemeName;
-			m_Theme = ThemeIt->second.get();
+			DefaultTheme = ThemeName;
+			Theme = ThemeIt->second.get();
 			ApplyTheme();
 		}
 	}
 }
 
-bool ImGuiConfiguration::SetDisplayScale(float DisplayScale)
+bool ImGuiConfiguration::SetDisplayScale(float InDisplayScale)
 {
-	if (!ImGui::GetCurrentContext() || DisplayScale <= 0.0f ||
-		std::fabs(DisplayScale - m_DisplayScale) < kMinimumScaleStep)
+	if (!ImGui::GetCurrentContext() || InDisplayScale <= 0.0f ||
+		std::fabs(InDisplayScale - this->DisplayScale) < kMinimumScaleStep)
 	{
 		return false;
 	}
 
-	m_DisplayScale = DisplayScale;
+	this->DisplayScale = InDisplayScale;
 
 	LoadDefaultFonts();
 	ApplyTheme();

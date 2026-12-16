@@ -155,18 +155,18 @@ LinuxWindow::LinuxWindow(uint32_t Width, uint32_t Height, const char* Title)
 	VERIFY_WITH_SYSTEM_MESSAGE(Connection);
 	VERIFY_WITH_SYSTEM_MESSAGE(::xcb_connection_has_error(Connection) == 0);
 
-	m_XcbHandle.Connection = Connection;
-	m_XcbHandle.Screen = QueryScreen(Connection, ScreenIndex);
+	XcbHandle.Connection = Connection;
+	XcbHandle.Screen = QueryScreen(Connection, ScreenIndex);
 
 	InitializeAtoms();
 
-	const xcb_screen_t& Screen = *m_XcbHandle.Screen;
-	m_XcbHandle.Window = ::xcb_generate_id(Connection);
+	const xcb_screen_t& Screen = *XcbHandle.Screen;
+	XcbHandle.Window = ::xcb_generate_id(Connection);
 
 	/// Centered on whichever screen the connection landed on. The window may well ask for more than
 	/// that screen has to give, and a negative margin would wrap around into an unsigned position.
-	const uint32_t PositionX = Screen.width_in_pixels > m_Width ? (Screen.width_in_pixels - m_Width) / 2u : 0u;
-	const uint32_t PositionY = Screen.height_in_pixels > m_Height ? (Screen.height_in_pixels - m_Height) / 2u : 0u;
+	const uint32_t PositionX = Screen.width_in_pixels > this->Width ? (Screen.width_in_pixels - this->Width) / 2u : 0u;
+	const uint32_t PositionY = Screen.height_in_pixels > this->Height ? (Screen.height_in_pixels - this->Height) / 2u : 0u;
 
 	/// The event mask decides what LinuxApplication gets to see later on: key and button press and
 	/// release, the pointer moving, the client area changing shape (ConfigureNotify comes out of
@@ -191,10 +191,10 @@ LinuxWindow::LinuxWindow(uint32_t Width, uint32_t Height, const char* Title)
 		Screen.black_pixel,
 		EventMask
 	};
-	::xcb_create_window(Connection, XCB_COPY_FROM_PARENT, m_XcbHandle.Window, Screen.root,
+	::xcb_create_window(Connection, XCB_COPY_FROM_PARENT, XcbHandle.Window, Screen.root,
 		static_cast<int16_t>(PositionX), static_cast<int16_t>(PositionY),
-		static_cast<uint16_t>(std::min<uint32_t>(m_Width, std::numeric_limits<uint16_t>::max())),
-		static_cast<uint16_t>(std::min<uint32_t>(m_Height, std::numeric_limits<uint16_t>::max())),
+		static_cast<uint16_t>(std::min<uint32_t>(this->Width, std::numeric_limits<uint16_t>::max())),
+		static_cast<uint16_t>(std::min<uint32_t>(this->Height, std::numeric_limits<uint16_t>::max())),
 		0u, XCB_WINDOW_CLASS_INPUT_OUTPUT, Screen.root_visual,
 		XCB_CW_BACK_PIXEL | XCB_CW_EVENT_MASK, Values);
 
@@ -203,8 +203,8 @@ LinuxWindow::LinuxWindow(uint32_t Width, uint32_t Height, const char* Title)
 	/// Without WM_PROTOCOLS carrying WM_DELETE_WINDOW the X server kills the connection outright
 	/// when the close button is pressed, and neither the application nor the viewports it owns get
 	/// to shut anything down.
-	::xcb_change_property(Connection, XCB_PROP_MODE_REPLACE, m_XcbHandle.Window,
-		m_WmProtocols, XCB_ATOM_ATOM, 32u, 1u, &m_WmDeleteWindow);
+	::xcb_change_property(Connection, XCB_PROP_MODE_REPLACE, XcbHandle.Window,
+		WmProtocols, XCB_ATOM_ATOM, 32u, 1u, &WmDeleteWindow);
 
 	/// The equivalent of answering WM_GETMINMAXINFO: nothing may scale the window below the point
 	/// where a swap chain still makes sense. This is the ICCCM WM_SIZE_HINTS array, 18 longs in the
@@ -214,62 +214,62 @@ LinuxWindow::LinuxWindow(uint32_t Width, uint32_t Height, const char* Title)
 	SizeHints[0u] = kSizeHintPMinSize | kSizeHintPBaseSize;
 	SizeHints[5u] = MINIMAL_WINDOW_SIZE;   /// min_width
 	SizeHints[6u] = MINIMAL_WINDOW_SIZE;   /// min_height
-	SizeHints[15u] = m_Width;              /// base_width
-	SizeHints[16u] = m_Height;             /// base_height
-	::xcb_change_property(Connection, XCB_PROP_MODE_REPLACE, m_XcbHandle.Window,
-		m_WmNormalHints, m_WmSizeHints, 32u, kSizeHintValues, SizeHints);
+	SizeHints[15u] = this->Width;              /// base_width
+	SizeHints[16u] = this->Height;             /// base_height
+	::xcb_change_property(Connection, XCB_PROP_MODE_REPLACE, XcbHandle.Window,
+		WmNormalHints, WmSizeHints, 32u, kSizeHintValues, SizeHints);
 
 	/// The keyboard mapping is per connection and LinuxApplication owns the decoded table, so the
 	/// window deliberately has nothing to do with input here.
 
-	::xcb_map_window(Connection, m_XcbHandle.Window);
+	::xcb_map_window(Connection, XcbHandle.Window);
 	::xcb_flush(Connection);
 
-	m_Handle = static_cast<void*>(&m_XcbHandle);
+	Handle = static_cast<void*>(&XcbHandle);
 
 	UpdateSize();
 }
 
 LinuxWindow::~LinuxWindow()
 {
-	if (!m_XcbHandle.Connection)
+	if (!XcbHandle.Connection)
 	{
 		return;
 	}
 
-	if (m_XcbHandle.Window != XCB_NONE)
+	if (XcbHandle.Window != XCB_NONE)
 	{
-		::xcb_destroy_window(m_XcbHandle.Connection, m_XcbHandle.Window);
-		m_XcbHandle.Window = XCB_NONE;
+		::xcb_destroy_window(XcbHandle.Connection, XcbHandle.Window);
+		XcbHandle.Window = XCB_NONE;
 	}
 
 	/// Every atom, reply and screen above belongs to the server and goes away with this. Closing is
 	/// what actually flushes whatever was queued by the calls before it.
-	::xcb_disconnect(m_XcbHandle.Connection);
-	m_XcbHandle.Connection = nullptr;
-	m_XcbHandle.Screen = nullptr;
-	m_Handle = nullptr;
+	::xcb_disconnect(XcbHandle.Connection);
+	XcbHandle.Connection = nullptr;
+	XcbHandle.Screen = nullptr;
+	Handle = nullptr;
 }
 
 void LinuxWindow::InitializeAtoms()
 {
 	/// Interning costs a round trip to the server and none of these change over the life of a
 	/// session, so they are resolved once here instead of on every state change.
-	xcb_connection_t* Connection = m_XcbHandle.Connection;
+	xcb_connection_t* Connection = XcbHandle.Connection;
 
-	m_WmProtocols = InternAtom(Connection, "WM_PROTOCOLS");
-	m_WmDeleteWindow = InternAtom(Connection, "WM_DELETE_WINDOW");
-	m_NetWmState = InternAtom(Connection, "_NET_WM_STATE");
-	m_NetWmStateFullscreen = InternAtom(Connection, "_NET_WM_STATE_FULLSCREEN");
-	m_NetWmName = InternAtom(Connection, "_NET_WM_NAME");
-	m_Utf8String = InternAtom(Connection, "UTF8_STRING");
-	m_WmNormalHints = InternAtom(Connection, "WM_NORMAL_HINTS");
-	m_WmSizeHints = InternAtom(Connection, "WM_SIZE_HINTS");
+	WmProtocols = InternAtom(Connection, "WM_PROTOCOLS");
+	WmDeleteWindow = InternAtom(Connection, "WM_DELETE_WINDOW");
+	NetWmState = InternAtom(Connection, "_NET_WM_STATE");
+	NetWmStateFullscreen = InternAtom(Connection, "_NET_WM_STATE_FULLSCREEN");
+	NetWmName = InternAtom(Connection, "_NET_WM_NAME");
+	Utf8String = InternAtom(Connection, "UTF8_STRING");
+	WmNormalHints = InternAtom(Connection, "WM_NORMAL_HINTS");
+	WmSizeHints = InternAtom(Connection, "WM_SIZE_HINTS");
 }
 
 void LinuxWindow::ApplyTitle(const char* Title)
 {
-	if (!Title || !m_XcbHandle.Connection || m_XcbHandle.Window == XCB_NONE)
+	if (!Title || !XcbHandle.Connection || XcbHandle.Window == XCB_NONE)
 	{
 		return;
 	}
@@ -278,26 +278,26 @@ void LinuxWindow::ApplyTitle(const char* Title)
 
 	/// Both the old WM_NAME (STRING) and the EWMH _NET_WM_NAME (UTF-8): modern window managers only
 	/// read the latter, older ones only the former.
-	::xcb_change_property(m_XcbHandle.Connection, XCB_PROP_MODE_REPLACE, m_XcbHandle.Window,
+	::xcb_change_property(XcbHandle.Connection, XCB_PROP_MODE_REPLACE, XcbHandle.Window,
 		XCB_ATOM_WM_NAME, XCB_ATOM_STRING, 8u, static_cast<uint32_t>(Text.size()), Text.data());
-	::xcb_change_property(m_XcbHandle.Connection, XCB_PROP_MODE_REPLACE, m_XcbHandle.Window,
-		m_NetWmName, m_Utf8String, 8u, static_cast<uint32_t>(Text.size()), Text.data());
-	::xcb_change_property(m_XcbHandle.Connection, XCB_PROP_MODE_REPLACE, m_XcbHandle.Window,
+	::xcb_change_property(XcbHandle.Connection, XCB_PROP_MODE_REPLACE, XcbHandle.Window,
+		NetWmName, Utf8String, 8u, static_cast<uint32_t>(Text.size()), Text.data());
+	::xcb_change_property(XcbHandle.Connection, XCB_PROP_MODE_REPLACE, XcbHandle.Window,
 		XCB_ATOM_WM_ICON_NAME, XCB_ATOM_STRING, 8u, static_cast<uint32_t>(Text.size()), Text.data());
 
-	::xcb_flush(m_XcbHandle.Connection);
+	::xcb_flush(XcbHandle.Connection);
 }
 
 void LinuxWindow::SetTitle(const char* Title)
 {
-	/// Window::m_Title is a string_view handed out by GetTitle(), so it cannot be re-seated here
+	/// Window::Title is a string_view handed out by GetTitle(), so it cannot be re-seated here
 	/// without the base class owning the storage. Only the window manager sees the new name.
 	ApplyTitle(Title);
 }
 
 void LinuxWindow::ConfigureSize(uint32_t Width, uint32_t Height)
 {
-	if (!m_XcbHandle.Connection || m_XcbHandle.Window == XCB_NONE)
+	if (!XcbHandle.Connection || XcbHandle.Window == XCB_NONE)
 	{
 		return;
 	}
@@ -307,14 +307,14 @@ void LinuxWindow::ConfigureSize(uint32_t Width, uint32_t Height)
 		Width,
 		Height
 	};
-	::xcb_configure_window(m_XcbHandle.Connection, m_XcbHandle.Window,
+	::xcb_configure_window(XcbHandle.Connection, XcbHandle.Window,
 		XCB_CONFIG_WINDOW_WIDTH | XCB_CONFIG_WINDOW_HEIGHT, Values);
-	::xcb_flush(m_XcbHandle.Connection);
+	::xcb_flush(XcbHandle.Connection);
 }
 
 void LinuxWindow::SendNetWmState(uint32_t Action, xcb_atom_t Property)
 {
-	if (!m_XcbHandle.Connection || !m_XcbHandle.Screen)
+	if (!XcbHandle.Connection || !XcbHandle.Screen)
 	{
 		return;
 	}
@@ -324,18 +324,18 @@ void LinuxWindow::SendNetWmState(uint32_t Action, xcb_atom_t Property)
 	xcb_client_message_event_t Event{};
 	Event.response_type = XCB_CLIENT_MESSAGE;
 	Event.format = 32u;
-	Event.window = m_XcbHandle.Window;
-	Event.type = m_NetWmState;
+	Event.window = XcbHandle.Window;
+	Event.type = NetWmState;
 	Event.data.data32[0u] = Action;
 	Event.data.data32[1u] = Property;
 	Event.data.data32[2u] = 0u;
 	Event.data.data32[3u] = 0u;
 	Event.data.data32[4u] = 0u;
 
-	::xcb_send_event(m_XcbHandle.Connection, 0u, m_XcbHandle.Screen->root,
+	::xcb_send_event(XcbHandle.Connection, 0u, XcbHandle.Screen->root,
 		XCB_EVENT_MASK_SUBSTRUCTURE_NOTIFY | XCB_EVENT_MASK_SUBSTRUCTURE_REDIRECT,
 		reinterpret_cast<const char*>(&Event));
-	::xcb_flush(m_XcbHandle.Connection);
+	::xcb_flush(XcbHandle.Connection);
 }
 
 void LinuxWindow::OnResize(uint32_t Width, uint32_t Height)
@@ -346,29 +346,29 @@ void LinuxWindow::OnResize(uint32_t Width, uint32_t Height)
 		return;
 	}
 
-	if (m_Width == Width && m_Height == Height)
+	if (this->Width == Width && this->Height == Height)
 	{
 		return;
 	}
 
 	LOG_DEBUG(LogDefault, "Set window mode to \"{}\", Window resized from @{}x{} to @{}x{}",
-		magic_enum::enum_name(m_Mode), m_Width, m_Height, Width, Height);
+		magic_enum::enum_name(Mode), this->Width, this->Height, Width, Height);
 
-	m_Width = Width;
-	m_Height = Height;
+	this->Width = Width;
+	this->Height = Height;
 }
 
 void LinuxWindow::UpdateSize(uint32_t Width, uint32_t Height)
 {
-	if ((Width == 0u || Height == 0u) && m_XcbHandle.Connection && m_XcbHandle.Window != XCB_NONE)
+	if ((Width == 0u || Height == 0u) && XcbHandle.Connection && XcbHandle.Window != XCB_NONE)
 	{
 		/// Asked for the real thing instead of trusting what was configured: the window manager is
 		/// free to hand out something else, and the one size everything else follows has to be the
 		/// size the server ended up with.
-		const xcb_get_geometry_cookie_t Cookie = ::xcb_get_geometry(m_XcbHandle.Connection, m_XcbHandle.Window);
+		const xcb_get_geometry_cookie_t Cookie = ::xcb_get_geometry(XcbHandle.Connection, XcbHandle.Window);
 
 		xcb_generic_error_t* Error = nullptr;
-		if (xcb_get_geometry_reply_t* Reply = ::xcb_get_geometry_reply(m_XcbHandle.Connection, Cookie, &Error))
+		if (xcb_get_geometry_reply_t* Reply = ::xcb_get_geometry_reply(XcbHandle.Connection, Cookie, &Error))
 		{
 			Width = Reply->width;
 			Height = Reply->height;
@@ -385,27 +385,27 @@ void LinuxWindow::UpdateSize(uint32_t Width, uint32_t Height)
 
 void LinuxWindow::SetMode(EWindowMode Mode)
 {
-	if (m_Mode == Mode)
+	if (this->Mode == Mode)
 	{
 		return;
 	}
 
-	if (!m_XcbHandle.Connection || !m_XcbHandle.Screen)
+	if (!XcbHandle.Connection || !XcbHandle.Screen)
 	{
 		return;
 	}
 
-	const EWindowMode PreviousMode = m_Mode;
-	m_Mode = Mode;
+	const EWindowMode PreviousMode = this->Mode;
+	this->Mode = Mode;
 
 	if (Mode == EWindowMode::Windowed)
 	{
-		SendNetWmState(kNetWmStateRemove, m_NetWmStateFullscreen);
+		SendNetWmState(kNetWmStateRemove, NetWmStateFullscreen);
 
 		/// Nothing remembers this size except this window: going back has to ask for it again.
-		if (m_XcbHandle.WindowedWidth != 0u && m_XcbHandle.WindowedHeight != 0u)
+		if (XcbHandle.WindowedWidth != 0u && XcbHandle.WindowedHeight != 0u)
 		{
-			ConfigureSize(m_XcbHandle.WindowedWidth, m_XcbHandle.WindowedHeight);
+			ConfigureSize(XcbHandle.WindowedWidth, XcbHandle.WindowedHeight);
 		}
 
 		UpdateSize();
@@ -416,17 +416,17 @@ void LinuxWindow::SetMode(EWindowMode Mode)
 		{
 			UpdateSize();
 
-			m_XcbHandle.WindowedWidth = m_Width;
-			m_XcbHandle.WindowedHeight = m_Height;
+			XcbHandle.WindowedWidth = Width;
+			XcbHandle.WindowedHeight = Height;
 		}
 
 		/// Both kinds end up as a window without decorations covering the whole screen: owning a
 		/// display mode would go through XRandR, which nothing here has a dependency on yet - and
 		/// on modern compositors it only ever gets in the way.
-		SendNetWmState(kNetWmStateAdd, m_NetWmStateFullscreen);
+		SendNetWmState(kNetWmStateAdd, NetWmStateFullscreen);
 
-		const uint32_t ScreenWidth = m_XcbHandle.Screen->width_in_pixels;
-		const uint32_t ScreenHeight = m_XcbHandle.Screen->height_in_pixels;
+		const uint32_t ScreenWidth = XcbHandle.Screen->width_in_pixels;
+		const uint32_t ScreenHeight = XcbHandle.Screen->height_in_pixels;
 
 		ConfigureSize(ScreenWidth, ScreenHeight);
 		OnResize(ScreenWidth, ScreenHeight);
@@ -435,13 +435,13 @@ void LinuxWindow::SetMode(EWindowMode Mode)
 
 float LinuxWindow::GetDpiScale() const
 {
-	if (!m_XcbHandle.Connection || !m_XcbHandle.Screen)
+	if (!XcbHandle.Connection || !XcbHandle.Screen)
 	{
 		return 1.0f;
 	}
 
 	/// What every toolkit on X11 reads: Xft.dpi out of the resource database.
-	const float ResourceDpi = QueryResourceDpi(m_XcbHandle.Connection, m_XcbHandle.Screen->root);
+	const float ResourceDpi = QueryResourceDpi(XcbHandle.Connection, XcbHandle.Screen->root);
 	if (ResourceDpi >= kMinimumDpi)
 	{
 		return ResourceDpi / kBaseDpi;
@@ -449,7 +449,7 @@ float LinuxWindow::GetDpiScale() const
 
 	/// Otherwise fall back to what the screen physically is: the EDID sizes the server reports are
 	/// often wrong, which is why the resource above wins, but they are better than guessing 1.0.
-	const xcb_screen_t& Screen = *m_XcbHandle.Screen;
+	const xcb_screen_t& Screen = *XcbHandle.Screen;
 	if (Screen.width_in_millimeters > 0u)
 	{
 		const float PhysicalDpi = static_cast<float>(Screen.width_in_pixels) * 25.4f

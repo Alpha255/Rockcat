@@ -31,55 +31,55 @@ class Rect
 {
 public:
 	Rect()
-		: m_LeftTop(0, 0), m_RightBottom(0, 0)
+		: LeftTop(0, 0), RightBottom(0, 0)
 	{
 	}
 
 	Rect(T InLeft, T InTop, T InRight, T InBottom)
-		: m_LeftTop(InLeft, InTop), m_RightBottom(InRight, InBottom)
+		: LeftTop(InLeft, InTop), RightBottom(InRight, InBottom)
 	{
 	}
 
 	Rect(const Rect& Other)
-		: m_LeftTop(Other.m_LeftTop), m_RightBottom(Other.m_RightBottom)
+		: LeftTop(Other.LeftTop), RightBottom(Other.RightBottom)
 	{
 	}
 
 	Rect& operator=(const Rect&) = default;
 
-	inline T Width() const { return m_RightBottom.X - m_LeftTop.X; }
-	inline T Height() const { return m_RightBottom.Y - m_LeftTop.Y; }
+	inline T Width() const { return RightBottom.X - LeftTop.X; }
+	inline T Height() const { return RightBottom.Y - LeftTop.Y; }
 	inline T Area() const { return Width() * Height(); }
 
 	bool IsIntersect(const Rect& Other) const
 	{
-		return !(m_LeftTop.X >= Other.m_RightBottom.X || m_RightBottom.X <= Other.m_LeftTop.X || m_LeftTop.Y >= Other.m_RightBottom.Y || m_RightBottom.Y <= Other.m_LeftTop.Y);
+		return !(LeftTop.X >= Other.RightBottom.X || RightBottom.X <= Other.LeftTop.X || LeftTop.Y >= Other.RightBottom.Y || RightBottom.Y <= Other.LeftTop.Y);
 	}
 
 	bool Contains(const Point<T>& Point) const
 	{
-		return Point.X >= m_LeftTop.X && Point.X <= m_RightBottom.X && Point.Y >= m_LeftTop.Y && Point.Y <= m_RightBottom.Y;
+		return Point.X >= LeftTop.X && Point.X <= RightBottom.X && Point.Y >= LeftTop.Y && Point.Y <= RightBottom.Y;
 	}
 
 	void Scale(T ScaleX, T ScaleY)
 	{
-		m_LeftTop.X *= ScaleX;
-		m_LeftTop.Y *= ScaleY;
-		m_RightBottom.X *= ScaleX;
-		m_RightBottom.Y *= ScaleY;
+		LeftTop.X *= ScaleX;
+		LeftTop.Y *= ScaleY;
+		RightBottom.X *= ScaleX;
+		RightBottom.Y *= ScaleY;
 	}
 
 	void Union(const Rect& Other)
 	{
-		m_LeftTop.X = std::min(m_LeftTop.X, Other.m_LeftTop.X);
-		m_LeftTop.Y = std::min(m_LeftTop.Y, Other.m_LeftTop.Y);
-		m_RightBottom.X = std::max(m_RightBottom.X, Other.m_RightBottom.X);
-		m_RightBottom.Y = std::max(m_RightBottom.Y, Other.m_RightBottom.Y);
+		LeftTop.X = std::min(LeftTop.X, Other.LeftTop.X);
+		LeftTop.Y = std::min(LeftTop.Y, Other.LeftTop.Y);
+		RightBottom.X = std::max(RightBottom.X, Other.RightBottom.X);
+		RightBottom.Y = std::max(RightBottom.Y, Other.RightBottom.Y);
 	}
 protected:
 private:
-	Point<T> m_LeftTop;
-	Point<T> m_RightBottom;
+	Point<T> LeftTop;
+	Point<T> RightBottom;
 };
 
 NAMESPACE_END(Math)

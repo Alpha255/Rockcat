@@ -31,5 +31,5 @@ public:
 	bool IsFull() const;
 protected:
 private:
-	uint32_t m_AllocatedCount = 0u;
+	uint32_t AllocatedCount = 0u;
 };

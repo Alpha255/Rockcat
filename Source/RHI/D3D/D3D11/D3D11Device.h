@@ -34,15 +34,15 @@ public:
 #if !USE_DEDICATE_TRANSFER_QUEUE
 		if (QueueType == EQueueType::Transfer)
 		{
-			return m_Queues[GraphicsQueueIndex].get();
+			return Queues[GraphicsQueueIndex].get();
 		}
 #endif
-		return m_Queues[QueueIndex] ? m_Queues[QueueIndex].get() : m_Queues[GraphicsQueueIndex].get();
+		return Queues[QueueIndex] ? Queues[QueueIndex].get() : Queues[GraphicsQueueIndex].get();
 	}
 #endif
 protected:
 private:
-	//std::array<std::unique_ptr<D3D11CommandQueue>, static_cast<size_t>(ERHIDeviceQueue::Compute) + 1ull> m_Queues;
-	//std::array<std::unique_ptr<D3D11DescriptorAllocator>, D3D11_DESCRIPTOR_HEAP_TYPE_NUM_TYPES> m_DescriptorAllocators;
-	std::unique_ptr<DxgiAdapter> m_Adapter;
+	//std::array<std::unique_ptr<D3D11CommandQueue>, static_cast<size_t>(ERHIDeviceQueue::Compute) + 1ull> Queues;
+	//std::array<std::unique_ptr<D3D11DescriptorAllocator>, D3D11_DESCRIPTOR_HEAP_TYPE_NUM_TYPES> DescriptorAllocators;
+	std::unique_ptr<DxgiAdapter> Adapter;
 };

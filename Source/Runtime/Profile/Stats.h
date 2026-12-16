@@ -17,13 +17,13 @@ public:
 
 	StatEvent(const char* Name, EEventFlags Flags);
 
-	const char* GetName() { return m_Name.data(); }
+	const char* GetName() { return EventName.data(); }
 
-	float GetCpuTime() const { return m_CpuTime.Time; }
-	float GetAverageCpuTime() const { return m_CpuTime.AverageTime; }
+	float GetCpuTime() const { return CpuTime.Time; }
+	float GetAverageCpuTime() const { return CpuTime.AverageTime; }
 
-	float GetGpuTime() const { return m_GpuTime.Time; }
-	float GetAverageGpuTime() const { return m_GpuTime.AverageTime; }
+	float GetGpuTime() const { return GpuTime.Time; }
+	float GetAverageGpuTime() const { return GpuTime.AverageTime; }
 
 	void SetFlags(EEventFlags Flags);
 
@@ -38,28 +38,28 @@ private:
 		float TotalTime = 0.0f;
 	};
 
-	std::string_view m_Name;
-	EventTime m_CpuTime;
-	EventTime m_GpuTime;
-	EEventFlags m_Flags;
+	std::string_view EventName;
+	EventTime CpuTime;
+	EventTime GpuTime;
+	EEventFlags Flags;
 
-	std::unique_ptr<CpuTimer> m_CpuTimer;
+	std::unique_ptr<CpuTimer> CpuTimerPtr;
 };
 
 //class ScopedEvent
 //{
 //public:
 //	ScopedEvent(Event& InEvent)
-//		: m_Event(InEvent)
+//		: Event(InEvent)
 //	{
 //	}
 //
 //	~ScopedEvent()
 //	{
-//		m_Event.Stop();
+//		Event.Stop();
 //	}
 //private:
-//	Event& m_Event;
+//	Event& Event;
 //};
 
 class Stats : public Singleton<Stats>
@@ -68,48 +68,48 @@ public:
 	void OnFrameBegin(bool Active);
 	void OnFrameEnd();
 
-	inline bool IsEnabled() const { return m_Enabled; }
-	inline void SetEnable(bool Enable) { m_Enabled = Enable; }
+	inline bool IsEnabled() const { return Enabled; }
+	inline void SetEnable(bool Enable) { Enabled = Enable; }
 
-	inline float GetFrameTime() const { return m_FrameTime; }
-	inline float GetAverageFrameTime() const { return m_AverageFrameTime; }
+	inline float GetFrameTime() const { return FrameTime; }
+	inline float GetAverageFrameTime() const { return AverageFrameTime; }
 
-	inline float GetFPS() const { return m_FPS; }
-	inline float GetAverageFPS() const { return m_AverageFPS; }
+	inline float GetFPS() const { return FPS; }
+	inline float GetAverageFPS() const { return AverageFPS; }
 
-	inline uint64_t GetNumFrame() const { return m_NumFrame; }
+	inline uint64_t GetNumFrame() const { return NumFrame; }
 
-	inline uint32_t GetNumPrimitives() const { return m_NumPrimitives.load(std::memory_order_relaxed); }
-	inline uint32_t GetNumDraws() const { return m_NumDraw.load(std::memory_order_relaxed); }
+	inline uint32_t GetNumPrimitives() const { return NumPrimitives.load(std::memory_order_relaxed); }
+	inline uint32_t GetNumDraws() const { return NumDraw.load(std::memory_order_relaxed); }
 
-	inline void DrawPrimitves(uint32_t NumPrimitives, uint32_t NumDraws)
+	inline void DrawPrimitves(uint32_t InNumPrimitives, uint32_t NumDraws)
 	{
-		m_NumPrimitives.fetch_add(NumPrimitives, std::memory_order_relaxed);
-		m_NumDraw.fetch_add(NumDraws, std::memory_order_relaxed);
+		this->NumPrimitives.fetch_add(InNumPrimitives, std::memory_order_relaxed);
+		NumDraw.fetch_add(NumDraws, std::memory_order_relaxed);
 	}
 protected:
 private:
 	void CalculateFrameTime();
 
-	std::unordered_map<std::string_view, std::unique_ptr<StatEvent>> m_Events;
-	bool m_Enabled = true;
+	std::unordered_map<std::string_view, std::unique_ptr<StatEvent>> Events;
+	bool Enabled = true;
 
-	float m_FrameTime = 0.0f;
-	float m_AverageFrameTime = 0.0f;
+	float FrameTime = 0.0f;
+	float AverageFrameTime = 0.0f;
 
-	float m_FPS = 0.0f;
-	float m_AccumFPS = 0.0f;
-	float m_AverageFPS = 0.0f;
+	float FPS = 0.0f;
+	float AccumFPS = 0.0f;
+	float AverageFPS = 0.0f;
 
-	float m_AccumFrameTime = 0.0f;
-	uint32_t m_AccumFrameNum = 1u;
+	float AccumFrameTime = 0.0f;
+	uint32_t AccumFrameNum = 1u;
 
-	uint64_t m_NumFrame = 0u;
+	uint64_t NumFrame = 0u;
 
-	std::atomic<uint32_t> m_NumPrimitives = 0u;
-	std::atomic<uint32_t> m_NumDraw = 0u;
+	std::atomic<uint32_t> NumPrimitives = 0u;
+	std::atomic<uint32_t> NumDraw = 0u;
 
-	std::unique_ptr<CpuTimer> m_FrameCpuTimer;
+	std::unique_ptr<CpuTimer> FrameCpuTimer;
 };
 
 ENUM_FLAG_OPERATORS(StatEvent::EEventFlags)

@@ -13,19 +13,19 @@ ImageSlice BlitPass::AllSlice;
 BlitPass::BlitPass(const Scene* TargetScene, const Camera* ViewCamera)
 	: IFrameGraphPass(TargetScene, ViewCamera)
 {
-	m_FullscreenTriangle = MeshInstance::FullscreenTriangle();
-	m_FullscreenQuad = MeshInstance::FullscreenQuad();
+	FullscreenTriangle = MeshInstance::FullscreenTriangle();
+	FullscreenQuad = MeshInstance::FullscreenQuad();
 
-	SetMode(m_Mode);
+	SetMode(Mode);
 
 	if (auto Device = IRenderer::Get().Device())
 	{
 		SamplerDesc Desc;
 		Desc.MinMagFilter = Desc.MipmapMode = EFilter::Linear;
-		m_LinearSampler = Device->CreateSampler(Desc);
+		LinearSampler = Device->CreateSampler(Desc);
 
 		Desc.MinMagFilter = Desc.MipmapMode = EFilter::Nearest;
-		m_PointSampler = Device->CreateSampler(Desc);
+		PointSampler = Device->CreateSampler(Desc);
 	}
 }
 
@@ -33,46 +33,46 @@ void BlitPass::SetMode(EMode Mode)
 {
 	assert(Mode != EMode::CopyImage);
 
-	m_Mode = Mode;
+	this->Mode = Mode;
 
-	if (m_Mode == EMode::FullscreenTriangle)
+	if (this->Mode == EMode::FullscreenTriangle)
 	{
-		m_Drawable.Mesh = m_FullscreenTriangle.get();
+		Drawable.Mesh = FullscreenTriangle.get();
 	}
-	else if (m_Mode == EMode::FullscreenQuad)
+	else if (this->Mode == EMode::FullscreenQuad)
 	{
-		m_Drawable.Mesh = m_FullscreenQuad.get();
+		Drawable.Mesh = FullscreenQuad.get();
 	}
 
-	m_FullscreenTriangle->GetMaterial()->SwitchPermutation(RHI::EShaderStage::Vertex, m_Mode);
+	FullscreenTriangle->GetMaterial()->SwitchPermutation(RHI::EShaderStage::Vertex, this->Mode);
 }
 
 void BlitPass::ApplyRenderSettings(const RenderSettings* Settings)
 {
-	if (m_Mode != EMode::CopyImage)
+	if (Mode != EMode::CopyImage)
 	{
 		GraphicsPipelineDesc Desc;
-		if (m_Mode == EMode::FullscreenQuad || m_Mode == EMode::FullscreenTriangle)
+		if (Mode == EMode::FullscreenQuad || Mode == EMode::FullscreenTriangle)
 		{
-			Desc.PrimitiveTopology = m_FullscreenTriangle->GetMesh()->PrimitiveTopology();
-			Desc.InputLayout = m_FullscreenTriangle->GetMesh()->InputLayout();
+			Desc.PrimitiveTopology = FullscreenTriangle->GetMesh()->PrimitiveTopology();
+			Desc.InputLayout = FullscreenTriangle->GetMesh()->InputLayout();
 		}
-		else if (m_Mode == EMode::GpuGenFullscreenQuad || m_Mode == EMode::GpuGenFullscreenTriangle)
+		else if (Mode == EMode::GpuGenFullscreenQuad || Mode == EMode::GpuGenFullscreenTriangle)
 		{
 			Desc.PrimitiveTopology = EPrimitiveTopology::TriangleStrip;
 		}
 
-		Desc.FrameBuffer = m_SwapchainFrameBuffer;
-		Desc.Shaders = m_FullscreenTriangle->GetMaterial()->PipelineShaders();
+		Desc.FrameBuffer = SwapchainFrameBuffer;
+		Desc.Shaders = FullscreenTriangle->GetMaterial()->PipelineShaders();
 		Desc.BlendState.RenderTargetBlends[0].Index = 0u;
 
-		auto& Pipeline = m_GraphicsPipelines[Desc.Hash()];
+		auto& Pipeline = GraphicsPipelines[Desc.Hash()];
 		if (!Pipeline)
 		{
 			Pipeline = IRenderer::Get().Device()->GetOrCreateGraphicsPipeline(Desc);
 		}
 
-		m_GraphicsPipeline = Pipeline;
+		GraphicsPipeline = Pipeline;
 	}
 
 	AllSlice.Width = Settings->Resolution.Width;
@@ -80,54 +80,54 @@ void BlitPass::ApplyRenderSettings(const RenderSettings* Settings)
 
 	IFrameGraphPass::ApplyRenderSettings(Settings);
 
-	m_BlitSrc = static_cast<ForwardShadingPass*>(m_BindPass)->GetColorAttachment();
+	BlitSrc = static_cast<ForwardShadingPass*>(BindPass)->GetColorAttachment();
 }
 
 void BlitPass::SetupMaterial(const MeshInstance*)
 {
-	if (m_Mode != EMode::CopyImage)
+	if (Mode != EMode::CopyImage)
 	{
-		auto State = m_GraphicsPipeline->State();
+		auto State = GraphicsPipeline->State();
 
-		State->SetImage<EShaderStage::Fragment>(0u, m_BlitSrc);
+		State->SetImage<EShaderStage::Fragment>(0u, BlitSrc);
 
-		State->SetSampler<EShaderStage::Fragment>(1u, m_Sampler == ESampler::Linear ? m_LinearSampler : m_PointSampler);
+		State->SetSampler<EShaderStage::Fragment>(1u, Sampler == ESampler::Linear ? LinearSampler : PointSampler);
 	}
 }
 
 void BlitPass::Render(ICommandBuffer* Command)
 {
-	assert(Command && m_BlitSrc);
+	assert(Command && BlitSrc);
 
 	SCOPED_STATS(BlitPass);
 
 	SCOPED_RENDER_EVENT(Command, BlitPass, Color::Random());
 
-	if (m_Mode == EMode::CopyImage)
+	if (Mode == EMode::CopyImage)
 	{
 		Command->CopyImage(
-			m_BlitSrc.get(),
+			BlitSrc.get(),
 			AllSlice, 
-			m_SwapchainFrameBuffer->Description().ColorAttachments[0].get(), 
+			SwapchainFrameBuffer->Description().ColorAttachments[0].get(), 
 			AllSlice);
 	}
-	else if (m_Mode == EMode::FullscreenQuad || m_Mode == EMode::FullscreenTriangle)
+	else if (Mode == EMode::FullscreenQuad || Mode == EMode::FullscreenTriangle)
 	{
-		Draw(Command, m_Drawable);
+		Draw(Command, Drawable);
 	}
 	else
 	{
 		SetupMaterial(nullptr);
 
-		auto State = m_GraphicsPipeline->State();
+		auto State = GraphicsPipeline->State();
 
-		State->SetViewport(m_Viewport);
+		State->SetViewport(Viewport);
 
-		State->SetScissorRect(m_Scissor);
+		State->SetScissorRect(Scissor);
 
-		Command->SetGraphicsPipeline(m_GraphicsPipeline.get());
+		Command->SetGraphicsPipeline(GraphicsPipeline.get());
 
-		Command->Draw(m_Mode == EMode::GpuGenFullscreenQuad ? 4u : 3u);
+		Command->Draw(Mode == EMode::GpuGenFullscreenQuad ? 4u : 3u);
 	}
 }
 

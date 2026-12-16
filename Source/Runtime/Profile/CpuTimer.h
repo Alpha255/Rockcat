@@ -6,11 +6,11 @@ class CpuTimer
 {
 public:
 	CpuTimer(float Speed = 1.0f, bool Start = true)
-		: m_Speed(Speed)
-		, m_State(Start ? EState::Tick : EState::Paused)
+		: Speed(Speed)
+		, TimerState(Start ? EState::Tick : EState::Paused)
 	{
 		assert(Speed > 0.0f);
-		m_LastTime = std::chrono::high_resolution_clock::now();
+		LastTime = std::chrono::high_resolution_clock::now();
 	}
 
 	inline float GetElapsedMilliseconds()
@@ -18,9 +18,9 @@ public:
 		if (!IsPaused())
 		{
 			auto CurrentTime = std::chrono::high_resolution_clock::now();
-			auto Elapsed = std::chrono::duration_cast<Milliseconds>(CurrentTime - m_LastTime).count();
-			//m_LastTime = CurrentTime;
-			return Elapsed * m_Speed;
+			auto Elapsed = std::chrono::duration_cast<Milliseconds>(CurrentTime - LastTime).count();
+			//LastTime = CurrentTime;
+			return Elapsed * Speed;
 		}
 
 		return 0.0;
@@ -31,9 +31,9 @@ public:
 		if (!IsPaused())
 		{
 			auto CurrentTime = std::chrono::high_resolution_clock::now();
-			auto Elapsed = std::chrono::duration_cast<Seconds>(CurrentTime - m_LastTime).count();
-			//m_LastTime = CurrentTime;
-			return Elapsed * m_Speed;
+			auto Elapsed = std::chrono::duration_cast<Seconds>(CurrentTime - LastTime).count();
+			//LastTime = CurrentTime;
+			return Elapsed * Speed;
 		}
 
 		return 0.0;
@@ -44,10 +44,10 @@ public:
 		if (IsPaused())
 		{
 			auto CurrentTime = std::chrono::high_resolution_clock::now();
-			m_PausedTime = std::chrono::duration_cast<Seconds>(CurrentTime - m_LastTime).count();
+			PausedTime = std::chrono::duration_cast<Seconds>(CurrentTime - LastTime).count();
 
-			m_LastTime = std::chrono::high_resolution_clock::now();
-			m_State = EState::Tick;
+			LastTime = std::chrono::high_resolution_clock::now();
+			TimerState = EState::Tick;
 		}
 	}
 	
@@ -55,14 +55,14 @@ public:
 	{
 		if (!IsPaused())
 		{
-			m_State = EState::Paused;
-			m_LastTime = std::chrono::high_resolution_clock::now();
+			TimerState = EState::Paused;
+			LastTime = std::chrono::high_resolution_clock::now();
 		}
 	}
 
-	inline bool IsPaused() const { return m_State == EState::Paused; }
+	inline bool IsPaused() const { return TimerState == EState::Paused; }
 
-	inline float GetPausedTime() const { return m_PausedTime; }
+	inline float GetPausedTime() const { return PausedTime; }
 
 	using Seconds = std::chrono::duration<float, std::ratio<1, 1>>;
 	using Milliseconds = std::chrono::duration<float, std::milli>;
@@ -73,9 +73,8 @@ protected:
 		Paused
 	};
 private:
-	std::chrono::high_resolution_clock::time_point m_LastTime;
-	float m_Speed = 1.0f;
-	float m_PausedTime = 0.0f;
-	EState m_State = EState::Tick;
+	std::chrono::high_resolution_clock::time_point LastTime;
+	float Speed = 1.0f;
+	float PausedTime = 0.0f;
+	EState TimerState = EState::Tick;
 };
-

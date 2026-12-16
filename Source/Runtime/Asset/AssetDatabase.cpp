@@ -13,9 +13,9 @@ void AssetDatabase::Finalize()
 {
 	std::vector<std::shared_ptr<TFTask>> Tasks;
 	{
-		std::lock_guard Locker(m_Lock);
-		Tasks.reserve(m_AssetLoadTasks.size());
-		for (auto& It : m_AssetLoadTasks)
+		std::lock_guard Locker(Lock);
+		Tasks.reserve(AssetLoadTasks.size());
+		for (auto& It : AssetLoadTasks)
 		{
 			if (It.second.Task)
 			{
@@ -35,9 +35,9 @@ void AssetDatabase::Finalize()
 	ProcessCompletedTasks();
 
 	{
-		std::lock_guard Locker(m_Lock);
-		m_AssetLoadTasks.clear();
-		m_AssetLoaders.clear();
+		std::lock_guard Locker(Lock);
+		AssetLoadTasks.clear();
+		AssetLoaders.clear();
 	}
 }
 
@@ -48,14 +48,14 @@ void AssetDatabase::Tick()
 
 void AssetDatabase::CreateAssetLoaders()
 {
-	m_AssetLoaders.clear();
-	m_AssetLoaders.emplace_back(std::make_unique<TextureLoader>());
-	m_AssetLoaders.emplace_back(std::make_unique<AssimpSceneLoader>());
+	AssetLoaders.clear();
+	AssetLoaders.emplace_back(std::make_unique<TextureLoader>());
+	AssetLoaders.emplace_back(std::make_unique<AssimpSceneLoader>());
 }
 
 AssetLoader* AssetDatabase::FindAssetLoader(const string& Extension)
 {
-	for (auto& Loader : m_AssetLoaders)
+	for (auto& Loader : AssetLoaders)
 	{
 		if (Loader->IsSupportedFormat(Extension))
 		{
@@ -97,9 +97,9 @@ void AssetDatabase::ProcessAssetLoadRequest(AssetLoadRequest& Request)
 	{
 		std::shared_ptr<TFTask> ExistingTask;
 		{
-			std::lock_guard Locker(m_Lock);
-			auto It = m_AssetLoadTasks.find(UnifiedPath);
-			if (It != m_AssetLoadTasks.end())
+			std::lock_guard Locker(Lock);
+			auto It = AssetLoadTasks.find(UnifiedPath);
+			if (It != AssetLoadTasks.end())
 			{
 				ExistingTask = It->second.Task;
 			}
@@ -122,9 +122,9 @@ void AssetDatabase::ProcessAssetLoadRequest(AssetLoadRequest& Request)
 	Asset::EStatus ImmediateStatus = Asset::EStatus::None;
 
 	{
-		std::lock_guard Locker(m_Lock);
-		auto It = m_AssetLoadTasks.find(UnifiedPath);
-		const bool NeedNewTask = (It == m_AssetLoadTasks.end()) || Request.ForceReload;
+		std::lock_guard Locker(Lock);
+		auto It = AssetLoadTasks.find(UnifiedPath);
+		const bool NeedNewTask = (It == AssetLoadTasks.end()) || Request.ForceReload;
 
 		if (NeedNewTask)
 		{
@@ -153,7 +153,7 @@ void AssetDatabase::ProcessAssetLoadRequest(AssetLoadRequest& Request)
 			NewTask.State = State;
 			NewTask.CompletionHandled = false;
 
-			It = m_AssetLoadTasks.insert_or_assign(UnifiedPath, std::move(NewTask)).first;
+			It = AssetLoadTasks.insert_or_assign(UnifiedPath, std::move(NewTask)).first;
 
 			Request.Target = Target;
 			It->second.PendingRequests.push_back(Request);
@@ -229,9 +229,9 @@ void AssetDatabase::ProcessAssetLoadRequest(AssetLoadRequest& Request)
 		{
 			std::shared_ptr<TFTask> ExistingTask;
 			{
-				std::lock_guard Locker(m_Lock);
-				auto It = m_AssetLoadTasks.find(UnifiedPath);
-				if (It != m_AssetLoadTasks.end())
+				std::lock_guard Locker(Lock);
+				auto It = AssetLoadTasks.find(UnifiedPath);
+				if (It != AssetLoadTasks.end())
 				{
 					ExistingTask = It->second.Task;
 				}
@@ -251,9 +251,9 @@ void AssetDatabase::ProcessCompletedTasks()
 {
 	std::vector<std::pair<AssetLoadRequest, Asset::EStatus>> CompletedRequests;
 	{
-		std::lock_guard Locker(m_Lock);
+		std::lock_guard Locker(Lock);
 
-		for (auto& It : m_AssetLoadTasks)
+		for (auto& It : AssetLoadTasks)
 		{
 			AssetLoadTask& Task = It.second;
 			if (Task.CompletionHandled || !Task.State || !Task.State->Completed.load(std::memory_order_acquire))
@@ -292,10 +292,10 @@ void AssetDatabase::ProcessCompletedTasks()
 
 bool AssetDatabase::Unload(const std::filesystem::path& Path)
 {
-	std::lock_guard Locker(m_Lock);
+	std::lock_guard Locker(Lock);
 
-	auto It = m_AssetLoadTasks.find(Path);
-	if (It != m_AssetLoadTasks.end())
+	auto It = AssetLoadTasks.find(Path);
+	if (It != AssetLoadTasks.end())
 	{
 		return true;
 	}
@@ -305,10 +305,10 @@ bool AssetDatabase::Unload(const std::filesystem::path& Path)
 
 bool AssetDatabase::CancelLoad(const std::filesystem::path& Path)
 {
-	std::lock_guard Locker(m_Lock);
+	std::lock_guard Locker(Lock);
 
-	auto It = m_AssetLoadTasks.find(Path);
-	if (It != m_AssetLoadTasks.end())
+	auto It = AssetLoadTasks.find(Path);
+	if (It != AssetLoadTasks.end())
 	{
 		return true;
 	}

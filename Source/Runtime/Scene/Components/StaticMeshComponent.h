@@ -9,27 +9,31 @@ public:
 
 	using PrimitiveComponent::PrimitiveComponent;
 
-	inline void SetMesh(std::shared_ptr<class StaticMesh>& Mesh) { m_StaticMesh = Mesh; }
+	inline bool HasMesh() const { return MeshPtr != nullptr; }
+
+	inline void SetMesh(std::shared_ptr<class StaticMesh>& Mesh) { MeshPtr = Mesh; }
 	inline const class StaticMesh& GetMesh() const
 	{
-		assert(m_StaticMesh);
-		return *m_StaticMesh;
+		assert(MeshPtr);
+		return *MeshPtr;
 	}
 
-	inline void SetMaterialProperty(std::shared_ptr<struct MaterialProperty>& Material){ m_Material = Material; }
+	inline void SetMaterialProperty(std::shared_ptr<struct MaterialProperty>& InMaterial){ this->Material = InMaterial; }
 	inline const struct MaterialProperty& GetMaterialProperty() const
 	{
-		assert(m_Material);
-		return *m_Material;
+		assert(Material);
+		return *Material;
 	}
 
 	inline struct MaterialProperty& GetMaterialProperty()
 	{
-		assert(m_Material);
-		return *m_Material;
+		assert(Material);
+		return *Material;
 	}
+
+	inline bool HasMaterialProperty() const { return Material != nullptr; }
 protected:
 private:
-	std::shared_ptr<class StaticMesh> m_StaticMesh;
-	std::shared_ptr<struct MaterialProperty> m_Material;
+	std::shared_ptr<class StaticMesh> MeshPtr;
+	std::shared_ptr<struct MaterialProperty> Material;
 };

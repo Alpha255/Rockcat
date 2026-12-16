@@ -21,7 +21,7 @@ protected slots:
 
 private:
 	Ui::MarioEditorClass ui;
-	std::unique_ptr<Map> m_CurMap;
+	std::unique_ptr<Map> CurMap;
 };
 
 #endif // MARIOEDITOR_H

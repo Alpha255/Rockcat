@@ -18,33 +18,33 @@ LogConsolePanel::LogMessage::LogMessage(const spdlog::details::log_msg& Message,
 LogConsolePanel::LogConsolePanel()
 	: ImGuiPanel("Log", ICON_LOG_CONSOLE)
 {
-	m_LogLevelConfigs.resize(spdlog::level::level_enum::off);
-	m_LogLevelConfigs[spdlog::level::level_enum::trace] = 
+	LogLevelConfigs.resize(spdlog::level::level_enum::off);
+	LogLevelConfigs[spdlog::level::level_enum::trace] = 
 	{
 		ICON_LOG_TRACE,
 		Math::Color::Silver
 	};
-	m_LogLevelConfigs[spdlog::level::level_enum::debug] =
+	LogLevelConfigs[spdlog::level::level_enum::debug] =
 	{
 		ICON_LOG_DEBUG,
 		Math::Color::Cyan
 	};
-	m_LogLevelConfigs[spdlog::level::level_enum::info] = 
+	LogLevelConfigs[spdlog::level::level_enum::info] = 
 	{
 		ICON_LOG_INFO,
 		Math::Color::White
 	};
-	m_LogLevelConfigs[spdlog::level::level_enum::warn] = 
+	LogLevelConfigs[spdlog::level::level_enum::warn] = 
 	{
 		ICON_LOG_WARNING,
 		Math::Color::Yellow
 	};
-	m_LogLevelConfigs[spdlog::level::level_enum::err] = 
+	LogLevelConfigs[spdlog::level::level_enum::err] = 
 	{
 		ICON_LOG_ERROR,
 		Math::Color::Red
 	};
-	m_LogLevelConfigs[spdlog::level::level_enum::critical] = 
+	LogLevelConfigs[spdlog::level::level_enum::critical] = 
 	{
 		ICON_LOG_FATAL,
 		Math::Color::Purple
@@ -52,19 +52,19 @@ LogConsolePanel::LogConsolePanel()
 
 	for (uint32_t Index = spdlog::level::level_enum::trace; Index < spdlog::level::level_enum::off; ++Index)
 	{
-		m_LogLevelFilter |= 1 << Index;
+		LogLevelFilter |= 1 << Index;
 	}
 }
 
 void LogConsolePanel::Log(const spdlog::details::log_msg& Message)
 {
-	std::lock_guard Locker(m_LogLock);
-	if (m_PendingMessages.size() >= MaxLogMessages)
+	std::lock_guard Locker(LogLock);
+	if (PendingMessages.size() >= MaxLogMessages)
 	{
-		m_PendingMessages.erase(m_PendingMessages.begin(), m_PendingMessages.begin() + MaxLogMessages / 2u);
+		PendingMessages.erase(PendingMessages.begin(), PendingMessages.begin() + MaxLogMessages / 2u);
 	}
 
-	m_PendingMessages.emplace_back(Message, m_NextMessageID++);
+	PendingMessages.emplace_back(Message, NextMessageID++);
 }
 
 void LogConsolePanel::DrawHeader()
@@ -91,7 +91,7 @@ void LogConsolePanel::DrawHeader()
 	auto& Style = ImGui::GetStyle();
 	
 	IMGUI_SCOPED_STYLE(ImGuiStyleVar_ItemSpacing, Math::Vector2(2.0f, Style.ItemSpacing.y));
-	float LogLevelButtonWidth = ((ImGui::CalcTextSize(m_LogLevelConfigs[spdlog::level::debug].Icon) +
+	float LogLevelButtonWidth = ((ImGui::CalcTextSize(LogLevelConfigs[spdlog::level::debug].Icon) +
 		Style.FramePadding * 2.0f).x + Style.ItemSpacing.x) * 6.0f;
 
 	IMGUI_SCOPED_STYLE(ImGuiStyleVar_FrameBorderSize, 0.0f);
@@ -99,7 +99,7 @@ void LogConsolePanel::DrawHeader()
 	ImGui::SameLine();
 	const float FilterWidth = (ImGui::GetContentRegionAvail().x - LogLevelButtonWidth) / 2.0f;
 	ImGui::SetNextItemWidth(FilterWidth);
-	m_TextFilter.DrawWithHint("###LogFilter", "Search...");
+	TextFilter.DrawWithHint("###LogFilter", "Search...");
 	ImGui::DrawItemActivityOutline(2.0f, true);
 
 	ImGui::SameLine(0.0f, FilterWidth);
@@ -108,12 +108,12 @@ void LogConsolePanel::DrawHeader()
 		IMGUI_SCOPED_COLOR(ImGuiCol_Button, Math::Color::Black);
 
 		uint32_t LogLevel = 1 << Index;
-		const auto& TextColor = (LogLevel & m_LogLevelFilter) ? m_LogLevelConfigs[Index].TextColor : Math::Color::Gray;
+		const auto& TextColor = (LogLevel & LogLevelFilter) ? LogLevelConfigs[Index].TextColor : Math::Color::Gray;
 		IMGUI_SCOPED_COLOR(ImGuiCol_Text, TextColor);
 
-		if (ImGui::Button(m_LogLevelConfigs[Index].Icon))
+		if (ImGui::Button(LogLevelConfigs[Index].Icon))
 		{
-			m_LogLevelFilter ^= LogLevel;
+			LogLevelFilter ^= LogLevel;
 		}
 
 		if (ImGui::IsItemHovered())
@@ -140,21 +140,21 @@ void LogConsolePanel::DrawLogs()
 	{
 		ImGui::TableSetupScrollFreeze(0, 1);
 
-		for (const auto& Message : m_LogMessages)
+		for (const auto& Message : LogMessages)
 		{
-			if (m_TextFilter.IsActive() && !m_TextFilter.PassFilter(Message.Text.c_str()))
+			if (TextFilter.IsActive() && !TextFilter.PassFilter(Message.Text.c_str()))
 			{
 				continue;
 			}
 
-			if (!(m_LogLevelFilter & (1 << Message.Level)))
+			if (!(LogLevelFilter & (1 << Message.Level)))
 			{
 				continue;
 			}
 
-			IMGUI_SCOPED_COLOR(ImGuiCol_Text, m_LogLevelConfigs[Message.Level].TextColor);
+			IMGUI_SCOPED_COLOR(ImGuiCol_Text, LogLevelConfigs[Message.Level].TextColor);
 			ImGui::TableNextColumn();
-			ImGui::TextUnformatted(m_LogLevelConfigs[Message.Level].Icon);
+			ImGui::TextUnformatted(LogLevelConfigs[Message.Level].Icon);
 
 			IMGUI_SCOPED_ID(Message.ID);
 			ImGui::TableNextColumn();
@@ -188,26 +188,26 @@ void LogConsolePanel::OnDraw()
 
 void LogConsolePanel::DrainLogs()
 {
-	std::vector<LogMessage> PendingMessages;
+	std::vector<LogMessage> DrainedMessages;
 	{
-		std::lock_guard Locker(m_LogLock);
-		PendingMessages.swap(m_PendingMessages);
+		std::lock_guard Locker(LogLock);
+		DrainedMessages.swap(this->PendingMessages);
 	}
 
-	for (auto& Message : PendingMessages)
+	for (auto& Message : DrainedMessages)
 	{
-		m_LogMessages.push_back(std::move(Message));
+		LogMessages.push_back(std::move(Message));
 	}
 
-	if (m_LogMessages.size() > MaxLogMessages)
+	if (LogMessages.size() > MaxLogMessages)
 	{
-		m_LogMessages.erase(m_LogMessages.begin(), m_LogMessages.begin() + (m_LogMessages.size() - MaxLogMessages));
+		LogMessages.erase(LogMessages.begin(), LogMessages.begin() + (LogMessages.size() - MaxLogMessages));
 	}
 }
 
 void LogConsolePanel::ClearLogs()
 {
-	std::lock_guard Locker(m_LogLock);
-	m_PendingMessages.clear();
-	m_LogMessages.clear();
+	std::lock_guard Locker(LogLock);
+	PendingMessages.clear();
+	LogMessages.clear();
 }

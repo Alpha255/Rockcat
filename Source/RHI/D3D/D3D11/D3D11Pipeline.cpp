@@ -86,10 +86,10 @@ D3D11GraphicsPipeline::D3D11GraphicsPipeline(ID3D11Device* device, GraphicsPipel
 {
 	assert(device);
 
-	///m_InputLayout = std::static_pointer_cast<D3D11InputLayout>(desc.material()->inputLayout());
-	m_RasterizerState = std::make_unique<D3D11RasterizerState>(device, desc.RasterizationState, desc.MultisampleState);
-	m_BlendState = std::make_unique<D3D11BlendState>(device, desc.BlendState, desc.MultisampleState);
-	m_DepthStencilState = std::make_unique<D3D11DepthStencilState>(device, desc.DepthStencilState);
+	///InputLayout = std::static_pointer_cast<D3D11InputLayout>(desc.material()->inputLayout());
+	RasterizerState = std::make_unique<D3D11RasterizerState>(device, desc.RasterizationState, desc.MultisampleState);
+	BlendState = std::make_unique<D3D11BlendState>(device, desc.BlendState, desc.MultisampleState);
+	DepthStencilState = std::make_unique<D3D11DepthStencilState>(device, desc.DepthStencilState);
 }
 
 NAMESPACE_END(Gfx)
@@ -105,10 +105,10 @@ void D3D11Context::setGraphicsPipeline(const D3D11GraphicsPipelinePtr& pipeline)
 #define ShaderCaster(Category)                                                                            \
 {                                                                                                         \
 	auto Category = static_cast<ID3D11##Category*>(std::static_pointer_cast<D3D11Shader>(shader)->get()); \
-	if (Category != m_State.Category)                                                                     \
+	if (Category != State.Category)                                                                     \
 	{                                                                                                     \
-		m_State.Category = Category;                                                                      \
-		m_State.setDirty(D3D11PipelineState::eDirtyTag::e##Category, true);                               \
+		State.Category = Category;                                                                      \
+		State.setDirty(D3D11PipelineState::eDirtyTag::e##Category, true);                               \
 	}                                                                                                     \
 }
 
@@ -145,31 +145,31 @@ void D3D11Context::setGraphicsPipeline(const D3D11GraphicsPipelinePtr& pipeline)
 	setShaderResources(pipeline);
 
 	auto rasterizerState = pipeline->rasterizerState()->get();
-	if (rasterizerState != m_State.RasterizerState)
+	if (rasterizerState != State.RasterizerState)
 	{
-		m_State.RasterizerState = rasterizerState;
-		m_State.setDirty(D3D11PipelineState::eDirtyTag::eRasterizerState, true);
+		State.RasterizerState = rasterizerState;
+		State.setDirty(D3D11PipelineState::eDirtyTag::eRasterizerState, true);
 	}
 
 	auto depthStencilState = pipeline->depthStencilState()->get();
-	if (depthStencilState != m_State.DepthStencilState)
+	if (depthStencilState != State.DepthStencilState)
 	{
-		m_State.DepthStencilState = depthStencilState;
-		m_State.setDirty(D3D11PipelineState::eDirtyTag::eDepthStencilState, true);
+		State.DepthStencilState = depthStencilState;
+		State.setDirty(D3D11PipelineState::eDirtyTag::eDepthStencilState, true);
 	}
 
 	auto blendState = pipeline->blendState()->get();
-	if (blendState != m_State.BlendState)
+	if (blendState != State.BlendState)
 	{
-		m_State.BlendState = blendState;
-		m_State.setDirty(D3D11PipelineState::eDirtyTag::eBlendState, true);
+		State.BlendState = blendState;
+		State.setDirty(D3D11PipelineState::eDirtyTag::eBlendState, true);
 	}
 
 	/// set rendertarget/depthstencil
 
 	/// set viewport/scissor
 
-	m_State.submit(*this);
+	State.submit(*this);
 
 #undef ShaderCaster
 }
@@ -180,38 +180,38 @@ void D3D11Context::setVertexIndexBuffers(const D3D11GraphicsPipelinePtr& pipelin
 
 	/// set input layout
 	auto inputLayout = pipeline->inputLayout();
-	if (inputLayout->get() != m_State.InputLayout)
+	if (inputLayout->get() != State.InputLayout)
 	{
-		m_State.InputLayout = inputLayout->get();
-		m_State.setDirty(D3D11PipelineState::eDirtyTag::eInputLayout, true);
+		State.InputLayout = inputLayout->get();
+		State.setDirty(D3D11PipelineState::eDirtyTag::eInputLayout, true);
 	}
 
 	auto primitiveTopology = D3D11EnumTranslator::toPrimitiveTopology(gfxState->PrimitiveTopology);
-	if (primitiveTopology != m_State.PrimitiveTopology)
+	if (primitiveTopology != State.PrimitiveTopology)
 	{
-		m_State.PrimitiveTopology = primitiveTopology;
-		m_State.setDirty(D3D11PipelineState::eDirtyTag::ePrimitiveTopology, true);
+		State.PrimitiveTopology = primitiveTopology;
+		State.setDirty(D3D11PipelineState::eDirtyTag::ePrimitiveTopology, true);
 	}
 
 	auto vertexBuffer = static_cast<D3D11BufferPtr>(gfxState->VertexBuffer)->get();
-	if (vertexBuffer != m_State.VertexBuffers[0u])
+	if (vertexBuffer != State.VertexBuffers[0u])
 	{
-		m_State.VertexBuffers[0u] = vertexBuffer;
-		m_State.VertexOffsets[0u] = 0u;  /// ??? 
-		m_State.VertexStrides[0u] = inputLayout->stride();
+		State.VertexBuffers[0u] = vertexBuffer;
+		State.VertexOffsets[0u] = 0u;  /// ??? 
+		State.VertexStrides[0u] = inputLayout->stride();
 		
-		m_State.VertexBuffersInUse[0] = 1u;
-		m_State.setDirty(D3D11PipelineState::eDirtyTag::eVertexBuffer, true);
+		State.VertexBuffersInUse[0] = 1u;
+		State.setDirty(D3D11PipelineState::eDirtyTag::eVertexBuffer, true);
 	}
 
 	auto indexBuffer = static_cast<D3D11BufferPtr>(gfxState->IndexBuffer)->get();
-	if (indexBuffer != m_State.IndexBuffer)
+	if (indexBuffer != State.IndexBuffer)
 	{
-		m_State.IndexBuffer = indexBuffer;
-		m_State.IndexOffset = 0u; /// ???
-		m_State.IndexFormat = gfxState->IndexType == eRIndexType::eUInt16 ? DXGI_FORMAT_R16_UINT : DXGI_FORMAT_R32_UINT;
+		State.IndexBuffer = indexBuffer;
+		State.IndexOffset = 0u; /// ???
+		State.IndexFormat = gfxState->IndexType == eRIndexType::eUInt16 ? DXGI_FORMAT_R16_UINT : DXGI_FORMAT_R32_UINT;
 
-		m_State.setDirty(D3D11PipelineState::eDirtyTag::eIndexBuffer, true);
+		State.setDirty(D3D11PipelineState::eDirtyTag::eIndexBuffer, true);
 	}
 }
 
@@ -238,12 +238,12 @@ void D3D11Context::setShaderResources(const D3D11GraphicsPipelinePtr& pipeline)
 			{
 				auto texture = std::static_pointer_cast<D3D11ShaderResourceView>(res.Texture)->get();
 				assert(texture);
-				if (m_State.ShaderResourceViews[i][slot] != texture)
+				if (State.ShaderResourceViews[i][slot] != texture)
 				{
-					m_State.ShaderResourceViews[i][slot] = texture;
-					m_State.ShaderResourceViewsInUse[i][slot] = 1u;
-					m_State.ShaderResourceViewMaxSlot[i] = std::max<uint32_t>(m_State.ShaderResourceViewMaxSlot[i], slot);
-					m_State.setDirty(D3D11PipelineState::eDirtyTag::eShaderResourceView, true, i);
+					State.ShaderResourceViews[i][slot] = texture;
+					State.ShaderResourceViewsInUse[i][slot] = 1u;
+					State.ShaderResourceViewMaxSlot[i] = std::max<uint32_t>(State.ShaderResourceViewMaxSlot[i], slot);
+					State.setDirty(D3D11PipelineState::eDirtyTag::eShaderResourceView, true, i);
 				}
 			}
 				break;
@@ -251,12 +251,12 @@ void D3D11Context::setShaderResources(const D3D11GraphicsPipelinePtr& pipeline)
 			{
 				auto sampler = std::static_pointer_cast<D3D11SamplerState>(res.Sampler)->get();
 				assert(sampler);
-				if (m_State.Samplers[i][slot] != sampler)
+				if (State.Samplers[i][slot] != sampler)
 				{
-					m_State.Samplers[i][slot] = sampler;
-					m_State.SamplersInUse[i][slot] = 1u;
-					m_State.SamplerMaxSlot[i] = std::max<uint32_t>(m_State.SamplerMaxSlot[i], slot);
-					m_State.setDirty(D3D11PipelineState::eDirtyTag::eSampler, true, i);
+					State.Samplers[i][slot] = sampler;
+					State.SamplersInUse[i][slot] = 1u;
+					State.SamplerMaxSlot[i] = std::max<uint32_t>(State.SamplerMaxSlot[i], slot);
+					State.setDirty(D3D11PipelineState::eDirtyTag::eSampler, true, i);
 				}
 			}
 				break;
@@ -264,22 +264,22 @@ void D3D11Context::setShaderResources(const D3D11GraphicsPipelinePtr& pipeline)
 			{
 				auto texture = std::static_pointer_cast<D3D11ShaderResourceView>(res.Texture)->get();
 				assert(texture);
-				if (m_State.ShaderResourceViews[i][slot] != texture)
+				if (State.ShaderResourceViews[i][slot] != texture)
 				{
-					m_State.ShaderResourceViews[i][slot] = texture;
-					m_State.ShaderResourceViewsInUse[i][slot] = 1u;
-					m_State.ShaderResourceViewMaxSlot[i] = std::max<uint32_t>(m_State.ShaderResourceViewMaxSlot[i], slot);
-					m_State.setDirty(D3D11PipelineState::eDirtyTag::eShaderResourceView, true, i);
+					State.ShaderResourceViews[i][slot] = texture;
+					State.ShaderResourceViewsInUse[i][slot] = 1u;
+					State.ShaderResourceViewMaxSlot[i] = std::max<uint32_t>(State.ShaderResourceViewMaxSlot[i], slot);
+					State.setDirty(D3D11PipelineState::eDirtyTag::eShaderResourceView, true, i);
 				}
 
 				auto sampler = std::static_pointer_cast<D3D11SamplerState>(res.Sampler)->get();
 				assert(sampler);
-				if (m_State.Samplers[i][slot] != sampler)
+				if (State.Samplers[i][slot] != sampler)
 				{
-					m_State.Samplers[i][slot] = sampler;
-					m_State.SamplersInUse[i][slot] = 1u;
-					m_State.SamplerMaxSlot[i] = std::max<uint32_t>(m_State.SamplerMaxSlot[i], slot);
-					m_State.setDirty(D3D11PipelineState::eDirtyTag::eSampler, true, i);
+					State.Samplers[i][slot] = sampler;
+					State.SamplersInUse[i][slot] = 1u;
+					State.SamplerMaxSlot[i] = std::max<uint32_t>(State.SamplerMaxSlot[i], slot);
+					State.setDirty(D3D11PipelineState::eDirtyTag::eSampler, true, i);
 				}
 			}
 				break;
@@ -287,12 +287,12 @@ void D3D11Context::setShaderResources(const D3D11GraphicsPipelinePtr& pipeline)
 			{
 				auto uniformBuffer = (static_cast<D3D11BufferPtr>(res.UniformBuffer))->get();
 				assert(uniformBuffer);
-				if (m_State.UniformBuffers[i][slot] != uniformBuffer)
+				if (State.UniformBuffers[i][slot] != uniformBuffer)
 				{
-					m_State.UniformBuffers[i][slot] = uniformBuffer;
-					m_State.UniformBuffersInUse[i][slot] = 1u;
-					m_State.UniformBufferMaxSlot[i] = std::max<uint32_t>(m_State.UniformBufferMaxSlot[i], slot);
-					m_State.setDirty(D3D11PipelineState::eDirtyTag::eUniformBuffer, true, i);
+					State.UniformBuffers[i][slot] = uniformBuffer;
+					State.UniformBuffersInUse[i][slot] = 1u;
+					State.UniformBufferMaxSlot[i] = std::max<uint32_t>(State.UniformBufferMaxSlot[i], slot);
+					State.setDirty(D3D11PipelineState::eDirtyTag::eUniformBuffer, true, i);
 				}
 			}
 				break;

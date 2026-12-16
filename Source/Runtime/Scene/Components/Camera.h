@@ -21,9 +21,9 @@ public:
 	}
 
 	Camera(EMode Mode, const Math::Vector3& Eye, const Math::Vector3& LookAt, float FOV, float Aspect, float NearPlane, float FarPlane)
-		: m_DefaultEye(Eye)
-		, m_DefaultLookAt(LookAt)
-		, m_Mode(Mode)
+		: DefaultEye(Eye)
+		, DefaultLookAt(LookAt)
+		, Mode(Mode)
 	{
 		SetLookAt(Eye, LookAt);
 
@@ -32,51 +32,51 @@ public:
 
 	virtual ~Camera() = default;
 
-	inline void SetMode(EMode Mode) { m_Mode = Mode; }
-	inline const Math::Matrix& GetWorldMatrix() const { return m_World; }
-	inline const Math::Matrix& GetViewMatrix() const { return m_View; }
-	inline const Math::Matrix& GetProjectionMatrix() const { return m_Projection; }
-	inline const Math::Vector3& GetEyePosition() const { return m_Eye; }
-	inline const Math::Vector3& GetLookAt() const { return m_LookAt; }
-	inline Math::Matrix GetViewProjectionMatrix() const { return m_View * m_Projection; }
+	inline void SetMode(EMode InMode) { this->Mode = InMode; }
+	inline const Math::Matrix& GetWorldMatrix() const { return WorldMatrix; }
+	inline const Math::Matrix& GetViewMatrix() const { return View; }
+	inline const Math::Matrix& GetProjectionMatrix() const { return Projection; }
+	inline const Math::Vector3& GetEyePosition() const { return Eye; }
+	inline const Math::Vector3& GetLookAt() const { return LookAt; }
+	inline Math::Matrix GetViewProjectionMatrix() const { return View * Projection; }
 
 	inline void SetClipToBoundary(bool Clip, const Math::Vector3& Min, const Math::Vector3& Max)
 	{
-		m_ClipToBoundary = Clip;
-		m_MinBoundary = Min;
-		m_MaxBoundary = Max;
+		ClipToBoundary = Clip;
+		MinBoundary = Min;
+		MaxBoundary = Max;
 	}
 
-	inline void SetSpeed(float RotationSpeed = 0.01f, float MoveSpeed = 5.0f)
+	inline void SetSpeed(float InRotationSpeed = 0.01f, float InMoveSpeed = 5.0f)
 	{
-		m_RotationSpeed = RotationSpeed;
-		m_MoveSpeed = MoveSpeed;
+		this->RotationSpeed = InRotationSpeed;
+		this->MoveSpeed = InMoveSpeed;
 	}
 
-	inline void SetPerspective(float FOV, float Aspect, float NearPlane, float FarPlane)
+	inline void SetPerspective(float FOV, float InAspect, float InNearPlane, float InFarPlane)
 	{
-		m_Fov = FOV;
-		m_Aspect = Aspect;
-		m_NearPlane = NearPlane;
-		m_FarPlane = FarPlane;
+		Fov = FOV;
+		this->Aspect = InAspect;
+		this->NearPlane = InNearPlane;
+		this->FarPlane = InFarPlane;
 
-		m_Projection = Math::Matrix::PerspectiveFovLH(FOV, Aspect, NearPlane, FarPlane);
+		Projection = Math::Matrix::PerspectiveFovLH(FOV, InAspect, InNearPlane, InFarPlane);
 	}
 
 	inline void Reset()
 	{
-		SetLookAt(m_DefaultEye, m_DefaultLookAt);
+		SetLookAt(DefaultEye, DefaultLookAt);
 
-		if (m_Mode == EMode::ModelViewer)
+		if (Mode == EMode::ModelViewer)
 		{
-			m_QuatCurrent.Identity();
-			m_QuatLast.Identity();
+			QuatCurrent.Identity();
+			QuatLast.Identity();
 		}
 	}
 
-	void SetRadius(float Radius) { assert(m_Mode == EMode::ModelViewer); m_Radius = Radius; }
+	void SetRadius(float InRadius) { assert(Mode == EMode::ModelViewer); this->Radius = InRadius; }
 
-	void SetLookAt(const Math::Vector3& Eye, const Math::Vector3& LookAt);
+	void SetLookAt(const Math::Vector3& InEye, const Math::Vector3& InLookAt);
 
 	//void OnMouseEvent(const MouseEvent& Mouse) override;
 
@@ -92,23 +92,23 @@ public:
 	void serialize(Archive& Ar)
 	{
 		Ar(
-			CEREAL_NVP(m_Eye),
-			CEREAL_NVP(m_LookAt),
-			CEREAL_NVP(m_DefaultEye),
-			CEREAL_NVP(m_DefaultLookAt),
-			CEREAL_NVP(m_MinBoundary),
-			CEREAL_NVP(m_MaxBoundary),
-			CEREAL_NVP(m_ModelCenter),
-			CEREAL_NVP(m_Fov),
-			CEREAL_NVP(m_Aspect),
-			CEREAL_NVP(m_NearPlane),
-			CEREAL_NVP(m_FarPlane),
-			CEREAL_NVP(m_RotationSpeed),
-			CEREAL_NVP(m_MoveSpeed),
-			CEREAL_NVP(m_Yaw),
-			CEREAL_NVP(m_Pitch),
-			CEREAL_NVP(m_Mode),
-			CEREAL_NVP(m_ClipToBoundary)
+			CEREAL_NVP(Eye),
+			CEREAL_NVP(LookAt),
+			CEREAL_NVP(DefaultEye),
+			CEREAL_NVP(DefaultLookAt),
+			CEREAL_NVP(MinBoundary),
+			CEREAL_NVP(MaxBoundary),
+			CEREAL_NVP(ModelCenter),
+			CEREAL_NVP(Fov),
+			CEREAL_NVP(Aspect),
+			CEREAL_NVP(NearPlane),
+			CEREAL_NVP(FarPlane),
+			CEREAL_NVP(RotationSpeed),
+			CEREAL_NVP(MoveSpeed),
+			CEREAL_NVP(Yaw),
+			CEREAL_NVP(Pitch),
+			CEREAL_NVP(Mode),
+			CEREAL_NVP(ClipToBoundary)
 		);
 	}
 protected:
@@ -147,46 +147,46 @@ protected:
 
 	Math::Vector3 ScaleToScreenPosition(float X, float Y);
 
-	Math::Matrix m_World;
-	Math::Matrix m_View;
-	Math::Matrix m_InverseView;
-	Math::Matrix m_Projection;
-	Math::Vector3 m_Eye;
-	Math::Vector3 m_LookAt;
-	Math::Vector3 m_DefaultEye;
-	Math::Vector3 m_DefaultLookAt;
-	Math::Vector3 m_MinBoundary;
-	Math::Vector3 m_MaxBoundary;
-	Math::Vector2 m_RotVelocity;
-	Math::Vector3 m_Velocity;
-	Math::Vector3 m_VelocityDrag;
-	Math::Vector3 m_ModelCenter;
-	Math::Vector2 m_Center;
-	Math::Vector3 m_LastPos;
+	Math::Matrix WorldMatrix;
+	Math::Matrix View;
+	Math::Matrix InverseView;
+	Math::Matrix Projection;
+	Math::Vector3 Eye;
+	Math::Vector3 LookAt;
+	Math::Vector3 DefaultEye;
+	Math::Vector3 DefaultLookAt;
+	Math::Vector3 MinBoundary;
+	Math::Vector3 MaxBoundary;
+	Math::Vector2 RotVelocity;
+	Math::Vector3 Velocity;
+	Math::Vector3 VelocityDrag;
+	Math::Vector3 ModelCenter;
+	Math::Vector2 Center;
+	Math::Vector3 LastPos;
 
-	float m_Fov = 0.0f;
-	float m_Aspect = 1.0f;
-	float m_NearPlane = 0.0f;
-	float m_FarPlane = 0.0f;
-	float m_RotationSpeed = 0.01f;
-	float m_MoveSpeed = 5.0f;
-	float m_Yaw = 0.0f;
-	float m_Pitch = 0.0f;
-	uint32_t m_FrameCountToSmooth = 2u;
-	float m_DragTimerToZero = 0.25f;
-	float m_DragTimer = 0.0f;
+	float Fov = 0.0f;
+	float Aspect = 1.0f;
+	float NearPlane = 0.0f;
+	float FarPlane = 0.0f;
+	float RotationSpeed = 0.01f;
+	float MoveSpeed = 5.0f;
+	float Yaw = 0.0f;
+	float Pitch = 0.0f;
+	uint32_t FrameCountToSmooth = 2u;
+	float DragTimerToZero = 0.25f;
+	float DragTimer = 0.0f;
 
-	float m_Radius = 5.0f;
-	float m_DefaultRadius = 5.0f;
-	float m_MinRadius = 1.0f;
-	float m_MaxRadius = std::numeric_limits<float>::max();
+	float Radius = 5.0f;
+	float DefaultRadius = 5.0f;
+	float MinRadius = 1.0f;
+	float MaxRadius = std::numeric_limits<float>::max();
 
-	Math::Quaternion m_QuatLast;
-	Math::Quaternion m_QuatCurrent;
+	Math::Quaternion QuatLast;
+	Math::Quaternion QuatCurrent;
 
-	EMode m_Mode = EMode::FirstPerson;
-	bool m_ClipToBoundary = false;
+	EMode Mode = EMode::FirstPerson;
+	bool ClipToBoundary = false;
 	
-	KeyboardMovements m_KeyboardMovements;
-	MouseMovements m_MouseMovements;
+	KeyboardMovements KeyboardInput;
+	MouseMovements MouseInput;
 };

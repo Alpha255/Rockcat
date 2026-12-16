@@ -73,14 +73,14 @@ VulkanBuffer::VulkanBuffer(const VulkanDevice& Device, const RHIBufferDesc& Desc
 		.setUsage(UsageFlags)
 		.setSharingMode(vk::SharingMode::eExclusive);
 
-	VERIFY_VK(GetNativeDevice().createBuffer(&CreateInfo, VK_ALLOCATION_CALLBACKS, &m_Native));
+	VERIFY_VK(GetNativeDevice().createBuffer(&CreateInfo, VK_ALLOCATION_CALLBACKS, &Native));
 
 	AllocateAndBindMemory(Desc.AccessFlags);
 
 	if (Desc.InitialData)
 	{
 		RHIUploadManager::Get().QueueUploadBuffer(this, Desc.InitialData, Desc.Size, 0u);
-		//if (m_Memory.HostVisible && !m_Memory.HostCoherent)
+		//if (Memory.HostVisible && !Memory.HostCoherent)
 		//{
 		//	FlushMappedRange(VK_WHOLE_SIZE, 0u);
 		//}
@@ -91,42 +91,42 @@ VulkanBuffer::VulkanBuffer(const VulkanDevice& Device, const RHIBufferDesc& Desc
 
 void VulkanBuffer::AllocateAndBindMemory(ERHIDeviceAccessFlags AccessFlags)
 {
-	m_Memory = VulkanMemoryAllocator::Get().Allocate(GetNative(), AccessFlags);
-	assert(m_Memory.Native);
+	Memory = VulkanMemoryAllocator::Get().Allocate(GetNative(), AccessFlags);
+	assert(Memory.Native);
 
 	/// #TODO VK_KHR_bind_memory2: On some implementations, it may be more efficient to batch memory bindings into a single command.
-	GetNativeDevice().bindBufferMemory(m_Native, m_Memory.Native, 0u);
+	GetNativeDevice().bindBufferMemory(Native, Memory.Native, 0u);
 }
 
-void* VulkanBuffer::Map(ERHIMapMode Mode, size_t Size, size_t Offset)
+void* VulkanBuffer::Map(ERHIMapMode Mode, size_t InSize, size_t Offset)
 {
-	assert(m_Memory.HostVisible && (Size == VK_WHOLE_SIZE || Offset + Size <= m_Size));
+	assert(Memory.HostVisible && (InSize == VK_WHOLE_SIZE || Offset + InSize <= this->Size));
 
-	if (m_MappedMemory.Memory && (m_MappedMemory.Mode != Mode || m_MappedMemory.Size != Size || m_MappedMemory.Offset != Offset))
+	if (MappedMemory.Memory && (MappedMemory.Mode != Mode || MappedMemory.Size != InSize || MappedMemory.Offset != Offset))
 	{
 		Unmap();
 	}
 
-	if (!m_MappedMemory.Memory)
+	if (!MappedMemory.Memory)
 	{
-		VERIFY_VK(GetNativeDevice().mapMemory(m_Memory.Native, Offset, Size, vk::MemoryMapFlags(0u), &m_MappedMemory.Memory));
+		VERIFY_VK(GetNativeDevice().mapMemory(Memory.Native, Offset, InSize, vk::MemoryMapFlags(0u), &MappedMemory.Memory));
 	}
 
-	return m_MappedMemory.Memory;
+	return MappedMemory.Memory;
 }
 
 void VulkanBuffer::Unmap()
 {
-	assert(m_Memory.HostVisible);
+	assert(Memory.HostVisible);
 
-	if (m_MappedMemory.Memory)
+	if (MappedMemory.Memory)
 	{
-		GetNativeDevice().unmapMemory(m_Memory.Native);
-		m_MappedMemory.Memory = nullptr;
+		GetNativeDevice().unmapMemory(Memory.Native);
+		MappedMemory.Memory = nullptr;
 	}
 }
 
-void VulkanBuffer::FlushMappedRange(size_t Size, size_t Offset)
+void VulkanBuffer::FlushMappedRange(size_t InSize, size_t Offset)
 {
 	/// Within each range described by pMemoryRanges, each set of nonCoherentAtomSize bytes in that range is flushed if any byte in that set has been written by the host since it was first host mapped, 
 	/// or the last time it was flushed. If pMemoryRanges includes sets of nonCoherentAtomSize bytes where no bytes have been written by the host, those bytes must not be flushed.
@@ -135,27 +135,27 @@ void VulkanBuffer::FlushMappedRange(size_t Size, size_t Offset)
 
 	/// #TODO Align to nonCoherentAtomSize
 	
-	assert(!m_Memory.HostCoherent && m_MappedMemory.Memory);
-	assert(Offset + Size <= m_Size || (Size == VK_WHOLE_SIZE && Offset < m_Size));
+	assert(!Memory.HostCoherent && MappedMemory.Memory);
+	assert(Offset + InSize <= this->Size || (InSize == VK_WHOLE_SIZE && Offset < this->Size));
 
 	vk::MappedMemoryRange MappedRange;
-	MappedRange.setMemory(m_Memory.Native)
-		.setSize(Size)
+	MappedRange.setMemory(Memory.Native)
+		.setSize(InSize)
 		.setOffset(Offset);
 
 	VERIFY_VK(GetNativeDevice().flushMappedMemoryRanges(1u, &MappedRange));
 }
 
-void VulkanBuffer::InvalidateMappedRange(size_t Size, size_t Offset)
+void VulkanBuffer::InvalidateMappedRange(size_t InSize, size_t Offset)
 {
 	/// #TODO Align to nonCoherentAtomSize
 
-	assert(!m_Memory.HostCoherent && m_MappedMemory.Memory);
-	assert(Offset + Size <= m_Size || (Size == VK_WHOLE_SIZE && Offset < m_Size));
+	assert(!Memory.HostCoherent && MappedMemory.Memory);
+	assert(Offset + InSize <= this->Size || (InSize == VK_WHOLE_SIZE && Offset < this->Size));
 
 	vk::MappedMemoryRange MappedRange;
-	MappedRange.setMemory(m_Memory.Native)
-		.setSize(Size)
+	MappedRange.setMemory(Memory.Native)
+		.setSize(InSize)
 		.setOffset(Offset);
 
 	VERIFY_VK(GetNativeDevice().invalidateMappedMemoryRanges(1u, &MappedRange));
@@ -163,14 +163,14 @@ void VulkanBuffer::InvalidateMappedRange(size_t Size, size_t Offset)
 
 VulkanBuffer::~VulkanBuffer()
 {
-	if (m_MappedMemory.Memory)
+	if (MappedMemory.Memory)
 	{
 		Unmap();
 	}
 
-	if (m_Memory.Native)
+	if (Memory.Native)
 	{
-		GetNativeDevice().freeMemory(m_Memory.Native);
-		m_Memory.Native = nullptr;
+		GetNativeDevice().freeMemory(Memory.Native);
+		Memory.Native = nullptr;
 	}
 }

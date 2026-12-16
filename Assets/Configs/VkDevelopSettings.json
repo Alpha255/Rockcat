@@ -3,7 +3,7 @@
         "class JsonAsset<struct VulkanDevelopSettings>": {
             "class Asset": {
                 "class File": {
-                    "m_LastWriteTime": 1760425061
+                    "LastWriteTime": 1760425061
                 }
             }
         },

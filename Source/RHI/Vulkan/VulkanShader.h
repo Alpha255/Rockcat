@@ -14,6 +14,6 @@ public:
 	VulkanInputLayout(const RHIInputLayoutDesc& Desc);
 
 private:
-	std::vector<vk::VertexInputBindingDescription> m_InputBindings;
-	std::vector<vk::VertexInputAttributeDescription> m_InputAttributes;
+	std::vector<vk::VertexInputBindingDescription> InputBindings;
+	std::vector<vk::VertexInputAttributeDescription> InputAttributes;
 };

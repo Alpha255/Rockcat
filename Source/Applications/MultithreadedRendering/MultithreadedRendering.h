@@ -15,7 +15,7 @@ public:
 	void RenderScene() override;
 	inline void UpdateScene(float elapsedTime, float totalTime) override
 	{
-		m_Scene.Update(elapsedTime, totalTime);
+		SceneInstance.Update(elapsedTime, totalTime);
 	}
 
 	void RenderThreadFunc(Scene::eDrawType drawType);
@@ -28,10 +28,10 @@ public:
 
 protected:
 private:
-	int32_t m_RenderingMode = eSingelThread;
+	int32_t RenderingMode = eSingelThread;
 
-	Scene m_Scene;
+	Scene SceneInstance;
 
-	RCommandList m_CommandList[Scene::eTypeCount];
-	RContext m_Context[Scene::eTypeCount];
+	RCommandList CommandList[Scene::eTypeCount];
+	RContext Context[Scene::eTypeCount];
 };

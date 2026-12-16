@@ -16,30 +16,30 @@ public:
 
 	Light() = default;
 	Light(FName&& Name)
-		: m_Color(Math::Color::White)
-		, m_Name(std::move(Name))
+		: Color(Math::Color::White)
+		, LightName(std::move(Name))
 	{
 	}
 
-	const Math::Color& GetColor() const { return m_Color; }
-	void SetColor(const Math::Color& Value) { m_Color = Value; }
+	const Math::Color& GetColor() const { return Color; }
+	void SetColor(const Math::Color& Value) { Color = Value; }
 
-	const FName& GetName() const { return m_Name; }
-	inline void SetName(FName&& Name) { m_Name = std::move(Name); }
+	const FName& GetName() const { return LightName; }
+	inline void SetName(FName&& Name) { LightName = std::move(Name); }
 
 	template<class Archive>
 	void serialize(Archive& Ar)
 	{
 		Ar(
-			CEREAL_NVP(m_Color),
-			CEREAL_NVP(m_Name)
+			CEREAL_NVP(Color),
+			CEREAL_NVP(LightName)
 		);
 	}
 
 	virtual ELightType GetType() const = 0;
 protected:
-	Math::Color m_Color;
-	FName m_Name;
+	Math::Color Color;
+	FName LightName;
 };
 
 class DirectionalLight final : public Light
@@ -49,20 +49,20 @@ public:
 
 	ELightType GetType() const override final { return ELightType::Directional; }
 
-	float GetIrradiance() const { return m_Irradiance; }
-	void SetIrradiance(float Irradiance) { m_Irradiance = Irradiance; }
+	float GetIrradiance() const { return Irradiance; }
+	void SetIrradiance(float Irradiance) { this->Irradiance = Irradiance; }
 
 	template<class Archive>
 	void serialize(Archive& Ar)
 	{
 		Ar(
 			CEREAL_BASE(Light),
-			CEREAL_NVP(m_Irradiance)
+			CEREAL_NVP(Irradiance)
 		);
 	}
 protected:
 private:
-	float m_Irradiance = 1.0f;
+	float Irradiance = 1.0f;
 };
 
 class PointLight : public Light
@@ -72,30 +72,30 @@ public:
 
 	ELightType GetType() const override { return ELightType::Point; }
 
-	float GetIntensity() const { return m_Intensity; }
-	void SetIntensity(float Intensity) { m_Intensity = Intensity; }
+	float GetIntensity() const { return Intensity; }
+	void SetIntensity(float Intensity) { this->Intensity = Intensity; }
 
-	float GetRadius() const { return m_Radius; }
-	void SetRadius(float Radius) { m_Radius = Radius; }
+	float GetRadius() const { return Radius; }
+	void SetRadius(float Radius) { this->Radius = Radius; }
 
-	float GetRange() const { return m_Range; }
-	void SetRange(float Range) { m_Range = Range; }
+	float GetRange() const { return Range; }
+	void SetRange(float Range) { this->Range = Range; }
 
 	template<class Archive>
 	void serialize(Archive& Ar)
 	{
 		Ar(
 			CEREAL_BASE(Light),
-			CEREAL_NVP(m_Intensity),
-			CEREAL_NVP(m_Radius),
-			CEREAL_NVP(m_Range)
+			CEREAL_NVP(Intensity),
+			CEREAL_NVP(Radius),
+			CEREAL_NVP(Range)
 		);
 	}
 protected:
 private:
-	float m_Intensity = 1.0f;
-	float m_Radius = 0.0f;
-	float m_Range = 0.0f;
+	float Intensity = 1.0f;
+	float Radius = 0.0f;
+	float Range = 0.0f;
 };
 
 class SpotLight final : public PointLight
@@ -105,25 +105,25 @@ public:
 
 	ELightType GetType() const override final { return ELightType::Spot; }
 
-	float GetInnerAngle() const { return m_InnerAngle; }
-	void SetInnerAngle(float InnerAngle) { m_InnerAngle = InnerAngle; }
+	float GetInnerAngle() const { return InnerAngle; }
+	void SetInnerAngle(float InnerAngle) { this->InnerAngle = InnerAngle; }
 
-	float GetOuterAngle() const { return m_OuterAngle; }
-	void SetOuterAngle(float OuterAngle) { m_OuterAngle = OuterAngle; }
+	float GetOuterAngle() const { return OuterAngle; }
+	void SetOuterAngle(float OuterAngle) { this->OuterAngle = OuterAngle; }
 
 	template<class Archive>
 	void serialize(Archive& Ar)
 	{
 		Ar(
 			CEREAL_BASE(Light),
-			CEREAL_NVP(m_InnerAngle),
-			CEREAL_NVP(m_OuterAngle)
+			CEREAL_NVP(InnerAngle),
+			CEREAL_NVP(OuterAngle)
 		);
 	}
 protected:
 private:
-	float m_InnerAngle = 180.0f;
-	float m_OuterAngle = 180.0f;
+	float InnerAngle = 180.0f;
+	float OuterAngle = 180.0f;
 };
 
 class AreaLight final : public Light

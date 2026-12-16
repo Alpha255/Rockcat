@@ -34,19 +34,19 @@ public:
 		bool HasColor, 
 		ERHIIndexFormat IndexFormat, 
 		ERHIPrimitiveTopology PrimitiveTopology)
-		: m_NumVertex(NumVertex)
-		, m_NumIndex(NumIndex)
-		, m_NumPrimitive(NumPrimitive)
-		, m_IndexFormat(IndexFormat)
-		, m_PrimitiveTopology(PrimitiveTopology)
+		: NumVertex(NumVertex)
+		, NumIndex(NumIndex)
+		, NumPrimitive(NumPrimitive)
+		, IndexFormat(IndexFormat)
+		, PrimitiveTopology(PrimitiveTopology)
 	{
 		EVertexAttributes None = static_cast<EVertexAttributes>(0u);
 
-		m_VertexAttributes = m_VertexAttributes | (HasNormal ? EVertexAttributes::Normal : None);
-		m_VertexAttributes = m_VertexAttributes | (HasTangent ? EVertexAttributes::Tangent : None);
-		m_VertexAttributes = m_VertexAttributes | (HasUV0 ? EVertexAttributes::UV0 : None);
-		m_VertexAttributes = m_VertexAttributes | (HasUV1 ? EVertexAttributes::UV1 : None);
-		m_VertexAttributes = m_VertexAttributes | (HasColor ? EVertexAttributes::Color : None);
+		VertexAttributes = VertexAttributes | (HasNormal ? EVertexAttributes::Normal : None);
+		VertexAttributes = VertexAttributes | (HasTangent ? EVertexAttributes::Tangent : None);
+		VertexAttributes = VertexAttributes | (HasUV0 ? EVertexAttributes::UV0 : None);
+		VertexAttributes = VertexAttributes | (HasUV1 ? EVertexAttributes::UV1 : None);
+		VertexAttributes = VertexAttributes | (HasColor ? EVertexAttributes::Color : None);
 	}
 
 	MeshProperty(const MeshProperty&) = default;
@@ -58,16 +58,16 @@ public:
 	inline bool HasUV1() const { return HasAttribute(EVertexAttributes::UV1); }
 	inline bool HasColor() const { return HasAttribute(EVertexAttributes::Color); }
 
-	inline uint32_t GetNumVertex() const { return m_NumVertex; }
-	inline uint32_t GetNumIndex() const { return m_NumIndex; }
-	inline uint32_t GetNumPrimitive() const { return m_NumPrimitive; }
+	inline uint32_t GetNumVertex() const { return NumVertex; }
+	inline uint32_t GetNumIndex() const { return NumIndex; }
+	inline uint32_t GetNumPrimitive() const { return NumPrimitive; }
 
-	inline ERHIIndexFormat GetIndexFormat() const { return m_IndexFormat; }
-	inline ERHIPrimitiveTopology GetPrimitiveTopology() const { return m_PrimitiveTopology; }
+	inline ERHIIndexFormat GetIndexFormat() const { return IndexFormat; }
+	inline ERHIPrimitiveTopology GetPrimitiveTopology() const { return PrimitiveTopology; }
 
-	inline MaterialID GetMaterialID() const { return m_MaterialID; }
+	inline MaterialID GetMaterialID() const { return MaterialID; }
 
-	inline RHIInputLayoutDesc GetInputLayout() const { return GetInputLayout(m_VertexAttributes); }
+	inline RHIInputLayoutDesc GetInputLayout() const { return GetInputLayout(VertexAttributes); }
 
 	static RHIInputLayoutDesc GetInputLayout(EVertexAttributes Attributes, ERHIVertexInputRate InputRate = ERHIVertexInputRate::Vertex);
 
@@ -77,17 +77,17 @@ public:
 
 	static_assert(AlignOf == sizeof(float));
 private:
-	inline bool HasAttribute(EVertexAttributes Attribute) const { return (m_VertexAttributes & Attribute) == Attribute; }
-	inline void SetMaterialID(MaterialID ID) { m_MaterialID = ID; }
+	inline bool HasAttribute(EVertexAttributes Attribute) const { return (VertexAttributes & Attribute) == Attribute; }
+	inline void SetMaterialID(MaterialID ID) { MaterialID = ID; }
 
-	uint32_t m_NumVertex = 0u;
-	uint32_t m_NumIndex = 0u;
-	uint32_t m_NumPrimitive = 0u;
-	MaterialID m_MaterialID = ~0u;
+	uint32_t NumVertex = 0u;
+	uint32_t NumIndex = 0u;
+	uint32_t NumPrimitive = 0u;
+	MaterialID MaterialID = ~0u;
 
-	EVertexAttributes m_VertexAttributes = EVertexAttributes::Position;
-	ERHIIndexFormat m_IndexFormat = ERHIIndexFormat::UInt16;
-	ERHIPrimitiveTopology m_PrimitiveTopology = ERHIPrimitiveTopology::TriangleList;
+	EVertexAttributes VertexAttributes = EVertexAttributes::Position;
+	ERHIIndexFormat IndexFormat = ERHIIndexFormat::UInt16;
+	ERHIPrimitiveTopology PrimitiveTopology = ERHIPrimitiveTopology::TriangleList;
 };
 
 struct MeshData : public MeshProperty
@@ -189,7 +189,7 @@ struct MeshData : public MeshProperty
 class PrimitiveBuffers
 {
 public:
-	inline const RHIBuffer* GetIndexBuffer() const { return m_IndexBuffer.get(); }
+	inline const RHIBuffer* GetIndexBuffer() const { return IndexBuffer.get(); }
 	inline const RHIBuffer* GetPositionBuffer() const { return GetVertexBuffer(EVertexAttributes::Position); }
 	inline const RHIBuffer* GetNormalBuffer() const { return GetVertexBuffer(EVertexAttributes::Normal); }
 	inline const RHIBuffer* GetTangentBuffer() const { return GetVertexBuffer(EVertexAttributes::Tangent); }
@@ -202,14 +202,20 @@ private:
 
 	virtual void CreateRHI(const MeshData& Data, class RHIDevice& Device);
 
-	Array<RHIBufferPtr, EVertexAttributes> m_VertexBuffers;
-	RHIBufferPtr m_IndexBuffer;
+	Array<RHIBufferPtr, EVertexAttributes> VertexBuffers;
+	RHIBufferPtr IndexBuffer;
 };
 
 class StaticMesh : public MeshProperty, public PrimitiveBuffers
 {
 public:
 	StaticMesh(const MeshProperty& Properties);
+
+	explicit StaticMesh(const MeshData& Data);
+
+	inline const MeshData* GetMeshData() const { return MeshDataPtr.get(); }
+private:
+	std::shared_ptr<MeshData> MeshDataPtr;
 };
 
 class SkinnedMeshBuffers : public PrimitiveBuffers

@@ -18,11 +18,11 @@ public:
 	~D3D12Swapchain();
 protected:
 private:
-	uint32_t m_CurImageIndex = 0u;
-	DXGI_FORMAT m_ColorFormat = DXGI_FORMAT::DXGI_FORMAT_UNKNOWN;
+	uint32_t CurImageIndex = 0u;
+	DXGI_FORMAT ColorFormat = DXGI_FORMAT::DXGI_FORMAT_UNKNOWN;
 
-	DxgiSwapChain1 m_Swapchain1;
-	DxgiSwapChain2 m_Swapchain2;
-	DxgiSwapChain3 m_Swapchain3;
-	DxgiSwapChain4 m_Swapchain4;
+	DxgiSwapChain1 Swapchain1;
+	DxgiSwapChain2 Swapchain2;
+	DxgiSwapChain3 Swapchain3;
+	DxgiSwapChain4 Swapchain4;
 };

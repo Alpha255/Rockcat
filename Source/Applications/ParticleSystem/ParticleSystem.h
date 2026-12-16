@@ -23,12 +23,12 @@ public:
 	inline void SetType(eParticleType type)
 	{
 		assert(type < eTypeCount);
-		m_Type = type;
+		Type = type;
 	}
 
 	inline void EnableWireframe(bool bWireFrame)
 	{
-		m_bWireframe = bWireFrame;
+		bWireframe = bWireFrame;
 	}
 protected:
 private:
@@ -81,10 +81,10 @@ private:
 		
 		Ref<ID3D11DepthStencilState> DisableDepth;
 		Ref<ID3D11DepthStencilState> NoDepthWrites;
-	}m_Res;
+	}Res;
 
-	eParticleType m_Type = eFire;
+	eParticleType Type = eFire;
 
-	bool m_bInited = false;
-	bool m_bWireframe = false;
+	bool bInited = false;
+	bool bWireframe = false;
 };

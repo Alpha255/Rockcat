@@ -10,17 +10,17 @@ public:
 	Sphere() = default;
 
 	Sphere(const Vector3& Center, float Radius)
-		: m_Center(Center)
-		, m_Radius(Radius)
+		: Center(Center)
+		, Radius(Radius)
 	{
 	}
 
-	const Vector3& GetCenter() const { return m_Center; }
-	float GetRadius() const { return m_Radius; }
+	const Vector3& GetCenter() const { return Center; }
+	float GetRadius() const { return Radius; }
 protected:
 private:
-	Vector3 m_Center;
-	float m_Radius;
+	Vector3 Center;
+	float Radius;
 };
 
 NAMESPACE_END(Math)

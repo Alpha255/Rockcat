@@ -91,5 +91,5 @@ D3D12Sampler::D3D12Sampler(const D3D12Device& Device, const RHISamplerDesc& Desc
 		.MaxLOD = Desc.MaxLOD
 	};
 
-	Device->CreateSampler(&CreateDesc, m_Descriptor);
+	Device->CreateSampler(&CreateDesc, Descriptor);
 }

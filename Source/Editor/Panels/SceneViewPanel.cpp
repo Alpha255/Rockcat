@@ -118,12 +118,12 @@ SceneViewPanel::SceneViewPanel(std::shared_ptr<RHISceneViewport> ViewportRendere
 		ImGuiWindowFlags_NoCollapse | 
 		ImGuiWindowFlags_NoScrollbar | 
 		ImGuiWindowFlags_NoScrollWithMouse)
-	, m_ViewportRenderer(std::move(ViewportRenderer))
+	, ViewportRenderer(std::move(ViewportRenderer))
 {
 	RefreshModelList();
-	if (m_ViewportRenderer && m_ModelIndex >= 0 && static_cast<size_t>(m_ModelIndex) < m_Models.size())
+	if (this->ViewportRenderer && ModelIndex >= 0 && static_cast<size_t>(ModelIndex) < Models.size())
 	{
-		m_ViewportRenderer->RequestModel(m_Models[m_ModelIndex].Path);
+		this->ViewportRenderer->RequestModel(Models[ModelIndex].Path);
 	}
 }
 
@@ -139,24 +139,24 @@ void SceneViewPanel::DrawToolBar()
 	ImGui::Indent();
 	IMGUI_SCOPED_COLOR(ImGuiCol_Button, Math::Color::Black);
 
-	DrawToolBarButton(ICON_OBJ_MODE_SELECT, "Select", m_GizmoMode == ImGuiGizmo::EMode::Selection, true, [this]()
+	DrawToolBarButton(ICON_OBJ_MODE_SELECT, "Select", GizmoMode == ImGuiGizmo::EMode::Selection, true, [this]()
 		{
-			m_GizmoMode = ImGuiGizmo::EMode::Selection;
+			GizmoMode = ImGuiGizmo::EMode::Selection;
 		}
 	);
-	DrawToolBarButton(ICON_OBJ_MODE_TRANS, "Translate", m_GizmoMode == ImGuiGizmo::EMode::Translation, false, [this]()
+	DrawToolBarButton(ICON_OBJ_MODE_TRANS, "Translate", GizmoMode == ImGuiGizmo::EMode::Translation, false, [this]()
 		{
-			m_GizmoMode = ImGuiGizmo::EMode::Translation;
+			GizmoMode = ImGuiGizmo::EMode::Translation;
 		}
 	);
-	DrawToolBarButton(ICON_OBJ_MODE_ROTATE, "Rotate", m_GizmoMode == ImGuiGizmo::EMode::Rotatation, false, [this]()
+	DrawToolBarButton(ICON_OBJ_MODE_ROTATE, "Rotate", GizmoMode == ImGuiGizmo::EMode::Rotatation, false, [this]()
 		{
-			m_GizmoMode = ImGuiGizmo::EMode::Rotatation;
+			GizmoMode = ImGuiGizmo::EMode::Rotatation;
 		}
 	);
-	DrawToolBarButton(ICON_OBJ_MODE_SCALE, "Scale", m_GizmoMode == ImGuiGizmo::EMode::Scaling, true, [this]()
+	DrawToolBarButton(ICON_OBJ_MODE_SCALE, "Scale", GizmoMode == ImGuiGizmo::EMode::Scaling, true, [this]()
 		{
-			m_GizmoMode = ImGuiGizmo::EMode::Scaling;
+			GizmoMode = ImGuiGizmo::EMode::Scaling;
 		}
 	);
 
@@ -200,29 +200,29 @@ void SceneViewPanel::DrawToolBarButton(const char* const Label, const char* cons
 
 void SceneViewPanel::DrawModelSelector()
 {
-	if (m_Models.empty())
+	if (Models.empty())
 	{
 		return;
 	}
 
-	if (m_ModelIndex < 0 || static_cast<size_t>(m_ModelIndex) >= m_Models.size())
+	if (ModelIndex < 0 || static_cast<size_t>(ModelIndex) >= Models.size())
 	{
-		m_ModelIndex = 0;
+		ModelIndex = 0;
 	}
 
 	ImGui::SameLine();
 	ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12.0f);
-	if (ImGui::BeginCombo("##SceneModel", m_Models[static_cast<size_t>(m_ModelIndex)].Name.c_str()))
+	if (ImGui::BeginCombo("##SceneModel", Models[static_cast<size_t>(ModelIndex)].Name.c_str()))
 	{
-		for (int32_t Index = 0; Index < static_cast<int32_t>(m_Models.size()); ++Index)
+		for (int32_t Index = 0; Index < static_cast<int32_t>(Models.size()); ++Index)
 		{
-			const bool IsSelected = Index == m_ModelIndex;
-			if (ImGui::Selectable(m_Models[static_cast<size_t>(Index)].Name.c_str(), IsSelected))
+			const bool IsSelected = Index == ModelIndex;
+			if (ImGui::Selectable(Models[static_cast<size_t>(Index)].Name.c_str(), IsSelected))
 			{
-				m_ModelIndex = Index;
-				if (m_ViewportRenderer)
+				ModelIndex = Index;
+				if (ViewportRenderer)
 				{
-					m_ViewportRenderer->RequestModel(m_Models[static_cast<size_t>(Index)].Path);
+					ViewportRenderer->RequestModel(Models[static_cast<size_t>(Index)].Path);
 				}
 			}
 
@@ -245,15 +245,15 @@ void SceneViewPanel::DrawViewport()
 		return;
 	}
 
-	if (m_ViewportRenderer)
+	if (ViewportRenderer)
 	{
-		m_ViewportRenderer->SetViewportSize(
+		ViewportRenderer->SetViewportSize(
 			static_cast<uint32_t>(std::max(1.0f, std::ceil(ViewportSize.x))),
 			static_cast<uint32_t>(std::max(1.0f, std::ceil(ViewportSize.y))));
 
-		if (m_ViewportRenderer->HasRenderTarget())
+		if (ViewportRenderer->HasRenderTarget())
 		{
-			const ImTextureRef TextureRef(static_cast<ImTextureID>(m_ViewportRenderer->GetImGuiTextureId()));
+			const ImTextureRef TextureRef(static_cast<ImTextureID>(ViewportRenderer->GetImGuiTextureId()));
 			ImGui::Image(TextureRef, ViewportSize, ImVec2(0.0f, 0.0f), ImVec2(1.0f, 1.0f));
 		}
 		else
@@ -272,7 +272,7 @@ void SceneViewPanel::DrawViewport()
 			const float Wheel = ImGui::GetIO().MouseWheel;
 			if (Wheel != 0.0f)
 			{
-				m_ViewportRenderer->Zoom(Wheel);
+				ViewportRenderer->Zoom(Wheel);
 			}
 		}
 
@@ -281,7 +281,7 @@ void SceneViewPanel::DrawViewport()
 			const ImVec2 Delta = ImGui::GetIO().MouseDelta;
 			if (Delta.x != 0.0f || Delta.y != 0.0f)
 			{
-				m_ViewportRenderer->Orbit(Delta.x, Delta.y);
+				ViewportRenderer->Orbit(Delta.x, Delta.y);
 			}
 		}
 	}
@@ -296,8 +296,8 @@ void SceneViewPanel::DrawViewport()
 
 void SceneViewPanel::RefreshModelList()
 {
-	m_Models.clear();
-	m_ModelIndex = -1;
+	Models.clear();
+	ModelIndex = -1;
 
 	const std::filesystem::path& RootDirectory = Paths::GltfSampleModelPath();
 	std::error_code Error;
@@ -319,30 +319,30 @@ void SceneViewPanel::RefreshModelList()
 			continue;
 		}
 
-		m_Models.push_back(ModelEntry{PathToUtf8(Entry.path().filename()), ModelFile});
+		Models.push_back(ModelEntry{PathToUtf8(Entry.path().filename()), ModelFile});
 	}
 
-	std::sort(m_Models.begin(), m_Models.end(), [](const ModelEntry& Left, const ModelEntry& Right)
+	std::sort(Models.begin(), Models.end(), [](const ModelEntry& Left, const ModelEntry& Right)
 	{
 		return Left.Name < Right.Name;
 	});
 
-	if (m_Models.empty())
+	if (Models.empty())
 	{
 		return;
 	}
 
-	auto DefaultIt = std::find_if(m_Models.begin(), m_Models.end(), [](const ModelEntry& Entry)
+	auto DefaultIt = std::find_if(Models.begin(), Models.end(), [](const ModelEntry& Entry)
 	{
 		return Entry.Name == "DamagedHelmet";
 	});
-	if (DefaultIt == m_Models.end())
+	if (DefaultIt == Models.end())
 	{
-		DefaultIt = std::find_if(m_Models.begin(), m_Models.end(), [](const ModelEntry& Entry)
+		DefaultIt = std::find_if(Models.begin(), Models.end(), [](const ModelEntry& Entry)
 		{
 			return Entry.Name == "BoxTextured";
 		});
 	}
 
-	m_ModelIndex = static_cast<int32_t>(DefaultIt != m_Models.end() ? std::distance(m_Models.begin(), DefaultIt) : 0);
+	ModelIndex = static_cast<int32_t>(DefaultIt != Models.end() ? std::distance(Models.begin(), DefaultIt) : 0);
 }

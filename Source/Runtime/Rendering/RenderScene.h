@@ -7,8 +7,8 @@ class RenderScene
 public:
 	RenderScene(const class Scene& InScene);
 
-	const class Scene& GetScene() const { return m_Scene; }
+	const class Scene& GetScene() const { return SceneRef; }
 private:
 
-	const class Scene& m_Scene;
+	const class Scene& SceneRef;
 };

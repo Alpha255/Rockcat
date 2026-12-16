@@ -4,13 +4,13 @@
 #include "Engine.h"
 
 Object2D::Object2D(eType type, uint32_t width, uint32_t height, uint32_t left, uint32_t top)
-	: m_Type(type)
-	, m_ObjectWidth(width)
-	, m_ObjectHeight(height)
+	: Type(type)
+	, ObjectWidth(width)
+	, ObjectHeight(height)
 {
-	m_Image = Engine::Instance().GetImage(type);
-	assert(m_Image);
+	ImagePtr = Engine::Instance().GetImage(type);
+	assert(ImagePtr);
 
-	m_Area.Left = left;
-	m_Area.Top = top;
+	AreaData.Left = left;
+	AreaData.Top = top;
 }

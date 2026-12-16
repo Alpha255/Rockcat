@@ -25,7 +25,7 @@ VulkanCommandPool::VulkanCommandPool(const VulkanDevice& Device, uint32_t QueueF
 	CreateInfo.setQueueFamilyIndex(QueueFamilyIndex)
 		.setFlags(vk::CommandPoolCreateFlags());
 
-	VERIFY_VK(GetNativeDevice().createCommandPool(&CreateInfo, VK_ALLOCATION_CALLBACKS, &m_Native));
+	VERIFY_VK(GetNativeDevice().createCommandPool(&CreateInfo, VK_ALLOCATION_CALLBACKS, &Native));
 }
 
 std::shared_ptr<VulkanCommandBuffer> VulkanCommandPool::AllocateCommandBuffer(ERHICommandBufferLevel Level)

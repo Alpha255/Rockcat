@@ -11,8 +11,8 @@
 VulkanCommandBuffer::VulkanCommandBuffer(const VulkanDevice& Device, VulkanCommandPool& Pool, ERHICommandBufferLevel Level)
 	: VkDeviceResource(Device)
 	, RHICommandBuffer(Level)
-	, m_Pool(Pool)
-	, m_Fence(Device, false)
+	, Pool(Pool)
+	, Fence(Device, false)
 {
 	/**************************************************************************************************************************************************
 	Each command buffer is always in one of the following states:
@@ -78,7 +78,7 @@ void VulkanCommandBuffer::End()
 {
 	assert(IsRecording());
 
-	//if (m_InsideRenderPass)
+	//if (InsideRenderPass)
 	//{
 	//	EndRenderPass();
 	//}
@@ -90,7 +90,7 @@ void VulkanCommandBuffer::End()
 
 //void VulkanCommandBuffer::BeginRenderPass(IFrameBuffer* FrameBuffer)
 //{
-//	assert(m_State == EStatus::Recording && FrameBuffer && !m_InsideRenderPass);
+//	assert(State == EStatus::Recording && FrameBuffer && !InsideRenderPass);
 //
 //	auto VkFrameBuffer = static_cast<VulkanFramebuffer*>(FrameBuffer);
 //	assert(VkFrameBuffer);
@@ -111,7 +111,7 @@ void VulkanCommandBuffer::End()
 //	};
 //
 //#if VK_KHR_create_renderpass2
-//	if (m_Device->EnabledExtensions().RenderPass2)
+//	if (Device->EnabledExtensions().RenderPass2)
 //	{
 //		VkSubpassBeginInfo SubpassInfo
 //		{
@@ -119,24 +119,24 @@ void VulkanCommandBuffer::End()
 //			nullptr,
 //			VK_SUBPASS_CONTENTS_INLINE
 //		};
-//		vkCmdBeginRenderPass2(m_Handle, &BeginInfo, &SubpassInfo);
+//		vkCmdBeginRenderPass2(Handle, &BeginInfo, &SubpassInfo);
 //	}
 //	else
 //#endif
 //	{
-//		vkCmdBeginRenderPass(m_Handle, &BeginInfo, Level() == ECommandBufferLevel::Primary ? VK_SUBPASS_CONTENTS_INLINE : VK_SUBPASS_CONTENTS_SECONDARY_COMMAND_BUFFERS);
+//		vkCmdBeginRenderPass(Handle, &BeginInfo, Level() == ECommandBufferLevel::Primary ? VK_SUBPASS_CONTENTS_INLINE : VK_SUBPASS_CONTENTS_SECONDARY_COMMAND_BUFFERS);
 //	}
 //
-//	m_InsideRenderPass = true;
+//	InsideRenderPass = true;
 //}
 //
 //void VulkanCommandBuffer::EndRenderPass()
 //{
-//	assert(m_State == EStatus::Recording && m_InsideRenderPass);
+//	assert(State == EStatus::Recording && InsideRenderPass);
 //
-//	vkCmdEndRenderPass(m_Handle);
+//	vkCmdEndRenderPass(Handle);
 //
-//	m_InsideRenderPass = false;
+//	InsideRenderPass = false;
 //}
 
 void VulkanCommandBuffer::Reset()
@@ -345,10 +345,10 @@ void VulkanCommandBuffer::SetScissorRects(const RHIScissorRect* ScissorRects, ui
 
 void VulkanCommandBuffer::RefreshStatus()
 {
-	if (IsSubmitted() && m_Fence.IsSignaled())
+	if (IsSubmitted() && Fence.IsSignaled())
 	{
-		m_Fence.Reset();
-		m_FenceSignaledCounter.fetch_add(1u, std::memory_order_relaxed);
+		Fence.Reset();
+		FenceSignaledCounter.fetch_add(1u, std::memory_order_relaxed);
 		SetStatus(EStatus::NeedReset);
 	}
 }
@@ -359,11 +359,11 @@ void VulkanCommandBuffer::PushConstants(ERHIShaderStage Stage, const RHIBuffer* 
 
 	//(void)ConstantsBuffer;
 
-	//assert(m_State == EStatus::Recording && Data && Size && Size <= m_Device->PhysicalLimits().maxPushConstantsSize && m_CurGfxPipeline);
+	//assert(State == EStatus::Recording && Data && Size && Size <= Device->PhysicalLimits().maxPushConstantsSize && CurGfxPipeline);
 
 	//vkCmdPushConstants(
-	//	m_Handle, 
-	//	m_CurGfxPipeline->Descriptor().PipelineLayout,
+	//	Handle, 
+	//	CurGfxPipeline->Descriptor().PipelineLayout,
 	//	VkType::ShaderStage(Stage) | VK_SHADER_STAGE_VERTEX_BIT,
 	//	static_cast<uint32_t>(Offset), 
 	//	static_cast<uint32_t>(Size), 
@@ -379,11 +379,11 @@ void VulkanCommandBuffer::SetGraphicsPipeline(const RHIGraphicsPipeline* Graphic
 
 //	assert(VkPipeline);
 //
-//	if (m_CurGfxPipeline != VkPipeline)
+//	if (CurGfxPipeline != VkPipeline)
 //	{
-//		m_CurGfxPipeline = VkPipeline;
+//		CurGfxPipeline = VkPipeline;
 //#if true
-//		if (m_InsideRenderPass)
+//		if (InsideRenderPass)
 //		{
 //			EndRenderPass();
 //		}
@@ -397,10 +397,10 @@ void VulkanCommandBuffer::SetGraphicsPipeline(const RHIGraphicsPipeline* Graphic
 //
 //	BeginRenderPass(VkState->FrameBuffer);
 //
-//	vkCmdBindPipeline(m_Handle, VK_PIPELINE_BIND_POINT_GRAPHICS, VkPipeline->Get());
+//	vkCmdBindPipeline(Handle, VK_PIPELINE_BIND_POINT_GRAPHICS, VkPipeline->Get());
 //
 //	vkCmdBindDescriptorSets(
-//		m_Handle,
+//		Handle,
 //		VK_PIPELINE_BIND_POINT_GRAPHICS,
 //		VkPipeline->Descriptor().PipelineLayout,
 //		0u,
@@ -412,7 +412,7 @@ void VulkanCommandBuffer::SetGraphicsPipeline(const RHIGraphicsPipeline* Graphic
 //	if (VkState->IsDirty<PipelinEStatus::EDirtyFlags::Resources>())
 //	{
 //		vkUpdateDescriptorSets(
-//			m_Device->Get(),
+//			Device->Get(),
 //			static_cast<uint32_t>(VkState->WriteDescriptorSets().size()),
 //			VkState->WriteDescriptorSets().data(),
 //			0u,
@@ -425,7 +425,7 @@ void VulkanCommandBuffer::SetGraphicsPipeline(const RHIGraphicsPipeline* Graphic
 //		{
 //			VkBuffer Buffers[]{ static_cast<VulkanBuffer*>(VkState->VertexBuffer)->Get() };
 //			VkDeviceSize Offsets[]{ 0u };
-//			vkCmdBindVertexBuffers(m_Handle, 0u, 1u, Buffers, Offsets);
+//			vkCmdBindVertexBuffers(Handle, 0u, 1u, Buffers, Offsets);
 //		}
 //	}
 //
@@ -434,7 +434,7 @@ void VulkanCommandBuffer::SetGraphicsPipeline(const RHIGraphicsPipeline* Graphic
 //		if (VkState->IndexBuffer.first)
 //		{
 //			vkCmdBindIndexBuffer(
-//				m_Handle,
+//				Handle,
 //				static_cast<VulkanBuffer*>(VkState->IndexBuffer.first)->Get(),
 //				0u,
 //				VkState->IndexBuffer.second == EIndexFormat::UInt32 ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16);
@@ -448,14 +448,14 @@ void VulkanCommandBuffer::SetGraphicsPipeline(const RHIGraphicsPipeline* Graphic
 //			VkViewport
 //			{
 //				VkState->Viewport.LeftTop.x,
-//				m_Device->EnabledExtensions().Maintenance1 ? VkState->Viewport.Extent.y : VkState->Viewport.LeftTop.y,
+//				Device->EnabledExtensions().Maintenance1 ? VkState->Viewport.Extent.y : VkState->Viewport.LeftTop.y,
 //				VkState->Viewport.Extent.x,
-//				m_Device->EnabledExtensions().Maintenance1 ? -VkState->Viewport.Extent.y : VkState->Viewport.Extent.y,
+//				Device->EnabledExtensions().Maintenance1 ? -VkState->Viewport.Extent.y : VkState->Viewport.Extent.y,
 //				VkState->Viewport.Z.x,
 //				VkState->Viewport.Z.y
 //			}
 //		};
-//		vkCmdSetViewport(m_Handle, 0u, 1u, Viewports.data());
+//		vkCmdSetViewport(Handle, 0u, 1u, Viewports.data());
 //	}
 //
 //	/// if (VkState->IsDirty<PipelinEStatus::EDirtyFlags::ScissorRect>())
@@ -476,7 +476,7 @@ void VulkanCommandBuffer::SetGraphicsPipeline(const RHIGraphicsPipeline* Graphic
 //				}
 //			}
 //		};
-//		vkCmdSetScissor(m_Handle, 0u, 1u, ScissorRects.data());
+//		vkCmdSetScissor(Handle, 0u, 1u, ScissorRects.data());
 //	}
 //
 //	if (VkState->IsDirty<PipelinEStatus::EDirtyFlags::PolygonMode>())
@@ -535,19 +535,19 @@ void VulkanCommandBuffer::ClearDepthStencilTexture(const RHITexture* Texture, bo
 {
 	assert(!IsInsideRenderPass() && Texture);
 //#if true
-//	if (m_InsideRenderPass)
+//	if (InsideRenderPass)
 //	{
 //		EndRenderPass();
 //	}
 //#endif
 //
-//	assert(DstImage && !m_InsideRenderPass);
+//	assert(DstImage && !InsideRenderPass);
 //
 //	if (ClearDepth || ClearStencil)
 //	{
 //		auto VkImage = static_cast<VulkanImage*>(DstImage);
 //
-//		m_Tracker.Images.insert(VkImage);
+//		Tracker.Images.insert(VkImage);
 //
 //		VkImageAspectFlags AspectFlags = 0u;
 //		if (ClearDepth)
@@ -567,16 +567,16 @@ void VulkanCommandBuffer::ClearDepthStencilTexture(const RHITexture* Texture, bo
 //			0u,
 //			VK_REMAINING_ARRAY_LAYERS
 //		};
-//		m_Barrier->TransitionResourcEStatus(VkImage, VkImage->CurrentState, EResourcEStatus::TransferDst, SubresourceRange);
+//		Barrier->TransitionResourcEStatus(VkImage, VkImage->CurrentState, EResourcEStatus::TransferDst, SubresourceRange);
 //
 //		VkClearDepthStencilValue ClearDepthStencilValue
 //		{
 //			Depth,
 //			Stencil
 //		};
-//		vkCmdClearDepthStencilImage(m_Handle, VkImage->Get(), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &ClearDepthStencilValue, 1u, &SubresourceRange);
+//		vkCmdClearDepthStencilImage(Handle, VkImage->Get(), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &ClearDepthStencilValue, 1u, &SubresourceRange);
 //
-//		m_Barrier->TransitionResourcEStatus(VkImage, EResourcEStatus::TransferDst, VkImage->RequiredState, SubresourceRange);
+//		Barrier->TransitionResourcEStatus(VkImage, EResourcEStatus::TransferDst, VkImage->RequiredState, SubresourceRange);
 //	}
 }
 
@@ -686,11 +686,11 @@ void VulkanCommandBuffer::WriteTexture(const RHITexture* Texture, const RHIBuffe
 //void VulkanCommandBuffer::SetPolygonMode(EPolygonMode Mode)
 //{
 //#if VK_EXT_extended_dynamic_state
-//	if (m_Device->EnabledExtensions().ExtendedDynamicState)
+//	if (Device->EnabledExtensions().ExtendedDynamicState)
 //	{
-//		assert(m_State == EStatus::Recording);
+//		assert(State == EStatus::Recording);
 //
-//		vkCmdSetCullModeEXT(m_Handle, VkType::PolygonMode(Mode));
+//		vkCmdSetCullModeEXT(Handle, VkType::PolygonMode(Mode));
 //	}
 //	else
 //	{
@@ -729,7 +729,7 @@ void VulkanCommandBuffer::WriteTexture(const RHITexture* Texture, const RHIBuffe
 //	If vkCmdExecuteCommands is not being called within a render pass instance, each element of pCommandBuffers must not have been recorded with the VK_COMMAND_BUFFER_USAGE_RENDER_PASS_CONTINUE_BIT
 //	*************************************************************************************************************************/
 //
-//	assert(Level() == ECommandBufferLevel::Primary && Commands.size() > 0u && m_State == EStatus::Recording);
+//	assert(Level() == ECommandBufferLevel::Primary && Commands.size() > 0u && State == EStatus::Recording);
 //
 //	std::vector<VkCommandBuffer> VkCommands;
 //
@@ -738,7 +738,7 @@ void VulkanCommandBuffer::WriteTexture(const RHITexture* Texture, const RHIBuffe
 //		return Command->Get();
 //		});
 //
-//	vkCmdExecuteCommands(m_Handle, static_cast<uint32_t>(VkCommands.size()), VkCommands.data());
+//	vkCmdExecuteCommands(Handle, static_cast<uint32_t>(VkCommands.size()), VkCommands.data());
 //}
 
 //void VulkanCommandBuffer::EnsurePipelineResourcEStatuss(VulkanGraphicsPipelinEStatus* State)
@@ -750,11 +750,11 @@ void VulkanCommandBuffer::WriteTexture(const RHITexture* Texture, const RHIBuffe
 //		auto VkImage = static_cast<VulkanImage*>(Image.get());
 //		VkImage->RequiredState = EResourcEStatus::RenderTarget;
 //
-//		m_Tracker.Images.insert(VkImage);
+//		Tracker.Images.insert(VkImage);
 //
 //		if (VkImage->PermanentState != EResourcEStatus::Unknown)
 //		{
-//			m_Tracker.PermanentImages.insert(VkImage);
+//			Tracker.PermanentImages.insert(VkImage);
 //		}
 //	}
 //
@@ -763,7 +763,7 @@ void VulkanCommandBuffer::WriteTexture(const RHITexture* Texture, const RHIBuffe
 //		auto VkImage = static_cast<VulkanImage*>(State->FrameBuffer->Description().DepthStencilAttachment.get());
 //		VkImage->RequiredState = EResourcEStatus::DepthWrite;
 //
-//		m_Tracker.Images.insert(VkImage);
+//		Tracker.Images.insert(VkImage);
 //	}
 //
 //	for (auto& Resource : State->ResourcesNeedTransitionState)
@@ -771,17 +771,17 @@ void VulkanCommandBuffer::WriteTexture(const RHITexture* Texture, const RHIBuffe
 //		if (Resource.Buffer)
 //		{
 //			Resource.Buffer->RequiredState = EResourcEStatus::UniformBuffer;
-//			m_Tracker.Buffers.insert(Resource.Buffer);
+//			Tracker.Buffers.insert(Resource.Buffer);
 //		}
 //
 //		if (Resource.Image)
 //		{
 //			Resource.Image->RequiredState = EResourcEStatus::ShaderResource;
-//			m_Tracker.Images.insert(Resource.Image);
+//			Tracker.Images.insert(Resource.Image);
 //		}
 //	}
 //
-//	m_Tracker.EnsureCorrectStates(m_Barrier.get());
+//	Tracker.EnsureCorrectStates(Barrier.get());
 //}
 //
 //void VulkanCommandBuffer::VkResourcEStatusTracker::EnsureCorrectStates(VulkanPipelineBarrier* Barrier)

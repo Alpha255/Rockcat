@@ -9,9 +9,9 @@ public:
 	/// moves it into the submitted state. Backends only implement SubmitCommandBuffer().
 	void SubmitGraphicsCommandBuffer()
 	{
-		std::lock_guard Locker(m_PrimaryCommandBufferList.Lock);
+		std::lock_guard Locker(PrimaryCommandBufferList.Lock);
 
-		auto CommandBuffer = m_PrimaryCommandBufferList.Graphics;
+		auto CommandBuffer = PrimaryCommandBufferList.Graphics;
 		if (CommandBuffer && CommandBuffer->IsRecording())
 		{
 			CommandBuffer->End();
@@ -26,7 +26,7 @@ public:
 			/// Drop the cached handle: it no longer records anything. The next frame has to go
 			/// through GetCommandBuffer() again so the buffer is recycled (reset + re-begun).
 			/// Recording into a submitted command buffer is invalid.
-			m_PrimaryCommandBufferList.Graphics = nullptr;
+			PrimaryCommandBufferList.Graphics = nullptr;
 		}
 	}
 
@@ -34,7 +34,7 @@ public:
 
 	RHICommandBuffer* GetGraphicsCommandBuffer(ERHICommandBufferLevel Level = ERHICommandBufferLevel::Primary)
 	{
-		auto& CommandBufferList = Level == ERHICommandBufferLevel::Primary ? m_PrimaryCommandBufferList : m_SecondaryCommandBufferList;
+		auto& CommandBufferList = Level == ERHICommandBufferLevel::Primary ? PrimaryCommandBufferList : SecondaryCommandBufferList;
 
 		if (!CommandBufferList.Graphics)
 		{
@@ -45,7 +45,7 @@ public:
 
 	RHICommandBuffer* GetUploadCommandBuffer(ERHICommandBufferLevel Level = ERHICommandBufferLevel::Primary)
 	{
-		auto& CommandBufferList = Level == ERHICommandBufferLevel::Primary ? m_PrimaryCommandBufferList : m_SecondaryCommandBufferList;
+		auto& CommandBufferList = Level == ERHICommandBufferLevel::Primary ? PrimaryCommandBufferList : SecondaryCommandBufferList;
 
 		if (!CommandBufferList.Upload)
 		{
@@ -56,7 +56,7 @@ public:
 
 	RHICommandBuffer* GetUploadCommandBufferAsync(ERHICommandBufferLevel Level = ERHICommandBufferLevel::Primary)
 	{
-		auto& CommandBufferList = Level == ERHICommandBufferLevel::Primary ? m_PrimaryCommandBufferList : m_SecondaryCommandBufferList;
+		auto& CommandBufferList = Level == ERHICommandBufferLevel::Primary ? PrimaryCommandBufferList : SecondaryCommandBufferList;
 
 		std::lock_guard Locker(CommandBufferList.Lock);
 
@@ -106,7 +106,7 @@ protected:
 
 	RHICommandBuffer* GetCommandBuffer(ERHICommandBufferLevel Level)
 	{
-		auto& CommandBufferList = Level == ERHICommandBufferLevel::Primary ? m_PrimaryCommandBufferList : m_SecondaryCommandBufferList;
+		auto& CommandBufferList = Level == ERHICommandBufferLevel::Primary ? PrimaryCommandBufferList : SecondaryCommandBufferList;
 
 		std::lock_guard Locker(CommandBufferList.Lock);
 
@@ -146,6 +146,6 @@ protected:
 		RHICommandBuffer* Upload = nullptr;
 	};
 
-	RHICommandBufferList m_PrimaryCommandBufferList;
-	RHICommandBufferList m_SecondaryCommandBufferList;
+	RHICommandBufferList PrimaryCommandBufferList;
+	RHICommandBufferList SecondaryCommandBufferList;
 };

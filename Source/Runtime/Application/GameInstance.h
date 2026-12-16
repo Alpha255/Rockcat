@@ -4,11 +4,11 @@ class GameInstance
 {
 public:
 	GameInstance(const char* Name)
-		: m_Name(Name)
+		: InstanceName(Name)
 	{
 	}
 
-	inline std::string_view GetName() const { return m_Name; }
+	inline std::string_view GetName() const { return InstanceName; }
 
 	virtual void OnBeginPlay() {}
 
@@ -18,5 +18,5 @@ public:
 
 	void OnAttachToViewport(class Viewport& Viewport);
 private:
-	std::string_view m_Name;
+	std::string_view InstanceName;
 };

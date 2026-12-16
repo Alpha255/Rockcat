@@ -54,7 +54,7 @@ VulkanDescriptorSetLayout::VulkanDescriptorSetLayout(const VulkanDevice& Device,
 	vk::DescriptorSetLayoutCreateInfo CreateInfo;
 	CreateInfo.setBindings(Bindings);
 
-	VERIFY_VK(GetNativeDevice().createDescriptorSetLayout(&CreateInfo, VK_ALLOCATION_CALLBACKS, &m_Native));
+	VERIFY_VK(GetNativeDevice().createDescriptorSetLayout(&CreateInfo, VK_ALLOCATION_CALLBACKS, &Native));
 }
 
 VulkanPipelineLayout::VulkanPipelineLayout(const VulkanDevice& Device, const vk::DescriptorSetLayout& DescriptorSetLayout)
@@ -64,7 +64,7 @@ VulkanPipelineLayout::VulkanPipelineLayout(const VulkanDevice& Device, const vk:
 	CreateInfo.setSetLayoutCount(1u)
 		.setPSetLayouts(&DescriptorSetLayout); // TODO: PushConstants
 	
-	VERIFY_VK(GetNativeDevice().createPipelineLayout(&CreateInfo, VK_ALLOCATION_CALLBACKS, &m_Native));
+	VERIFY_VK(GetNativeDevice().createPipelineLayout(&CreateInfo, VK_ALLOCATION_CALLBACKS, &Native));
 }
 
 VulkanDescriptorPool::VulkanDescriptorPool(const VulkanDevice& Device)
@@ -113,7 +113,7 @@ VulkanDescriptorPool::VulkanDescriptorPool(const VulkanDevice& Device)
 	CreateInfo.setPoolSizes(DescriptorPoolSizes)
 		.setMaxSets(DevelopSettings.DescriptorLimits.MaxDescriptorSetsPerPool);
 	
-	VERIFY_VK(GetNativeDevice().createDescriptorPool(&CreateInfo, VK_ALLOCATION_CALLBACKS, &m_Native));
+	VERIFY_VK(GetNativeDevice().createDescriptorPool(&CreateInfo, VK_ALLOCATION_CALLBACKS, &Native));
 }
 
 void VulkanDescriptorPool::Reset()
@@ -122,8 +122,8 @@ void VulkanDescriptorPool::Reset()
 	/// flags is reserved for future use
 	/// Resetting a descriptor pool recycles all of the resources from all of the descriptor sets allocated from the descriptor pool back to the descriptor pool, 
 	/// and the descriptor sets are implicitly freed.
-	assert(m_Native);
-	GetNativeDevice().resetDescriptorPool(m_Native);
+	assert(Native);
+	GetNativeDevice().resetDescriptorPool(Native);
 }
 
 vk::DescriptorSet VulkanDescriptorPool::Allocate(vk::DescriptorSetLayout DescriptorSetLayout)
@@ -131,25 +131,25 @@ vk::DescriptorSet VulkanDescriptorPool::Allocate(vk::DescriptorSetLayout Descrip
 	assert(!IsFull() && DescriptorSetLayout);
 
 	vk::DescriptorSetAllocateInfo AllocInfo;
-	AllocInfo.setDescriptorPool(m_Native)
+	AllocInfo.setDescriptorPool(Native)
 		.setPSetLayouts(&DescriptorSetLayout)
 		.setDescriptorSetCount(1u);
 
 	vk::DescriptorSet DescriptorSet;
 	VERIFY_VK(GetNativeDevice().allocateDescriptorSets(&AllocInfo, &DescriptorSet));
 
-	++m_AllocatedCount;
+	++AllocatedCount;
 	return DescriptorSet;
 }
 
 void VulkanDescriptorPool::Free(vk::DescriptorSet Set)
 {
 	std::vector<vk::DescriptorSet> DescriptorSets{ Set };
-	GetNativeDevice().freeDescriptorSets(m_Native, DescriptorSets);
-	--m_AllocatedCount;
+	GetNativeDevice().freeDescriptorSets(Native, DescriptorSets);
+	--AllocatedCount;
 }
 
 bool VulkanDescriptorPool::IsFull() const
 {
-	return m_AllocatedCount >= GetDevice().GetDevelopSettings().DescriptorLimits.MaxDescriptorSetsPerPool;
+	return AllocatedCount >= GetDevice().GetDevelopSettings().DescriptorLimits.MaxDescriptorSetsPerPool;
 }

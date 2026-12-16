@@ -17,5 +17,5 @@ public:
 	D3D12Sampler(const class D3D12Device& Device, const RHISamplerDesc& Desc);
 protected:
 private:
-	D3D12_CPU_DESCRIPTOR_HANDLE m_Descriptor{};
+	D3D12_CPU_DESCRIPTOR_HANDLE Descriptor{};
 };

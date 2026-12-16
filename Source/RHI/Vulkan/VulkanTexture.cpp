@@ -23,15 +23,15 @@ VulkanTexture::VulkanTexture(const VulkanDevice& Device, const RHITextureDesc& D
 
 	if (RHI::IsColor(Desc.Format))
 	{
-		//m_VkAttributes.Aspect = VK_IMAGE_ASPECT_COLOR_BIT;
+		//VkAttributes.Aspect = VK_IMAGE_ASPECT_COLOR_BIT;
 	}
 	else if (RHI::IsDepthStencil(Desc.Format))
 	{
-		//m_VkAttributes.Aspect = VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT;
+		//VkAttributes.Aspect = VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT;
 	}
 	else if (RHI::IsDepth(Desc.Format))
 	{
-		//m_VkAttributes.Aspect = VK_IMAGE_ASPECT_DEPTH_BIT;
+		//VkAttributes.Aspect = VK_IMAGE_ASPECT_DEPTH_BIT;
 	}
 	else
 	{
@@ -70,7 +70,7 @@ VulkanTexture::VulkanTexture(const VulkanDevice& Device, const RHITextureDesc& D
 
 	if (Image)
 	{
-		m_Native = Image;
+		Native = Image;
 	}
 	else
 	{
@@ -91,7 +91,7 @@ VulkanTexture::VulkanTexture(const VulkanDevice& Device, const RHITextureDesc& D
 			.setSharingMode(vk::SharingMode::eExclusive)
 			.setInitialLayout(vk::ImageLayout::eUndefined);
 
-		VERIFY_VK(GetNativeDevice().createImage(&ImageCreateInfo, VK_ALLOCATION_CALLBACKS, &m_Native));
+		VERIFY_VK(GetNativeDevice().createImage(&ImageCreateInfo, VK_ALLOCATION_CALLBACKS, &Native));
 
 		AllocateAndBindMemory(AccessFlags);
 
@@ -106,24 +106,24 @@ VulkanTexture::VulkanTexture(const VulkanDevice& Device, const RHITextureDesc& D
 
 void VulkanTexture::AllocateAndBindMemory(ERHIDeviceAccessFlags AccessFlags)
 {
-	m_Memory = VulkanMemoryAllocator::Get().Allocate(GetNative(), AccessFlags);
-	assert(m_Memory.Native);
+	Memory = VulkanMemoryAllocator::Get().Allocate(GetNative(), AccessFlags);
+	assert(Memory.Native);
 
 	/// #TODO VK_KHR_bind_memory2: On some implementations, it may be more efficient to batch memory bindings into a single command.
-	GetNativeDevice().bindImageMemory(m_Native, m_Memory.Native, 0u);
+	GetNativeDevice().bindImageMemory(Native, Memory.Native, 0u);
 }
 
 //
 //VkImageView VulkanImage::GetOrCrateImageView(const ImageSubresourceRange& SubresourceRange)
 //{
-//	std::lock_guard ScopedLocker(m_Views.first);
+//	std::lock_guard ScopedLocker(Views.first);
 //
-//	VkImageView& ImageView = m_Views.second[SubresourceRange];
+//	VkImageView& ImageView = Views.second[SubresourceRange];
 //	if (ImageView == VK_NULL_HANDLE)
 //	{
 //		VkImageSubresourceRange VkSubresourceRange
 //		{
-//			m_VkAttributes.Aspect,
+//			VkAttributes.Aspect,
 //			SubresourceRange.BaseMipLevel,
 //			SubresourceRange.LevelCount == ImageSubresourceRange::AllMipLevels ? VK_REMAINING_MIP_LEVELS : SubresourceRange.LevelCount,
 //			SubresourceRange.BaseArrayLayer,
@@ -136,9 +136,9 @@ void VulkanTexture::AllocateAndBindMemory(ERHIDeviceAccessFlags AccessFlags)
 //			VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
 //			nullptr,
 //			0u,
-//			m_Handle,
-//			m_VkAttributes.ViewType,
-//			m_VkAttributes.Format,
+//			Handle,
+//			VkAttributes.ViewType,
+//			VkAttributes.Format,
 //			{
 //				VK_COMPONENT_SWIZZLE_R,
 //				VK_COMPONENT_SWIZZLE_G,
@@ -148,7 +148,7 @@ void VulkanTexture::AllocateAndBindMemory(ERHIDeviceAccessFlags AccessFlags)
 //			VkSubresourceRange
 //		};
 //
-//		VERIFY_VK(vkCreateImageView(m_Device->Get(), &Desc, VK_ALLOCATION_CALLBACKS, &ImageView));
+//		VERIFY_VK(vkCreateImageView(Device->Get(), &Desc, VK_ALLOCATION_CALLBACKS, &ImageView));
 //	}
 //
 //	return ImageView;
@@ -157,10 +157,10 @@ void VulkanTexture::AllocateAndBindMemory(ERHIDeviceAccessFlags AccessFlags)
 
 VulkanTexture::~VulkanTexture()
 {
-	if (m_Memory.Native)
+	if (Memory.Native)
 	{
-		GetNativeDevice().freeMemory(m_Memory.Native, VK_ALLOCATION_CALLBACKS);
-		m_Memory.Native = nullptr;
+		GetNativeDevice().freeMemory(Memory.Native, VK_ALLOCATION_CALLBACKS);
+		Memory.Native = nullptr;
 	}
 }
 
@@ -192,5 +192,5 @@ VulkanSampler::VulkanSampler(const VulkanDevice& Device, const RHISamplerDesc& D
 		.setBorderColor(GetBorderColor(Desc.BorderColor))
 		.setUnnormalizedCoordinates(false);
 
-	VERIFY_VK(GetNativeDevice().createSampler(&SamplerCreateInfo, VK_ALLOCATION_CALLBACKS, &m_Native));
+	VERIFY_VK(GetNativeDevice().createSampler(&SamplerCreateInfo, VK_ALLOCATION_CALLBACKS, &Native));
 }

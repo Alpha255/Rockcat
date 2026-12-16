@@ -73,49 +73,49 @@ ConstantBufferVS g_CBufferVS;
 
 void ForwardLighting::PrepareScene()
 {
-	m_Bunny.CreateFromFile("bunny.sdkmesh");
+	Bunny.CreateFromFile("bunny.sdkmesh");
 
-	AutoFocus(m_Bunny, 0.7f);
+	AutoFocus(Bunny, 0.7f);
 
-	m_VertexShader.Create("ForwardLighting.shader", "VSMain");
-	m_PixelShader[eHemisphericAmbient].Create("ForwardLighting.shader", "PSMain_HemisphericAmbient");
-	m_PixelShader[eDirectional].Create("ForwardLighting.shader", "PSMain_Directional");
-	m_PixelShader[ePoint].Create("ForwardLighting.shader", "PSMain_Point");
-	m_PixelShader[eSpot].Create("ForwardLighting.shader", "PSMain_Spot");
-	m_PixelShader[eCapsule].Create("ForwardLighting.shader", "PSMain_Capsule");
+	VertexShader.Create("ForwardLighting.shader", "VSMain");
+	PixelShader[eHemisphericAmbient].Create("ForwardLighting.shader", "PSMain_HemisphericAmbient");
+	PixelShader[eDirectional].Create("ForwardLighting.shader", "PSMain_Directional");
+	PixelShader[ePoint].Create("ForwardLighting.shader", "PSMain_Point");
+	PixelShader[eSpot].Create("ForwardLighting.shader", "PSMain_Spot");
+	PixelShader[eCapsule].Create("ForwardLighting.shader", "PSMain_Capsule");
 
-	m_CBufferVS.CreateAsUniformBuffer(sizeof(ConstantBufferVS), eGpuReadCpuWrite);
-	m_CBufferPS.CreateAsUniformBuffer(sizeof(ConstantBufferPS), eGpuReadCpuWrite);
+	CBufferVS.CreateAsUniformBuffer(sizeof(ConstantBufferVS), eGpuReadCpuWrite);
+	CBufferPS.CreateAsUniformBuffer(sizeof(ConstantBufferPS), eGpuReadCpuWrite);
 
-	m_BunnyMaterial.Set(Material::eDiffuse, Vec4(0.85f, 0.8f, 0.5f, 1.0f));
-	m_BunnyMaterial.Set(Material::eSpecular, Vec4(0.25f, 0.25f, 0.25f, 1.0f));
+	BunnyMaterial.Set(Material::eDiffuse, Vec4(0.85f, 0.8f, 0.5f, 1.0f));
+	BunnyMaterial.Set(Material::eSpecular, Vec4(0.25f, 0.25f, 0.25f, 1.0f));
 }
 
 void ForwardLighting::RenderScene()
 {
 	REngine::Instance().ResetDefaultRenderSurfaces();
-	REngine::Instance().SetViewport(RViewport(0.0f, 0.0f, (float)m_WindowSize.first, (float)m_WindowSize.second));
+	REngine::Instance().SetViewport(RViewport(0.0f, 0.0f, (float)WindowSize.first, (float)WindowSize.second));
 
-	REngine::Instance().SetVertexShader(m_VertexShader);
-	REngine::Instance().SetPixelShader(m_PixelShader[m_LightingType]);
+	REngine::Instance().SetVertexShader(VertexShader);
+	REngine::Instance().SetPixelShader(PixelShader[LightingType]);
 
-	REngine::Instance().SetUniformBuffer(m_CBufferVS, 0U, eVertexShader);
-	REngine::Instance().SetUniformBuffer(m_CBufferPS, 0U, ePixelShader);
+	REngine::Instance().SetUniformBuffer(CBufferVS, 0U, eVertexShader);
+	REngine::Instance().SetUniformBuffer(CBufferPS, 0U, ePixelShader);
 
 	Matrix world = Matrix::IdentityMatrix();
-	g_CBufferVS.WVP = Matrix::Transpose(m_Camera.GetWVPMatrix());
+	g_CBufferVS.WVP = Matrix::Transpose(Camera.GetWVPMatrix());
 	g_CBufferVS.World = Matrix::Transpose(world);
 	g_CBufferVS.WorldInverse = Matrix::InverseTranspose(world);
-	m_CBufferVS.Update(&g_CBufferVS, sizeof(ConstantBufferVS));
+	CBufferVS.Update(&g_CBufferVS, sizeof(ConstantBufferVS));
 
 	g_CBufferPS.AmbientLowerClr = GammaToLinear(g_AmbientLowerClr);
 	g_CBufferPS.AmbientRange = GammaToLinear(g_AmbientUpperClr) - GammaToLinear(g_AmbientLowerClr);
-	Vec3 eyePos = m_Camera.GetEyePos();
+	Vec3 eyePos = Camera.GetEyePos();
 	g_CBufferPS.EyePos = Vec4(eyePos.x, eyePos.y, eyePos.z, 0.0f);
-	g_CBufferPS.RawMat = m_BunnyMaterial.RawValue;
-	m_CBufferPS.Update(&g_CBufferPS, sizeof(ConstantBufferPS));
+	g_CBufferPS.RawMat = BunnyMaterial.RawValue;
+	CBufferPS.Update(&g_CBufferPS, sizeof(ConstantBufferPS));
 
-	if (m_Wireframe)
+	if (Wireframe)
 	{
 		REngine::Instance().SetRasterizerState(RStaticState::Wireframe);
 	}
@@ -124,9 +124,9 @@ void ForwardLighting::RenderScene()
 		REngine::Instance().SetRasterizerState(RStaticState::Solid);
 	}
 
-	m_Bunny.Draw(m_Camera, m_DrawBoundingBox);
+	Bunny.Draw(Camera, DrawBoundingBox);
 
-	if (eHemisphericAmbient == m_LightingType)
+	if (eHemisphericAmbient == LightingType)
 	{
 		g_AmbientLowerClr = Vec4(0.1f, 0.5f, 0.1f, 1.0f);
 		g_AmbientUpperClr = Vec4(0.1f, 0.2f, 0.5f, 1.0f);
@@ -136,11 +136,11 @@ void ForwardLighting::RenderScene()
 		g_AmbientLowerClr = Vec4(0.1f, 0.2f, 0.1f, 1.0f);
 		g_AmbientUpperClr = Vec4(0.1f, 0.2f, 0.2f, 1.0f);
 	}
-	if (eDirectional == m_LightingType)
+	if (eDirectional == LightingType)
 	{
 		ImGui::SliderFloat3("DirtionalClr", (float *)&g_CBufferPS.DirLight.Diffuse, 0.0f, 1.0f);
 	}
-	if (eCapsule == m_LightingType)
+	if (eCapsule == LightingType)
 	{
 		static float s_CLightLength = 85.0f;
 		static float s_CLightRange = 20.0f;
@@ -153,8 +153,8 @@ void ForwardLighting::RenderScene()
 		}
 	}
 
-	ImGui::Combo("LightingType", &m_LightingType, "HemisphericAmbient\0DirectionalLight\0PointLight\0Spot\0Capsule");
-	ImGui::Checkbox("Wireframe", &m_Wireframe);
-	ImGui::Checkbox("BoundingBox", &m_DrawBoundingBox);
-	ImGui::Text("FPS=%.2f", m_FPS);
+	ImGui::Combo("LightingType", &LightingType, "HemisphericAmbient\0DirectionalLight\0PointLight\0Spot\0Capsule");
+	ImGui::Checkbox("Wireframe", &Wireframe);
+	ImGui::Checkbox("BoundingBox", &DrawBoundingBox);
+	ImGui::Text("FPS=%.2f", FPS);
 }

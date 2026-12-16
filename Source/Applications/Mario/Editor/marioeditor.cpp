@@ -15,7 +15,7 @@ MarioEditor::MarioEditor(QWidget *parent)
 
 void MarioEditor::paintEvent(QPaintEvent *)
 {
-	if (m_CurMap && m_CurMap->IsValid())
+	if (CurMap && CurMap->IsValid())
 	{
 		Engine::Instance().DrawMap();
 	}
@@ -35,15 +35,15 @@ void MarioEditor::OpenMapFile()
 	{
 		LoadMap(mapFileDir);
 
-		Engine::Instance().SetMap(m_CurMap.get());
+		Engine::Instance().SetMap(CurMap.get());
 	}
 }
 
 void MarioEditor::LoadMap(const QString &mapDir)
 {
 	auto mapFile = mapDir.right(mapDir.length() - mapDir.lastIndexOf('/') - 1);
-	m_CurMap.reset(new Map());
-	m_CurMap->Create(mapFile.toStdString().c_str());
+	CurMap.reset(new Map());
+	CurMap->Create(mapFile.toStdString().c_str());
 }
 
 MarioEditor::~MarioEditor()

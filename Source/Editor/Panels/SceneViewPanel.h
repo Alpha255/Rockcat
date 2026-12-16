@@ -28,8 +28,8 @@ private:
 		std::filesystem::path Path;
 	};
 
-	ImGuiGizmo::EMode m_GizmoMode = ImGuiGizmo::EMode::None;
-	std::shared_ptr<RHISceneViewport> m_ViewportRenderer;
-	std::vector<ModelEntry> m_Models;
-	int32_t m_ModelIndex = -1;
+	ImGuiGizmo::EMode GizmoMode = ImGuiGizmo::EMode::None;
+	std::shared_ptr<RHISceneViewport> ViewportRenderer;
+	std::vector<ModelEntry> Models;
+	int32_t ModelIndex = -1;
 };

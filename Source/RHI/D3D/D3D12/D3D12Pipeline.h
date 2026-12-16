@@ -32,7 +32,7 @@ protected:
 	void WriteUniformBuffer(EShaderStage Stage, uint32_t Binding, IBuffer* Buffer) override final;
 #endif
 private:
-	std::unique_ptr<D3D12RootSignature> m_RootSignature;
+	std::unique_ptr<D3D12RootSignature> RootSignature;
 };
 
 class D3D12GraphicsPipeline : public RHIPipeline

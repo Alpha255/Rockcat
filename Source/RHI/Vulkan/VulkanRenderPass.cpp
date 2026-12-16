@@ -106,7 +106,7 @@ VulkanRenderPass::VulkanRenderPass(const VulkanDevice& Device, const RHIRenderPa
 		.setDependencyCount(1u)
 		.setPDependencies(&SubpassDependency);
 
-	VERIFY_VK(GetNativeDevice().createRenderPass(&RenderPassCreateInfo, VK_ALLOCATION_CALLBACKS, &m_Native));
+	VERIFY_VK(GetNativeDevice().createRenderPass(&RenderPassCreateInfo, VK_ALLOCATION_CALLBACKS, &Native));
 }
 
 VulkanRenderPass::VulkanRenderPass(const VulkanDevice& Device, const RHIRenderPassDesc2& Desc)
@@ -236,7 +236,7 @@ VulkanRenderPass::VulkanRenderPass(const VulkanDevice& Device, const RHIRenderPa
 		.setSubpasses(SubpassDescriptions)
 		.setDependencies(SubpassDependencies);
 
-	VERIFY_VK(GetNativeDevice().createRenderPass(&CreateInfo, VK_ALLOCATION_CALLBACKS, &m_Native));
+	VERIFY_VK(GetNativeDevice().createRenderPass(&CreateInfo, VK_ALLOCATION_CALLBACKS, &Native));
 }
 
 VulkanFrameBuffer::VulkanFrameBuffer(const VulkanDevice& Device, vk::RenderPass CompatibleRenderPass, const RHIFrameBufferDesc& Desc)
@@ -284,5 +284,5 @@ VulkanFrameBuffer::VulkanFrameBuffer(const VulkanDevice& Device, vk::RenderPass 
 		.setHeight(Desc.Height)
 		.setLayers(Desc.ArrayLayers);
 
-	VERIFY_VK(GetNativeDevice().createFramebuffer(&FrameBufferCreateInfo, VK_ALLOCATION_CALLBACKS, &m_Native));
+	VERIFY_VK(GetNativeDevice().createFramebuffer(&FrameBufferCreateInfo, VK_ALLOCATION_CALLBACKS, &Native));
 }

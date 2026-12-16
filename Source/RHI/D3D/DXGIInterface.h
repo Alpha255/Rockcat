@@ -20,7 +20,7 @@ public:
 	D3DHwResource() = default;
 
 	D3DHwResource(HwObjectType* Handle)
-		: m_Native(Handle)
+		: Native(Handle)
 	{
 		assert(Handle);
 		Handle->AddRef();
@@ -28,87 +28,87 @@ public:
 
 	D3DHwResource(const D3DHwResource& Other)
 	{
-		if (m_Native != Other.m_Native)
+		if (Native != Other.Native)
 		{
-			if (m_Native)
+			if (Native)
 			{
-				m_Native->Release();
+				Native->Release();
 			}
 
-			if (Other.m_Native)
+			if (Other.Native)
 			{
-				Other.m_Native->AddRef();
+				Other.Native->AddRef();
 			}
 
-			m_Native = Other.m_Native;
+			Native = Other.Native;
 		}
 	}
 
 	D3DHwResource(D3DHwResource&& Other)
 	{
-		if (m_Native != Other.m_Native)
+		if (Native != Other.Native)
 		{
-			if (m_Native)
+			if (Native)
 			{
-				m_Native->Release();
+				Native->Release();
 			}
 
-			m_Native = std::exchange(Other.m_Native, nullptr);
+			Native = std::exchange(Other.Native, nullptr);
 		}
 	}
 
 	D3DHwResource& operator=(const D3DHwResource& Other)
 	{
-		if (m_Native != Other.m_Native)
+		if (Native != Other.Native)
 		{
-			if (m_Native)
+			if (Native)
 			{
-				m_Native->Release();
+				Native->Release();
 			}
 
-			if (Other.m_Native)
+			if (Other.Native)
 			{
-				Other.m_Native->AddRef();
+				Other.Native->AddRef();
 			}
 
-			m_Native = Other.m_Native;
+			Native = Other.Native;
 		}
 
 		return *this;
 	}
 
-	void SetDebugName(Name&& DebugName) override final
+	void SetDebugName(Name&& InDebugName) override final
 	{
-		assert(m_Native);
+		assert(Native);
 #if 0
-		m_Native->SetPrivateData(WKPDID_D3DDebugObjectName, static_cast<uint32_t>(std::strlen(DebugName)), DebugName);
-		auto LDebugName = String::ToWide(DebugName);
-		m_Native->SetName(LDebugName.c_str());
+		Native->SetPrivateData(WKPDID_D3DDebugObjectName, static_cast<uint32_t>(std::strlen(InDebugName)), InDebugName);
+		auto LDebugName = String::ToWide(InDebugName);
+		Native->SetName(LDebugName.c_str());
 #endif
-		RHIResource::SetDebugName(std::move(DebugName));
+		RHIResource::SetDebugName(std::move(InDebugName));
 	}
 
-	FORCEINLINE HwObjectType** Reference() { return &m_Native; }
-	FORCEINLINE const HwObjectType** Reference() const { return &m_Native; }
+	FORCEINLINE HwObjectType** Reference() { return &Native; }
+	FORCEINLINE const HwObjectType** Reference() const { return &Native; }
 
-	FORCEINLINE HwObjectType* operator->() { assert(m_Native); return m_Native; }
-	FORCEINLINE HwObjectType* operator->() const { assert(m_Native); return m_Native; }
+	FORCEINLINE HwObjectType* operator->() { assert(Native); return Native; }
+	FORCEINLINE HwObjectType* operator->() const { assert(Native); return Native; }
 
-	FORCEINLINE HwObjectType* GetNative() { assert(m_Native); return m_Native; }
-	FORCEINLINE HwObjectType* GetNative() const { assert(m_Native); return m_Native; }
+	FORCEINLINE HwObjectType* GetNative() { assert(Native); return Native; }
+	FORCEINLINE HwObjectType* GetNative() const { assert(Native); return Native; }
 
-	FORCEINLINE bool IsValid() const { return m_Native != nullptr; }
+	FORCEINLINE bool IsValid() const { return Native != nullptr; }
 
 	virtual ~D3DHwResource()
 	{
-		if (m_Native)
+		if (Native)
 		{
-			m_Native->Release();
-			m_Native = nullptr;
+			Native->Release();
+			Native = nullptr;
 		}
 	}
 protected:
-	HwObjectType* m_Native = nullptr;
+	HwObjectType* Native = nullptr;
 private:
 };
 

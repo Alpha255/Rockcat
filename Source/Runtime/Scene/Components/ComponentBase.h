@@ -23,16 +23,16 @@ public:
 	ComponentBase() = default;
 
 	ComponentBase(class Entity* Owner)
-		: m_Owner(Owner)
+		: Owner(Owner)
 	{
 	}
 
 	virtual ~ComponentBase() = default;
 
-	inline const class Entity* GetOwner() const { return m_Owner; }
+	inline const class Entity* GetOwner() const { return Owner; }
 
-	inline bool IsTickable() const { return m_Tickable; }
-	inline void SetTickable(bool Tickable) { m_Tickable = Tickable; }
+	inline bool IsTickable() const { return Tickable; }
+	inline void SetTickable(bool InTickable) { this->Tickable = InTickable; }
 
 	virtual void Tick(float /*ElapsedSeconds*/) {}
 
@@ -52,10 +52,10 @@ public:
 protected:
 	virtual bool Is(ComponentID CompID) const { return ID == CompID; }
 private:
-	inline void SetOwner(class Entity* Owner) { m_Owner = Owner; }
+	inline void SetOwner(class Entity* InOwner) { this->Owner = InOwner; }
 	
-	class Entity* m_Owner = nullptr;
-	bool m_Tickable = false;
+	class Entity* Owner = nullptr;
+	bool Tickable = false;
 };
 
 class ComponentPool : public Singleton<ComponentPool>
@@ -66,15 +66,15 @@ public:
 	{
 		static_assert(std::is_base_of_v<ComponentBase, T>, "T must be derived from ComponentBase");
 
-		auto& FreeComponents = m_FreeComponents[T::ID];
-		if (FreeComponents.empty())
+		auto& FreeList = this->FreeComponents[T::ID];
+		if (FreeList.empty())
 		{
 			return std::make_shared<T>(std::forward<Args>(InArgs)...);
 		}
 		else
 		{
-			auto Component = Cast<T>(FreeComponents.front());
-			FreeComponents.pop_front();
+			auto Component = Cast<T>(FreeList.front());
+			FreeList.pop_front();
 			new (Component.get()) T(std::forward<Args>(InArgs)...);
 			return Component;
 		}
@@ -85,11 +85,11 @@ public:
 	{
 		if (Component)
 		{
-			m_FreeComponents[T::ID].emplace_back(std::move(Component));
+			FreeComponents[T::ID].emplace_back(std::move(Component));
 		}
 	}
 private:
-	std::unordered_map<ComponentID, std::list<std::shared_ptr<ComponentBase>>> m_FreeComponents;
+	std::unordered_map<ComponentID, std::list<std::shared_ptr<ComponentBase>>> FreeComponents;
 };
 
 CEREAL_REGISTER_TYPE(ComponentBase);

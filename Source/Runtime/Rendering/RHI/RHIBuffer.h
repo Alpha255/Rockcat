@@ -42,7 +42,7 @@ class RHIBuffer : public RHIResource
 public:
 	RHIBuffer(const RHIBufferDesc& Desc)
 		: RHIResource(Desc.DebugName)
-		, m_Size(Desc.Size)
+		, Size(Desc.Size)
 	{
 	}
 
@@ -52,11 +52,11 @@ public:
 	virtual void InvalidateMappedRange(size_t Size = RHI_WHOLE_SIZE, size_t Offset = 0u) = 0;
 	virtual RHIBufferPtr Suballocate(const RHIBufferDesc&) { return nullptr; }
 	
-	inline void* GetMapped() const { return m_MappedMemory.Memory; }
-	inline size_t GetSize() const { return m_Size; }
+	inline void* GetMapped() const { return MappedMemory.Memory; }
+	inline size_t GetSize() const { return Size; }
 protected:
-	size_t m_Size = 0u;
-	RHIMappedMemory m_MappedMemory;
+	size_t Size = 0u;
+	RHIMappedMemory MappedMemory;
 };
 
 struct RHIFrameBufferDesc
@@ -176,11 +176,11 @@ public:
 	{
 	}
 
-	inline uint32_t GetWidth() const { return m_Width; }
-	inline uint32_t GetHeight() const { return m_Height; }
-	inline uint32_t GetArrayLayers() const { return m_ArrayLayers; }
+	inline uint32_t GetWidth() const { return Width; }
+	inline uint32_t GetHeight() const { return Height; }
+	inline uint32_t GetArrayLayers() const { return ArrayLayers; }
 private:
-	uint32_t m_Width = 0u;
-	uint32_t m_Height = 0u;
-	uint32_t m_ArrayLayers = 0u;
+	uint32_t Width = 0u;
+	uint32_t Height = 0u;
+	uint32_t ArrayLayers = 0u;
 };
