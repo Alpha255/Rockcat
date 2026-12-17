@@ -33,6 +33,7 @@ public:
 
 	void Orbit(float DeltaX, float DeltaY) override;
 	void Zoom(float Delta) override;
+	void GetViewOrientation(float& OutYaw, float& OutPitch) const override;
 
 	bool HasRenderTarget() const override;
 	uint64_t GetImGuiTextureId() const override { return ImGuiTextureId; }

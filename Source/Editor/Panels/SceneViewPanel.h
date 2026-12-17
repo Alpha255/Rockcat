@@ -16,9 +16,9 @@ public:
 protected:
 	void OnDraw() override final;
 private:
-	void DrawToolBar();
-	void DrawToolBarButton(const char* const Label, const char* const Tooltip, bool Highlight, bool DrawSeperator, std::function<void()>&& BtnClickCallback);
-	void DrawModelSelector();
+	void DrawViewHeader();
+	void DrawViewportTools(const ImVec2& ViewportMin);
+	void DrawModelSelector(float Width);
 	void DrawViewport();
 	void RefreshModelList();
 
@@ -28,7 +28,7 @@ private:
 		std::filesystem::path Path;
 	};
 
-	ImGuiGizmo::EMode GizmoMode = ImGuiGizmo::EMode::None;
+	ImGuiGizmo::EMode GizmoMode = ImGuiGizmo::EMode::Selection;
 	std::shared_ptr<RHISceneViewport> ViewportRenderer;
 	std::vector<ModelEntry> Models;
 	int32_t ModelIndex = -1;

@@ -38,16 +38,16 @@ float4 main(PSInput input) : SV_TARGET
     const float AxisZ = 1.0f - saturate(abs(input.WorldPosition.x) / AxisWidth.x);
     const float AxisX = 1.0f - saturate(abs(input.WorldPosition.z) / AxisWidth.y);
 
-    float3 Color = float3(0.28f, 0.29f, 0.32f);
-    float Alpha = Minor * 0.32f;
+    float3 Color = float3(0.329f, 0.329f, 0.329f);
+    float Alpha = Minor * 0.40f;
 
-    Color = lerp(Color, float3(0.45f, 0.47f, 0.50f), Major);
-    Alpha = max(Alpha, Major * 0.62f);
+    Color = lerp(Color, float3(0.329f, 0.329f, 0.329f), Major);
+    Alpha = max(Alpha, Major * 0.70f);
 
-    Color = lerp(Color, float3(0.85f, 0.24f, 0.24f), AxisX);
+    Color = lerp(Color, float3(1.0f, 0.2f, 0.322f), AxisX);
     Alpha = max(Alpha, AxisX);
 
-    Color = lerp(Color, float3(0.24f, 0.52f, 0.92f), AxisZ);
+    Color = lerp(Color, float3(0.545f, 0.863f, 0.0f), AxisZ);
     Alpha = max(Alpha, AxisZ);
 
     const float Distance = length(input.WorldPosition - C.Model1.xyz);

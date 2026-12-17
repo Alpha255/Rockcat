@@ -20,6 +20,7 @@ public:
 
 	virtual void Orbit(float DeltaX, float DeltaY) = 0;
 	virtual void Zoom(float Delta) = 0;
+	virtual void GetViewOrientation(float& OutYaw, float& OutPitch) const = 0;
 
 	virtual bool HasRenderTarget() const = 0;
 	virtual uint64_t GetImGuiTextureId() const = 0;

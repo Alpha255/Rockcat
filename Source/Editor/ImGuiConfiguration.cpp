@@ -87,6 +87,7 @@ void ImGuiConfiguration::LoadDefaultFonts()
 		if (AddFont(Entry.path()))
 		{
 			AddFont(Paths::FontPath() / ICON_FONT);
+			AddFont(Paths::FontPath() / ICON_FONT_BLENDER);
 		}
 	}
 
@@ -167,6 +168,9 @@ void ImGuiConfiguration::ApplyTheme()
 		/// stretched once the whole UI moves to another density.
 		ImGui::GetStyle() = static_cast<const ImGuiStyle&>(*Theme);
 		ImGui::GetStyle().ScaleAllSizes(DisplayScale);
+		/// Blender rounds both the menu background and the highlighted rows inside it. Menu items
+		/// are ImGui selectables, so mirror the popup radius onto them centrally.
+		ImGui::GetStyle().MenuItemRounding = ImGui::GetStyle().PopupRounding;
 	}
 }
 

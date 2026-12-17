@@ -343,6 +343,12 @@ void VulkanSceneViewport::Orbit(float DeltaX, float DeltaY)
 	Pitch = Clamp(Pitch - DeltaY * 0.25f, -85.0f, 85.0f);
 }
 
+void VulkanSceneViewport::GetViewOrientation(float& OutYaw, float& OutPitch) const
+{
+	OutYaw = Yaw;
+	OutPitch = Pitch;
+}
+
 void VulkanSceneViewport::Zoom(float Delta)
 {
 	Distance = Clamp(
@@ -1491,7 +1497,7 @@ void VulkanSceneViewport::RecordScene(vk::CommandBuffer Command, uint32_t Width,
 	Constants.Col3[3] = ViewProjection._44;
 
 	vk::ClearValue ClearValues[2];
-	ClearValues[0].color = vk::ClearColorValue(std::array<float, 4u>{0.12f, 0.12f, 0.14f, 1.0f});
+	ClearValues[0].color = vk::ClearColorValue(std::array<float, 4u>{0.2392157f, 0.2392157f, 0.2392157f, 1.0f});
 	ClearValues[1].depthStencil = vk::ClearDepthStencilValue(1.0f, 0u);
 
 	vk::RenderPassBeginInfo BeginInfo;

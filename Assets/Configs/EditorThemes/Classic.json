@@ -3,7 +3,7 @@
         "class JsonAsset<struct ImGuiTheme>": {
             "class Asset": {
                 "class File": {
-                    "LastWriteTime": 1797444642
+                    "LastWriteTime": 1797528489
                 }
             }
         },
@@ -26,7 +26,7 @@
         "WindowMenuButtonPosition": 0,
         "ChildRounding": 0.0,
         "ChildBorderSize": 1.0,
-        "PopupRounding": 0.0,
+        "PopupRounding": 4.0,
         "PopupBorderSize": 1.0,
         "FramePadding": {
             "Vec2.x": 4.0,
@@ -485,6 +485,143 @@
         "HoverDelayShort": 0.15000000596046449,
         "HoverDelayNormal": 0.4000000059604645,
         "HoverFlagsForTooltipMouse": 41984,
-        "HoverFlagsForTooltipNav": 197632
+        "HoverFlagsForTooltipNav": 197632,
+        "EditorStyle": {
+            "PanelWindowPadding": {
+                "Vec2.x": 0.0,
+                "Vec2.y": 2.0
+            },
+            "InspectorSplit": 0.23999999463558198,
+            "BottomSplit": 0.30000001192092898,
+            "AssetBrowserSplit": 0.44999998807907107,
+            "DockSpaceWindowRounding": 0.0,
+            "DockSpaceWindowBorderSize": 0.0,
+            "DockSpaceWindowPadding": {
+                "Vec2.x": 0.0,
+                "Vec2.y": 0.0
+            },
+            "UiScaleReferenceFontSize": 12.0,
+            "SceneSelectorWidth": 82.0,
+            "ViewLayerSelectorWidth": 108.0,
+            "SelectorSpacing": 4.0,
+            "TopbarSelectorMinStart": 170.0,
+            "TopbarSectionSpacing": 6.0,
+            "TopbarSeparatorInset": 4.0,
+            "TopbarSeparatorWidth": 1.0,
+            "TopbarSeparatorThickness": 1.0,
+            "TopbarTabsSpacing": 8.0,
+            "TopbarTabsEndGap": 8.0,
+            "MenuBarBackground": {
+                "Vec4.x": 0.0941176488995552,
+                "Vec4.y": 0.0941176488995552,
+                "Vec4.z": 0.0941176488995552,
+                "Vec4.w": 1.0
+            },
+            "MenuBarText": {
+                "Vec4.x": 0.9019607901573181,
+                "Vec4.y": 0.9019607901573181,
+                "Vec4.z": 0.9019607901573181,
+                "Vec4.w": 1.0
+            },
+            "MenuBarTextDisabled": {
+                "Vec4.x": 0.501960813999176,
+                "Vec4.y": 0.501960813999176,
+                "Vec4.z": 0.501960813999176,
+                "Vec4.w": 1.0
+            },
+            "MenuHeader": {
+                "Vec4.x": 0.1882352977991104,
+                "Vec4.y": 0.1882352977991104,
+                "Vec4.z": 0.1882352977991104,
+                "Vec4.w": 1.0
+            },
+            "MenuHeaderHovered": {
+                "Vec4.x": 0.27843138575553896,
+                "Vec4.y": 0.4470588266849518,
+                "Vec4.z": 0.7019608020782471,
+                "Vec4.w": 1.0
+            },
+            "MenuHeaderActive": {
+                "Vec4.x": 0.21568627655506135,
+                "Vec4.y": 0.3529411852359772,
+                "Vec4.z": 0.5529412031173706,
+                "Vec4.w": 1.0
+            },
+            "MenuPopupBackground": {
+                "Vec4.x": 0.13725490868091584,
+                "Vec4.y": 0.13725490868091584,
+                "Vec4.z": 0.13725490868091584,
+                "Vec4.w": 0.9803921580314636
+            },
+            "MenuFrameBackground": {
+                "Vec4.x": 0.14509804546833039,
+                "Vec4.y": 0.14509804546833039,
+                "Vec4.z": 0.14509804546833039,
+                "Vec4.w": 1.0
+            },
+            "MenuFrameBackgroundHovered": {
+                "Vec4.x": 0.1882352977991104,
+                "Vec4.y": 0.1882352977991104,
+                "Vec4.z": 0.1882352977991104,
+                "Vec4.w": 1.0
+            },
+            "MenuFrameBackgroundActive": {
+                "Vec4.x": 0.239215686917305,
+                "Vec4.y": 0.239215686917305,
+                "Vec4.z": 0.239215686917305,
+                "Vec4.w": 1.0
+            },
+            "MenuBorder": {
+                "Vec4.x": 0.07058823853731156,
+                "Vec4.y": 0.07058823853731156,
+                "Vec4.z": 0.07058823853731156,
+                "Vec4.w": 1.0
+            },
+            "MenuSeparator": {
+                "Vec4.x": 0.239215686917305,
+                "Vec4.y": 0.239215686917305,
+                "Vec4.z": 0.239215686917305,
+                "Vec4.w": 1.0
+            },
+            "TopbarSeparatorColor": {
+                "Vec4.x": 0.27450981736183169,
+                "Vec4.y": 0.27450981736183169,
+                "Vec4.z": 0.27450981736183169,
+                "Vec4.w": 1.0
+            },
+            "WorkspaceTabPaddingX": 8.0,
+            "WorkspaceTabSpacing": 3.0,
+            "WorkspaceTabRounding": 4.0,
+            "WorkspaceTabActiveBackground": {
+                "Vec4.x": 0.239215686917305,
+                "Vec4.y": 0.239215686917305,
+                "Vec4.z": 0.239215686917305,
+                "Vec4.w": 1.0
+            },
+            "WorkspaceTabHoveredBackground": {
+                "Vec4.x": 0.16862745583057404,
+                "Vec4.y": 0.16862745583057404,
+                "Vec4.z": 0.16862745583057404,
+                "Vec4.w": 1.0
+            },
+            "WorkspaceTabActiveText": {
+                "Vec4.x": 1.0,
+                "Vec4.y": 1.0,
+                "Vec4.z": 1.0,
+                "Vec4.w": 1.0
+            },
+            "WorkspaceTabHoveredText": {
+                "Vec4.x": 0.9019607901573181,
+                "Vec4.y": 0.9019607901573181,
+                "Vec4.z": 0.9019607901573181,
+                "Vec4.w": 1.0
+            },
+            "WorkspaceTabText": {
+                "Vec4.x": 0.7215686440467835,
+                "Vec4.y": 0.7215686440467835,
+                "Vec4.z": 0.7215686440467835,
+                "Vec4.w": 1.0
+            }
+        }
     }
 }

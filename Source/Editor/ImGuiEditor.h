@@ -21,10 +21,10 @@ protected:
 private:
 	struct ScopedDockSpace
 	{
-		ScopedDockSpace(const char* const DockSpaceName, const std::vector<std::shared_ptr<class ImGuiPanel>>& Panels);
+		ScopedDockSpace(const char* const DockSpaceName, const std::vector<std::shared_ptr<class ImGuiPanel>>& Panels, const ImGuiEditorStyle& InEditorStyle);
 		~ScopedDockSpace();
 
-		void RebuildDefaultLayout(const std::vector<std::shared_ptr<class ImGuiPanel>>& Panels, const ImVec2& DockSpaceSize);
+		void RebuildDefaultLayout(const std::vector<std::shared_ptr<class ImGuiPanel>>& Panels, const ImVec2& DockSpaceSize, const ImGuiEditorStyle& InEditorStyle);
 
 		bool Open;
 		ImGuiDockNodeFlags DockNodeFlags;
@@ -33,9 +33,13 @@ private:
 	};
 
 	void DrawMenuBar();
+	void DrawWorkspaceTabs(float MaxScreenX);
+	const ImGuiEditorStyle& GetEditorStyle() const;
 
 	std::shared_ptr<ImGuiConfiguration> Configs;
 	std::vector<std::shared_ptr<class ImGuiPanel>> Panels;
 	std::vector<std::string> RecentScenes;
 	bool ShowThemeEditor = false;
+	bool ShowAboutWindow = false;
+	int32_t ActiveWorkspace = 0;
 };
