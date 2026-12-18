@@ -4,6 +4,7 @@
 #include "Editor/ImGuiGizmo.h"
 #include "Rendering/RHI/RHISceneViewport.h"
 
+#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -12,7 +13,7 @@
 class SceneViewPanel : public ImGuiPanel
 {
 public:
-	explicit SceneViewPanel(std::shared_ptr<RHISceneViewport> ViewportRenderer = nullptr);
+	explicit SceneViewPanel(std::shared_ptr<RHISceneViewport> ViewportRenderer = nullptr, uint64_t ViewportToolIconTexture = 0u);
 protected:
 	void OnDraw() override final;
 private:
@@ -29,6 +30,7 @@ private:
 	};
 
 	ImGuiGizmo::EMode GizmoMode = ImGuiGizmo::EMode::Selection;
+	uint64_t ViewportToolIconTexture = 0u;
 	std::shared_ptr<RHISceneViewport> ViewportRenderer;
 	std::vector<ModelEntry> Models;
 	int32_t ModelIndex = -1;

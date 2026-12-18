@@ -3,6 +3,8 @@
 #include "Scene/Scene.h"
 #include "Scene/SceneView.h"
 #include "Editor/ImGuiEditor.h"
+#include "Editor/Icons/ViewportToolAtlas.h"
+#include "Misc/Paths.h"
 #include "Rendering/RHI/RHIDevice.h"
 #include "Rendering/RHI/RHISwapchain.h"
 #include "Rendering/RHI/RHICommandListContext.h"
@@ -27,6 +29,7 @@
 #include "Core/Name.h"
 #include "Async/Task.h"
 #include "Application/ApplicationSettings.h"
+#include "stb/stb_image.h"
 
 //class TestPemutation1 : public ShaderDefineInt32<0, 1, 2, 3>
 //{
@@ -225,10 +228,16 @@ void RenderTest::InitializeImGui()
 
 	auto Swapchain = static_cast<const VulkanSwapchain*>(ViewportClient->GetSwapchain());
 
+	const uint64_t ToolIconTexture = CreateViewportToolIconAtlas() ? ViewportToolIcons::AtlasTextureId : 0u;
+
 	/// ImGuiEditor owns the context: its constructor creates it and loads the fonts and the theme
 	/// out of Assets/Configs/EditorSettings.json. Creating a context here as well would just orphan
 	/// it and leave the renderer sampling an empty atlas.
-	Editor = std::make_unique<ImGuiEditor>(MainWindow->GetWidth(), MainWindow->GetHeight(), SceneViewport);
+	Editor = std::make_unique<ImGuiEditor>(
+		MainWindow->GetWidth(),
+		MainWindow->GetHeight(),
+		SceneViewport,
+		ToolIconTexture);
 
 	IMGUI_CHECKVERSION();
 
@@ -250,6 +259,53 @@ void RenderTest::InitializeImGui()
 	{
 		LOG_ERROR(LogDefault, "RenderTest: failed to initialize the Vulkan ImGui renderer, the UI stays disabled.");
 	}
+	else if (ViewportToolIconAtlas)
+	{
+		ImGuiRenderer.SetExternalTexture(ViewportToolIcons::AtlasTextureId, ViewportToolIconAtlas.get());
+	}
+}
+
+bool RenderTest::CreateViewportToolIconAtlas()
+{
+	if (ViewportToolIconAtlas)
+	{
+		return true;
+	}
+
+	const std::filesystem::path Path = Paths::AssetPath() / ViewportToolIcons::AtlasRelativePath;
+	int Width = 0;
+	int Height = 0;
+	int Channels = 0;
+	stbi_uc* Pixels = stbi_load(Path.string().c_str(), &Width, &Height, &Channels, STBI_rgb_alpha);
+	if (!Pixels)
+	{
+		LOG_WARNING(
+			LogDefault,
+			"RenderTest: failed to load viewport tool icon atlas \"{}\": {}",
+			Path.string(),
+			stbi_failure_reason());
+		return false;
+	}
+
+	RHITextureDesc Desc = RHITextureDesc::Create2D(
+		static_cast<uint32_t>(Width),
+		static_cast<uint32_t>(Height),
+		ERHIFormat::RGBA8_UNorm,
+		ERHIBufferUsageFlags::ShaderResource);
+	Desc.SetPermanentState(ERHIResourceState::ShaderResource)
+		.SetBulkData(static_cast<size_t>(Width) * static_cast<size_t>(Height) * 4u, Pixels)
+		.SetName("ViewportToolIconAtlas");
+
+	ViewportToolIconAtlas = GetRenderDevice().CreateTexture(Desc);
+	stbi_image_free(Pixels);
+	if (!ViewportToolIconAtlas)
+	{
+		LOG_WARNING(LogDefault, "RenderTest: failed to create the viewport tool icon atlas texture.");
+		return false;
+	}
+
+	GetRenderDevice().WaitIdle();
+	return true;
 }
 
 void RenderTest::UpdateDisplay()
@@ -495,6 +551,7 @@ void RenderTest::Finalize()
 
 	/// Has to happen while the device is still alive.
 	ImGuiRenderer.Shutdown();
+	ViewportToolIconAtlas.reset();
 
 	Editor.reset();
 

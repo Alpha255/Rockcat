@@ -1,5 +1,6 @@
 #include "Editor/Panels/SceneViewPanel.h"
 #include "Editor/Icons/Icons.h"
+#include "Editor/Icons/ViewportToolAtlas.h"
 #include "Paths.h"
 
 #include <algorithm>
@@ -193,7 +194,7 @@ namespace
 	}
 }
 
-SceneViewPanel::SceneViewPanel(std::shared_ptr<RHISceneViewport> ViewportRenderer)
+SceneViewPanel::SceneViewPanel(std::shared_ptr<RHISceneViewport> ViewportRenderer, uint64_t InViewportToolIconTexture)
 	: ImGuiPanel(
 		"Scene", 
 		ICON_SCENE_VIEW,
@@ -201,6 +202,7 @@ SceneViewPanel::SceneViewPanel(std::shared_ptr<RHISceneViewport> ViewportRendere
 		ImGuiWindowFlags_NoCollapse | 
 		ImGuiWindowFlags_NoScrollbar | 
 		ImGuiWindowFlags_NoScrollWithMouse)
+	, ViewportToolIconTexture(InViewportToolIconTexture)
 	, ViewportRenderer(std::move(ViewportRenderer))
 {
 	RefreshModelList();
@@ -378,15 +380,28 @@ void SceneViewPanel::DrawViewportTools(const ImVec2& ViewportMin)
 		const ImVec2 IconMin(
 			ButtonMin.x + (Layout.ButtonWidth - Layout.IconSize) * 0.5f,
 			ButtonMin.y + (Layout.ButtonHeight - Layout.IconSize) * 0.5f);
-		for (const BlenderToolIconTriangle& Triangle : ToolIcons[Index])
+		if (ViewportToolIconTexture != 0u)
 		{
-			const ImVec2 Points[3] =
+			const ImTextureRef TextureRef(static_cast<ImTextureID>(ViewportToolIconTexture));
+			DrawList->AddImage(
+				TextureRef,
+				IconMin,
+				ImVec2(IconMin.x + Layout.IconSize, IconMin.y + Layout.IconSize),
+				ImVec2(ViewportToolIcons::GetU0(Index), 0.0f),
+				ImVec2(ViewportToolIcons::GetU1(Index), 1.0f));
+		}
+		else
+		{
+			for (const BlenderToolIconTriangle& Triangle : ToolIcons[Index])
 			{
-				ImVec2(IconMin.x + Triangle.Points[0].x * IconScale, IconMin.y + Triangle.Points[0].y * IconScale),
-				ImVec2(IconMin.x + Triangle.Points[1].x * IconScale, IconMin.y + Triangle.Points[1].y * IconScale),
-				ImVec2(IconMin.x + Triangle.Points[2].x * IconScale, IconMin.y + Triangle.Points[2].y * IconScale),
-			};
-			DrawList->AddTriangleFilled(Points[0], Points[1], Points[2], Triangle.Color);
+				const ImVec2 Points[3] =
+				{
+					ImVec2(IconMin.x + Triangle.Points[0].x * IconScale, IconMin.y + Triangle.Points[0].y * IconScale),
+					ImVec2(IconMin.x + Triangle.Points[1].x * IconScale, IconMin.y + Triangle.Points[1].y * IconScale),
+					ImVec2(IconMin.x + Triangle.Points[2].x * IconScale, IconMin.y + Triangle.Points[2].y * IconScale),
+				};
+				DrawList->AddTriangleFilled(Points[0], Points[1], Points[2], Triangle.Color);
+			}
 		}
 	}
 }

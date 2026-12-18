@@ -17,7 +17,11 @@ namespace
 	}
 }
 
-ImGuiEditor::ImGuiEditor(uint32_t AppWindowWidth, uint32_t AppWindowHeight, std::shared_ptr<RHISceneViewport> ViewportRenderer)
+ImGuiEditor::ImGuiEditor(
+	uint32_t AppWindowWidth,
+	uint32_t AppWindowHeight,
+	std::shared_ptr<RHISceneViewport> ViewportRenderer,
+	uint64_t ViewportToolIconTexture)
 {
 	IMGUI_CHECKVERSION();
 	ImGui::CreateContext();
@@ -37,7 +41,7 @@ ImGuiEditor::ImGuiEditor(uint32_t AppWindowWidth, uint32_t AppWindowHeight, std:
     SpdLogging::Get().RegisterRedirector(LogPanel);
     Panels.emplace_back(LogPanel);
 
-    Panels.emplace_back(std::make_shared<SceneViewPanel>(std::move(ViewportRenderer)));
+    Panels.emplace_back(std::make_shared<SceneViewPanel>(std::move(ViewportRenderer), ViewportToolIconTexture));
 
     auto AssetBrowser = std::make_shared<AssetBrowserPanel>();
     auto Inspector = std::make_shared<InspectorPanel>();

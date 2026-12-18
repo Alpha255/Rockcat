@@ -118,7 +118,10 @@ bool AssimpSceneLoader::Load(Asset& Target)
 
 	const uint32_t ProcessFlags = static_cast<uint32_t>(
 		aiProcessPreset_TargetRealtime_MaxQuality |
-		aiProcess_ConvertToLeftHanded |  /// Use DirectX's left-hand coordinate system
+		/// glTF stores UVs with a top-left origin while Assimp's importer flips V once. Flip V again so
+		/// UVs match the top-left origin of the decoded textures. The scene viewport camera is
+		/// right-handed, so the geometry itself must not be converted to a left-handed coordinate system.
+		aiProcess_FlipUVs |
 		aiProcess_GenBoundingBoxes |
 		aiProcess_TransformUVCoords |
 		aiProcess_RemoveComponent);

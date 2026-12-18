@@ -53,8 +53,8 @@ VSOutput main(VSInput input)
         dot(WorldPosition, C.Col3));
     output.WorldPosition = WorldPosition.xyz;
     output.WorldNormal = WorldNormal;
-    // AssimpSceneLoader uses aiProcess_ConvertToLeftHanded, so the UVs already match the top-left
-    // origin of the decoded texture images.
+    // AssimpSceneLoader uses aiProcess_FlipUVs, so the UVs already match the top-left origin of the
+    // decoded texture images.
     output.UV = input.UV;
     output.Color = input.Color;
     return output;

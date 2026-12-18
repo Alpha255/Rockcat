@@ -2,6 +2,7 @@
 
 #include "Editor/ImGuiConfiguration.h"
 
+#include <cstdint>
 #include <memory>
 
 class RHISceneViewport;
@@ -9,7 +10,11 @@ class RHISceneViewport;
 class ImGuiEditor
 {
 public:
-	ImGuiEditor(uint32_t AppWindowWidth, uint32_t AppWindowHeight, std::shared_ptr<RHISceneViewport> ViewportRenderer = nullptr);
+	ImGuiEditor(
+		uint32_t AppWindowWidth,
+		uint32_t AppWindowHeight,
+		std::shared_ptr<RHISceneViewport> ViewportRenderer = nullptr,
+		uint64_t ViewportToolIconTexture = 0u);
 
 	void Draw();
 

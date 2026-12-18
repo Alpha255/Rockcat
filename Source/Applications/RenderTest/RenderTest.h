@@ -34,6 +34,7 @@ private:
 	void DrawFrame();
 
 	void InitializeImGui();
+	bool CreateViewportToolIconAtlas();
 
 	/// Keeps the frame buffer at the client area of the window (both are device pixels for a per
 	/// monitor DPI aware process) and the UI density in sync with the monitor: fonts and style are
@@ -51,6 +52,7 @@ private:
 	std::shared_ptr<class Scene> ScenePtr;
 	std::shared_ptr<class SceneView> SceneViewPtr;
 	std::shared_ptr<class RHISceneViewport> SceneViewport;
+	RHITexturePtr ViewportToolIconAtlas;
 
 	/// UI density (device pixels per logical pixel) the ImGui atlas and style were last built for;
 	/// UpdateDisplay() acts on the difference.
