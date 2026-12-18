@@ -1,8 +1,8 @@
 #include "RHI/D3D/DXGIInterface.h"
-#include "RHI/RHIDevice.h"
+#include "Rendering/RHI/RHIDevice.h"
 
-DEFINE_LOG_CATEGORY(LogD3D11);
-DEFINE_LOG_CATEGORY(LogD3D12);
+DEFINE_LOGGER_CATEGORY(LogD3D11);
+DEFINE_LOGGER_CATEGORY(LogD3D12);
 
 namespace D3DResult
 {
@@ -78,7 +78,7 @@ DxgiAdapter::DxgiAdapter(const DxgiFactory& Factory)
 
 	auto IsDedicateAdapter1 = [](DxgiAdapter1& Adapter1) -> bool {
 		DXGI_ADAPTER_DESC1 Desc1;
-		VERIFY_D3D(Adapter1->GetDesc1(&Desc1));
+		VERIFY_D3D12(Adapter1->GetDesc1(&Desc1));
 
 		if (Desc1.Flags & DXGI_ADAPTER_FLAG_REMOTE || Desc1.Flags & DXGI_ADAPTER_FLAG_SOFTWARE || Desc1.Flags & DXGI_ADAPTER_FLAG_FORCE_DWORD)
 		{
@@ -122,7 +122,7 @@ DxgiAdapter::DxgiAdapter(const DxgiFactory& Factory)
 			while (SUCCEEDED(Factory->EnumAdapters(AdapterIndex++, Adapter0.Reference())))
 			{
 				DXGI_ADAPTER_DESC Desc;
-				VERIFY_D3D(Adapter0->GetDesc(&Desc));
+				VERIFY_D3D12(Adapter0->GetDesc(&Desc));
 
 				if (RHIDevice::IsDedicated(Desc.VendorId))
 				{

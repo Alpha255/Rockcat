@@ -1,8 +1,8 @@
 #include "RHI/D3D/D3D12/D3D12Types.h"
 
-DXGI_FORMAT Format(ERHIFormat Format)
+DXGI_FORMAT GetFormat(ERHIFormat Format)
 {
-	return RHI::GetDXGIFormat(Format);
+	return static_cast<DXGI_FORMAT>(RHI::GetDXGIFormat(Format));
 }
 
 D3D12_RESOURCE_DIMENSION GetDimension(ERHITextureDimension Dimension)
@@ -236,31 +236,31 @@ D3D12_PRIMITIVE_TOPOLOGY GetPrimitiveTopology(ERHIPrimitiveTopology PrimitiveTop
 	}
 }
 
-D3D12_FILTER GetFilter(ERHIFilter MinmagFilter, ERHIFilter MipmapFilter, uint32_t MaxAnisotropy)
+D3D12_FILTER GetFilter(ERHIFilter MinmagFilter, ERHIFilter MipmapFilter, uint32_t MaxAnisotropy, const bool bComparison)
 {
 	if (MaxAnisotropy > 0u)
 	{
-		return D3D12_FILTER_ANISOTROPIC;
+		return bComparison ? D3D12_FILTER_COMPARISON_ANISOTROPIC : D3D12_FILTER_ANISOTROPIC;
 	}
 
 	if (MinmagFilter == ERHIFilter::Nearest)
 	{
 		switch (MipmapFilter)
 		{
-		case ERHIFilter::Nearest: return D3D12_FILTER_MIN_MAG_MIP_POINT;
-		case ERHIFilter::Linear: return D3D12_FILTER_MIN_MAG_POINT_MIP_LINEAR;
+		case ERHIFilter::Nearest: return bComparison ? D3D12_FILTER_COMPARISON_MIN_MAG_MIP_POINT : D3D12_FILTER_MIN_MAG_MIP_POINT;
+		case ERHIFilter::Linear: return bComparison ? D3D12_FILTER_COMPARISON_MIN_MAG_POINT_MIP_LINEAR : D3D12_FILTER_MIN_MAG_POINT_MIP_LINEAR;
 		}
 	}
 	else
 	{
 		switch (MipmapFilter)
 		{
-		case ERHIFilter::Nearest: return D3D12_FILTER_MIN_MAG_LINEAR_MIP_POINT;
-		case ERHIFilter::Linear: return D3D12_FILTER_MIN_MAG_MIP_LINEAR;
+		case ERHIFilter::Nearest: return bComparison ? D3D12_FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT : D3D12_FILTER_MIN_MAG_LINEAR_MIP_POINT;
+		case ERHIFilter::Linear: return bComparison ? D3D12_FILTER_COMPARISON_MIN_MAG_MIP_LINEAR : D3D12_FILTER_MIN_MAG_MIP_LINEAR;
 		}
 	}
 
-	return D3D12_FILTER_MIN_MAG_MIP_POINT;
+	return bComparison ? D3D12_FILTER_COMPARISON_MIN_MAG_MIP_POINT : D3D12_FILTER_MIN_MAG_MIP_POINT;
 }
 
 D3D12_TEXTURE_ADDRESS_MODE GetSamplerAddressMode(ERHISamplerAddressMode AddressMode)

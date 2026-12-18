@@ -19,7 +19,7 @@ D3D12_COMPARISON_FUNC GetCompareFunc(ERHICompareFunc Func);
 D3D12_STENCIL_OP GetStencilOp(ERHIStencilOp Op);
 D3D12_PRIMITIVE_TOPOLOGY_TYPE GetPrimitiveTopologyType(ERHIPrimitiveTopology PrimitiveTopology);
 D3D12_PRIMITIVE_TOPOLOGY GetPrimitiveTopology(ERHIPrimitiveTopology PrimitiveTopology);
-D3D12_FILTER GetFilter(ERHIFilter MinmagFilter, ERHIFilter MipmapFilter, uint32_t MaxAnisotropy);
+D3D12_FILTER GetFilter(ERHIFilter MinmagFilter, ERHIFilter MipmapFilter, uint32_t MaxAnisotropy, bool bComparison = false);
 D3D12_TEXTURE_ADDRESS_MODE GetSamplerAddressMode(ERHISamplerAddressMode AddressMode);
 Math::Vector4 GetBorderColor(ERHIBorderColor Color);
 D3D12_RESOURCE_STATES GetResourceStates(ERHIResourceState State);

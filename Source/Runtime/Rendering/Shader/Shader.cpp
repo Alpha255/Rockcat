@@ -15,7 +15,7 @@ std::filesystem::path ShaderBinary::GetPath(const Shader& InShader, ERHIDeviceTy
 	const std::filesystem::path RelativePath = std::filesystem::relative(InShader.GetPath(), Paths::ShaderPath()).parent_path();
 	return Paths::ShaderBinaryPath() / 
 		RelativePath / 
-		std::string(string::printf("%_%s_%llu.json", InShader.GetStem().c_str(), RHIDevice::GetName(DeviceType), std::hash<Shader>()(InShader)));
+		std::string(string::printf("%s_%s_%llu.json", InShader.GetStem().c_str(), RHIDevice::GetName(DeviceType), std::hash<Shader>()(InShader)));
 }
 
 size_t Shader::GetHash() const

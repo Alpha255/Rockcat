@@ -12,7 +12,7 @@
 #include <d3dcompiler.h>
 
 template<class HwObjectType>
-class D3DHwResource : public RHIResource
+class D3DHwResource
 {
 public:
 	using NativeType = std::remove_extent_t<HwObjectType>;
@@ -77,15 +77,18 @@ public:
 		return *this;
 	}
 
-	void SetDebugName(Name&& InDebugName) override final
+	void SetDebugName(std::string_view InDebugName)
 	{
-		assert(Native);
-#if 0
-		Native->SetPrivateData(WKPDID_D3DDebugObjectName, static_cast<uint32_t>(std::strlen(InDebugName)), InDebugName);
-		auto LDebugName = String::ToWide(InDebugName);
-		Native->SetName(LDebugName.c_str());
-#endif
-		RHIResource::SetDebugName(std::move(InDebugName));
+		if (!Native)
+		{
+			return;
+		}
+
+		if constexpr (requires { Native->SetName(static_cast<const wchar_t*>(nullptr)); })
+		{
+			const std::wstring WideName(InDebugName.begin(), InDebugName.end());
+			Native->SetName(WideName.c_str());
+		}
 	}
 
 	FORCEINLINE HwObjectType** Reference() { return &Native; }

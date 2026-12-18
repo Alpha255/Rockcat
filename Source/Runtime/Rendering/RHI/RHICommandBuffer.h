@@ -58,6 +58,11 @@ public:
 
 	virtual void SetGraphicsPipeline(const RHIGraphicsPipeline* Pipeline) = 0;
 
+	/// Starts rendering into the attachments of FrameBuffer. Backends without explicit render target
+	/// binding can keep the default no-op implementation.
+	virtual void BeginRenderPass(const RHIFrameBuffer* FrameBuffer) { (void)FrameBuffer; }
+	virtual void EndRenderPass() {}
+
 	virtual void ClearColorTexture(const RHITexture* Texture, const Math::Color& ClearColor) = 0;
 	virtual void ClearDepthStencilTexture(const RHITexture* Texture, bool ClearDepth = true, bool ClearStencil = true, float Depth = 1.0f, uint8_t Stencil = 0xF) = 0;
 

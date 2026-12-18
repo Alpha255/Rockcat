@@ -1,13 +1,14 @@
 #include "RHI/D3D/D3D12/D3D12Buffer.h"
 #include "RHI/D3D/D3D12/D3D12Device.h"
+#include "Rendering/RHI/RHIUploadManager.h"
 
 D3D12Buffer::D3D12Buffer(const D3D12Device& Device, const RHIBufferDesc& Desc)
 	: RHIBuffer(Desc)
 {
-	assert(Desc.AccessFlags != ERHIDeviceAccessFlags::None);
+	assert(Desc.Size > 0u);
 
 	static const size_t ConstantsBufferAlignment = 256ull;
-	
+
 	DXGI_SAMPLE_DESC SampleDesc
 	{
 		.Count = 1u,
@@ -28,10 +29,6 @@ D3D12Buffer::D3D12Buffer(const D3D12Device& Device, const RHIBufferDesc& Desc)
 		.Flags = D3D12_RESOURCE_FLAG_NONE
 	};
 
-	if (EnumHasAnyFlags(Desc.BufferUsageFlags, ERHIBufferUsageFlags::UniformBuffer))
-	{
-		CreateDesc.Width = Align(CreateDesc.Width, ConstantsBufferAlignment); /// TODO ???
-	}
 	if (EnumHasAnyFlags(Desc.BufferUsageFlags, ERHIBufferUsageFlags::UnorderedAccess))
 	{
 		CreateDesc.Flags |= D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
@@ -42,8 +39,8 @@ D3D12Buffer::D3D12Buffer(const D3D12Device& Device, const RHIBufferDesc& Desc)
 		.Type = D3D12_HEAP_TYPE_DEFAULT,
 		.CPUPageProperty = D3D12_CPU_PAGE_PROPERTY_UNKNOWN,
 		.MemoryPoolPreference = D3D12_MEMORY_POOL_UNKNOWN,
-		.CreationNodeMask = 0u,
-		.VisibleNodeMask = 0u
+		.CreationNodeMask = 1u,
+		.VisibleNodeMask = 1u
 	};
 
 	D3D12_RESOURCE_STATES States = D3D12_RESOURCE_STATE_COMMON;
@@ -53,94 +50,98 @@ D3D12Buffer::D3D12Buffer(const D3D12Device& Device, const RHIBufferDesc& Desc)
 		HeapProperties.Type = D3D12_HEAP_TYPE_READBACK;
 		States = D3D12_RESOURCE_STATE_COPY_DEST;
 		HostVisible = true;
+		ReadbackHeap = true;
 	}
 	if (EnumHasAnyFlags(Desc.AccessFlags, ERHIDeviceAccessFlags::CpuWrite) || EnumHasAnyFlags(Desc.AccessFlags, ERHIDeviceAccessFlags::GpuReadCpuWrite))
 	{
 		HeapProperties.Type = D3D12_HEAP_TYPE_UPLOAD;
 		States = D3D12_RESOURCE_STATE_GENERIC_READ;
+		HostVisible = true;
+		UploadHeap = true;
 	}
 
-	Size = CreateDesc.Width;
+	if (HeapProperties.Type == D3D12_HEAP_TYPE_DEFAULT && Desc.PermanentStates != ERHIResourceState::Unknown)
+	{
+		States = GetResourceStates(Desc.PermanentStates);
+	}
 
-	/// https://docs.microsoft.com/en-us/windows/win32/api/d3d12/ne-d3d12-d3d12_resource_states
-	/// Creates both a resource and an implicit heap, 
-	/// such that the heap is big enough to contain the entire resource, 
-	/// and the resource is mapped to the heap.
-	VERIFY_D3D(Device->CreateCommittedResource(
-		&HeapProperties, 
-		D3D12_HEAP_FLAG_NONE, 
-		&CreateDesc, 
-		States, 
-		nullptr, 
+	State = States;
+
+	VERIFY_D3D12(Device->CreateCommittedResource(
+		&HeapProperties,
+		D3D12_HEAP_FLAG_NONE,
+		&CreateDesc,
+		States,
+		nullptr,
 		IID_PPV_ARGS(Reference())));
 
+	D3DHwResource::SetDebugName(Desc.DebugName.Get());
 	GpuVirtualAddress = GetNative()->GetGPUVirtualAddress();
+
+	if (Desc.InitialData)
+	{
+		if (UploadHeap)
+		{
+			void* Destination = Map(ERHIMapMode::WriteOnly, Desc.Size, 0u);
+			VERIFY(memcpy_s(Destination, Desc.Size, Desc.InitialData, Desc.Size) == 0);
+			Unmap();
+		}
+		else if (HeapProperties.Type == D3D12_HEAP_TYPE_DEFAULT && RHIUploadManager::IsCreated())
+		{
+			RHIUploadManager::Get().QueueUploadBuffer(this, Desc.InitialData, Desc.Size);
+		}
+	}
+
+	(void)ConstantsBufferAlignment;
 }
 
-void* D3D12Buffer::Map(size_t Size, size_t Offset)
+void* D3D12Buffer::Map(ERHIMapMode Mode, const size_t InSize, const size_t Offset)
 {
-	assert(HostVisible && MappedMemory == nullptr && (Size == RHI_WHOLE_SIZE || Offset + Size <= this->Size));
+	assert(HostVisible && MappedMemory.Memory == nullptr && Offset <= Size && (InSize == RHI_WHOLE_SIZE || Offset + InSize <= Size));
 
+	const size_t MapSize = InSize == RHI_WHOLE_SIZE ? Size - Offset : InSize;
 	D3D12_RANGE Range
 	{
 		.Begin = Offset,
-		.End = Offset + Size
+		.End = Offset + MapSize
 	};
 
-	VERIFY_D3D(GetNative()->Map(0u, &Range, &MappedMemory));
+	void* Pointer = nullptr;
+	VERIFY_D3D12(GetNative()->Map(0u, Mode == ERHIMapMode::ReadOnly ? &Range : nullptr, &Pointer));
 
-	return MappedMemory;
+	MappedMemory.Memory = Pointer;
+	MappedMemory.Size = MapSize;
+	MappedMemory.Offset = Offset;
+	MappedMemory.Mode = Mode;
+
+	return static_cast<uint8_t*>(Pointer) + Offset;
 }
 
 void D3D12Buffer::Unmap()
 {
-	assert(HostVisible && MappedMemory);
+	assert(HostVisible && MappedMemory.Memory);
 
 	GetNative()->Unmap(0u, nullptr);
-
-	MappedMemory = nullptr;
+	MappedMemory = {};
 }
 
-void D3D12Buffer::FlushMappedRange(size_t Size, size_t Offset)
+void D3D12Buffer::FlushMappedRange(const size_t Size, const size_t Offset)
 {
 	(void)Size;
 	(void)Offset;
-	assert(false);
+	/// Upload heaps are write-combined; D3D12 does not expose an explicit flush operation.
 }
 
-void D3D12Buffer::InvalidateMappedRange(size_t Size, size_t Offset)
+void D3D12Buffer::InvalidateMappedRange(const size_t Size, const size_t Offset)
 {
 	(void)Size;
 	(void)Offset;
-	assert(false);
-}
-
-bool D3D12Buffer::Update(const void* Data, size_t Size, size_t SrcOffset, size_t DstOffset)
-{
-	assert(Data && Size && Size <= this->Size);
-
-	if (MappedMemory)
-	{
-		VERIFY(memcpy_s(
-			reinterpret_cast<uint8_t*>(MappedMemory) + DstOffset,
-			Size,
-			reinterpret_cast<const uint8_t*>(Data) + SrcOffset,
-			Size) == 0);
-
-		if (!HostVisible)
-		{
-			FlushMappedRange(Size, DstOffset);
-		}
-
-		return true;
-	}
-
-	return false;
+	/// Readback heaps are CPU-readable; D3D12 does not expose an explicit invalidate operation.
 }
 
 D3D12Buffer::~D3D12Buffer()
 {
-	if (MappedMemory)
+	if (MappedMemory.Memory)
 	{
 		Unmap();
 	}

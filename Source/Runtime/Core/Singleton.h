@@ -38,6 +38,11 @@ public:
 		Instance.reset();
 	}
 
+	static bool IsCreated()
+	{
+		return Instance != nullptr;
+	}
+
 	static T& Get()
 	{
 		assert(Instance);
@@ -50,5 +55,4 @@ private:
 	static std::unique_ptr<T> Instance;
 };
 template <class T> std::unique_ptr<T> LazySingleton<T>::Instance;
-
 
