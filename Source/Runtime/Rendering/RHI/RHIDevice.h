@@ -91,10 +91,8 @@ public:
 	{
 		switch (Type)
 		{
-		case ERHIDeviceType::Software: return "Software";
 		case ERHIDeviceType::Vulkan: return "Vulkan";
 		case ERHIDeviceType::D3D12: return "D3D12";
-		case ERHIDeviceType::D3D11: return "D3D11";
 		case ERHIDeviceType::OpenGL: return "OpenGL";
 		default: return "Unknown";
 		}

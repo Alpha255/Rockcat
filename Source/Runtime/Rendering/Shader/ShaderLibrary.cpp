@@ -14,7 +14,6 @@ DEFINE_LOG_CATEGORY(LogShaderLibrary);
 void ShaderLibrary::Initialize()
 {
 	Compilers[ERHIDeviceType::Vulkan] = std::make_unique<DxcShaderCompiler>(true);
-	Compilers[ERHIDeviceType::D3D11] = std::make_unique<D3DShaderCompiler>();
 	Compilers[ERHIDeviceType::D3D12] = std::make_unique<DxcShaderCompiler>(false);
 
 #if SHADER_HOT_RELOAD

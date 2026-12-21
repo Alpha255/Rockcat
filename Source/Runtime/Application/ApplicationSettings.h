@@ -5,10 +5,8 @@
 
 enum class ERenderBackend
 {
-	Software,
 	Vulkan,
 	D3D12,
-	D3D11,
 	OpenGL,
 	Num
 };

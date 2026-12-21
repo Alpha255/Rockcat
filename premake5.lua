@@ -10,7 +10,7 @@
 --     are not expanded by the gmake generator and would end up verbatim in the makefile.
 --   * MSVC-only options (/utf-8, /Zc:char8_t-, warning numbers, pdb path) live in
 --     filter { "system:windows" }; their gcc counterparts live in filter { "system:linux" }.
---   * The D3D11/D3D12 backends and the Windows resource script are only generated for Windows.
+--   * The D3D12 backend and the Windows resource script are only generated for Windows.
 
 newoption {
 	trigger = "vulkan-sdk",
@@ -215,16 +215,14 @@ workspace "Rockcat"
 					"./Submodules/magic_enum/include",
 				}
 
-			-- The D3D backends only exist on Windows
+			-- The D3D backend only exists on Windows
 			if IsWindows then
 				project "D3D12RHI"
 					kind "StaticLib"
 					language "C++"
 					location(ProjectLocation)
 					files {
-						"./Source/RHI/D3D/D3D12/**",
-						"./Source/RHI/D3D/DXGIInterface.h",
-						"./Source/RHI/D3D/DXGIInterface.cpp",
+						"./Source/RHI/D3D12/**",
 					}
 					includedirs {
 						"./Source",
@@ -242,31 +240,6 @@ workspace "Rockcat"
 					filter { "platforms:Linux" }
 						kind "None"
 						removelinks { "d3d12", "dxgi" }
-					filter {}
-				project "D3D11RHI"
-					kind "StaticLib"
-					language "C++"
-					location(ProjectLocation)
-					files {
-						"./Source/RHI/D3D/D3D11/**",
-						"./Source/RHI/D3D/DXGIInterface.h",
-						"./Source/RHI/D3D/DXGIInterface.cpp",
-					}
-					includedirs {
-						"./Source",
-						"./Source/Runtime",
-						"./Submodules/cereal/include",
-						"./Submodules/spdlog/include",
-						"./Submodules/magic_enum/include",
-					}
-					links {
-						"d3d11",
-						"dxgi"
-					}
-					-- Same as D3D12RHI: no build step on Linux.
-					filter { "platforms:Linux" }
-						kind "None"
-						removelinks { "d3d11", "dxgi" }
 					filter {}
 			end
 
@@ -466,10 +439,10 @@ workspace "Rockcat"
 				"imgui",
 				"assimp",
 			}
-			-- The D3D backends only exist on Windows
+			-- The D3D backend only exists on Windows
 			filter { "system:windows" }
 				files { "./Source/Runtime/Application/Windows/Resource.rc" }
-				-- links { "D3D12RHI", "D3D11RHI" }
+				-- links { "D3D12RHI" }
 			filter {}
 			vpaths {
 				["Resource"] = {

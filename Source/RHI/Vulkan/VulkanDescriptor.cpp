@@ -70,9 +70,10 @@ VulkanPipelineLayout::VulkanPipelineLayout(const VulkanDevice& Device, const vk:
 VulkanDescriptorPool::VulkanDescriptorPool(const VulkanDevice& Device)
 	: VkHwResource(Device)
 {
+	auto& DevelopSettings = Device.GetDevelopSettings();
+
 #if _DEBUG
 	auto& PhysicalDeviceLimits = Device.GetPhysicalDeviceLimits();
-	auto& DevelopSettings = Device.GetDevelopSettings();
 
 	auto GetPhysicalDeviceMaxNumDescriptor = [&PhysicalDeviceLimits](vk::DescriptorType DescriptorType) -> uint32_t {
 		switch (DescriptorType)
