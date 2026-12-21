@@ -200,7 +200,7 @@ private:
 
 	ImGuiTheme* Theme = nullptr;
 	std::string DefaultTheme;
-	std::string DefaultFont;
+	std::string DefaultFont = "Inter";
 
 	/// Device pixels per logical pixel. Themes and font sizes coming out of the asset are authored
 	/// at 1.0 and only multiplied by this when they are handed to ImGui, so switching densities

@@ -105,7 +105,7 @@ public:
 	{
 		for (auto It = Components.begin(); It != Components.end(); ++It)
 		{
-			if (Cast<T>((*It))->IsA<T>())
+			if (Cast<T>((*It))->template IsA<T>())
 			{
 				Components.erase(It);
 				break;
@@ -118,7 +118,7 @@ public:
 	{
 		for (auto It = Components.begin(); It != Components.end(); ++It)
 		{
-			if (Cast<T>((*It))->IsA<T>())
+			if (Cast<T>((*It))->template IsA<T>())
 			{
 				It = Components.erase(It);
 			}

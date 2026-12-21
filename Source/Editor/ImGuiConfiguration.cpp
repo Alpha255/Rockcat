@@ -66,6 +66,13 @@ void ImGuiConfiguration::LoadDefaultFonts()
 
 			ImGuiFontConfigs ScaledConfigs = SourceConfigs;
 			ScaledConfigs.SizePixels = ScaledFontSize;
+			/// stb_truetype has no hinting. Its automatic horizontal oversampling plus fractional
+			/// glyph advances softens small UI text, so snap regular UI fonts to whole pixels and
+			/// let the automatic oversampling drop to 1x. Merged icon fonts keep their own setup.
+			if (!ScaledConfigs.MergeMode)
+			{
+				ScaledConfigs.PixelSnapH = true;
+			}
 
 			FontIt->second.Font = IO.Fonts->AddFontFromFileTTF(FontPath.string().c_str(),
 				ScaledFontSize,
@@ -98,13 +105,13 @@ void ImGuiConfiguration::LoadDefaultFonts()
 	else
 	{
 		ImGuiScopedFont::AllFonts = &Fonts;
-		if (!DefaultFont.empty())
+		/// The bundled Inter.ttf is Blender's Inter 4.000 default UI font; other fonts can still
+		/// be selected through EditorSettings.DefaultFont.
+		const std::string SelectedFont = DefaultFont.empty() ? std::string("Inter") : DefaultFont;
+		auto FontIt = Fonts.find(SelectedFont);
+		if (FontIt != Fonts.end() && FontIt->second.Font)
 		{
-			auto FontIt = Fonts.find(DefaultFont);
-			if (FontIt != Fonts.end())
-			{
-				IO.FontDefault = FontIt->second.Font;
-			}
+			IO.FontDefault = FontIt->second.Font;
 		}
 	}
 

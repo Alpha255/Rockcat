@@ -2,7 +2,7 @@
 #include "Editor/Panels/LogConsolePanel.h"
 #include "Editor/Panels/SceneViewPanel.h"
 #include "Editor/Panels/AssetBrowserPanel.h"
-#include "Editor/Panels/InspectorPanel.h"
+#include "Editor/Panels/SceneOutlinerPanel.h"
 #include "Editor/Icons/Icons.h"
 #include "Core/SpdLogging.h"
 #include "Paths.h"
@@ -21,7 +21,8 @@ ImGuiEditor::ImGuiEditor(
 	uint32_t AppWindowWidth,
 	uint32_t AppWindowHeight,
 	std::shared_ptr<RHISceneViewport> ViewportRenderer,
-	uint64_t ViewportToolIconTexture)
+	uint64_t ViewportToolIconTexture,
+	FAssetThumbnailProvider AssetThumbnailProvider)
 {
 	IMGUI_CHECKVERSION();
 	ImGui::CreateContext();
@@ -43,14 +44,14 @@ ImGuiEditor::ImGuiEditor(
 
     Panels.emplace_back(std::make_shared<SceneViewPanel>(std::move(ViewportRenderer), ViewportToolIconTexture));
 
-    auto AssetBrowser = std::make_shared<AssetBrowserPanel>();
-    auto Inspector = std::make_shared<InspectorPanel>();
-    AssetBrowser->SetOnSelectionChanged([Inspector](const std::filesystem::path& Path)
+    auto AssetBrowser = std::make_shared<AssetBrowserPanel>(std::move(AssetThumbnailProvider));
+    auto SceneOutliner = std::make_shared<SceneOutlinerPanel>();
+    AssetBrowser->SetOnSelectionChanged([SceneOutliner](const std::filesystem::path& Path)
     {
-        Inspector->InspectAsset(Path);
+        SceneOutliner->InspectAsset(Path);
     });
     Panels.emplace_back(AssetBrowser);
-	Panels.emplace_back(Inspector);
+	Panels.emplace_back(SceneOutliner);
 }
 
 const ImGuiEditorStyle& ImGuiEditor::GetEditorStyle() const
@@ -479,7 +480,7 @@ void ImGuiEditor::ScopedDockSpace::RebuildDefaultLayout(const std::vector<std::s
     const char* LogWindow = nullptr;
     const char* SceneWindow = nullptr;
     const char* AssetBrowserWindow = nullptr;
-    const char* InspectorWindow = nullptr;
+    const char* SceneOutlinerWindow = nullptr;
 
     for (const auto& Panel : Panels)
     {
@@ -501,9 +502,9 @@ void ImGuiEditor::ScopedDockSpace::RebuildDefaultLayout(const std::vector<std::s
         {
             AssetBrowserWindow = Panel->GetWindowName();
         }
-        else if (Title == "Inspector")
+        else if (Title == "Scene Outliner")
         {
-            InspectorWindow = Panel->GetWindowName();
+            SceneOutlinerWindow = Panel->GetWindowName();
         }
     }
 
@@ -512,10 +513,10 @@ void ImGuiEditor::ScopedDockSpace::RebuildDefaultLayout(const std::vector<std::s
     ImGui::DockBuilderAddNode(DockSpaceId, ImGuiDockNodeFlags_DockSpace);
     ImGui::DockBuilderSetNodeSize(DockSpaceId, DockSpaceSize);
 
-    /// Scene stays as the central node. Inspector takes the right edge and the bottom is shared
+    /// Scene stays as the central node. Scene Outliner takes the right edge and the bottom is shared
     /// between the asset browser on the left and the log console on the right.
     ImGuiID CenterId = DockSpaceId;
-    const ImGuiID InspectorId = ImGui::DockBuilderSplitNode(CenterId, ImGuiDir_Right, InEditorStyle.InspectorSplit, nullptr, &CenterId);
+    const ImGuiID SceneOutlinerId = ImGui::DockBuilderSplitNode(CenterId, ImGuiDir_Right, InEditorStyle.InspectorSplit, nullptr, &CenterId);
     ImGuiID BottomId = ImGui::DockBuilderSplitNode(CenterId, ImGuiDir_Down, InEditorStyle.BottomSplit, nullptr, &CenterId);
     const ImGuiID AssetBrowserId = ImGui::DockBuilderSplitNode(BottomId, ImGuiDir_Left, InEditorStyle.AssetBrowserSplit, nullptr, &BottomId);
     const ImGuiID LogId = BottomId;
@@ -532,9 +533,9 @@ void ImGuiEditor::ScopedDockSpace::RebuildDefaultLayout(const std::vector<std::s
     {
         ImGui::DockBuilderDockWindow(AssetBrowserWindow, AssetBrowserId);
     }
-    if (InspectorWindow)
+    if (SceneOutlinerWindow)
     {
-        ImGui::DockBuilderDockWindow(InspectorWindow, InspectorId);
+        ImGui::DockBuilderDockWindow(SceneOutlinerWindow, SceneOutlinerId);
     }
 
     ImGui::DockBuilderFinish(DockSpaceId);

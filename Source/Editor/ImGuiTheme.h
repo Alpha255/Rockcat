@@ -56,6 +56,7 @@ struct ImGuiEditorStyle
 	}
 
 	ImVec2 PanelWindowPadding = ImVec2(0.0f, 2.0f);
+	/// Kept under its former name for existing theme files; width fraction of the Scene Outliner pane.
 	float InspectorSplit = 0.24f;
 	float BottomSplit = 0.30f;
 	float AssetBrowserSplit = 0.45f;

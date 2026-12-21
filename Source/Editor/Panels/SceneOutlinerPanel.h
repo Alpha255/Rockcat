@@ -2,10 +2,10 @@
 
 #include "Editor/ImGuiPanel.h"
 
-class InspectorPanel : public ImGuiPanel
+class SceneOutlinerPanel : public ImGuiPanel
 {
 public:
-	InspectorPanel();
+	SceneOutlinerPanel();
 
 	void InspectAsset(const std::filesystem::path& Path);
 protected:

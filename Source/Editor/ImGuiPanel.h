@@ -17,7 +17,7 @@ public:
 		Locked = 1 << 6
 	};
 
-	ImGuiPanel(const char* Title, const char* Icon = nullptr, const ImGuiWidget* Parent = nullptr, int32_t WindowsFlags = 0);
+	ImGuiPanel(const char* Title, const char* Icon = nullptr, const ImGuiWidget* Parent = nullptr, int32_t WindowsFlags = 0, const char* Id = nullptr);
 
 	bool IsOpened() const { return EnumHasAnyFlags(Status, EStatus::Opened); }
 	bool IsClosed() const { return EnumHasAnyFlags(Status, EStatus::Closed); }

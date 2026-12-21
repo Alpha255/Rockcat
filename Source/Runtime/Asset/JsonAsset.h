@@ -14,7 +14,7 @@ public:
 	static std::shared_ptr<Type> Load(Args&&... InArgs)
 	{
 		auto NewAsset = std::make_shared<Type>(std::forward<Args>(InArgs)...);
-		NewAsset->Reload<Type>();
+		NewAsset->template Reload<Type>();
 
 		return NewAsset;
 	}
@@ -93,4 +93,3 @@ protected:
 private:
 	static const char* GetExtension() { return ".json"; }
 };
-

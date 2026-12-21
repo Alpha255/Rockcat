@@ -588,14 +588,16 @@ void VulkanImGuiRenderer::SetExternalTexture(uint64_t TextureId, const RHITextur
 
 	if (!ExternalDescriptorPool)
 	{
+		/// Every thumbnail owns an external descriptor set, so leave room for a large asset folder.
+		static constexpr uint32_t MaxExternalTextures = 1024u;
 		const vk::DescriptorPoolSize PoolSizes[]
 		{
-			vk::DescriptorPoolSize(vk::DescriptorType::eSampledImage, 8u),
-			vk::DescriptorPoolSize(vk::DescriptorType::eSampler, 8u)
+			vk::DescriptorPoolSize(vk::DescriptorType::eSampledImage, MaxExternalTextures),
+			vk::DescriptorPoolSize(vk::DescriptorType::eSampler, MaxExternalTextures)
 		};
 
 		vk::DescriptorPoolCreateInfo PoolCreateInfo;
-		PoolCreateInfo.setMaxSets(8u)
+		PoolCreateInfo.setMaxSets(MaxExternalTextures)
 			.setPoolSizeCount(static_cast<uint32_t>(std::size(PoolSizes)))
 			.setPPoolSizes(PoolSizes);
 		VERIFY_VK(NativeDevice.createDescriptorPool(&PoolCreateInfo, VK_ALLOCATION_CALLBACKS, &ExternalDescriptorPool));

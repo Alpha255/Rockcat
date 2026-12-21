@@ -16,9 +16,13 @@
 #include <imgui/imgui.h>
 #include "Core/SpdLogging.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
+#include <fstream>
+#include <limits>
+#include <vector>
 
 //#include "Rendering/RenderGraph/RenderGraph.h"
 
@@ -45,6 +49,52 @@
 
 namespace
 {
+	stbi_uc* DownscaleThumbnailRGBA(const stbi_uc* Pixels, int Width, int Height, int MaxSize, int& OutWidth, int& OutHeight)
+	{
+		const int Decimation = std::max(1, (std::max(Width, Height) + MaxSize - 1) / MaxSize);
+		OutWidth = std::max(1, Width / Decimation);
+		OutHeight = std::max(1, Height / Decimation);
+		const size_t OutputSize = static_cast<size_t>(OutWidth) * static_cast<size_t>(OutHeight) * 4u;
+		stbi_uc* Result = static_cast<stbi_uc*>(std::malloc(OutputSize));
+		if (!Result)
+		{
+			return nullptr;
+		}
+
+		for (int Y = 0; Y < OutHeight; ++Y)
+		{
+			const int SourceY0 = Y * Decimation;
+			const int SourceY1 = std::min(Height, SourceY0 + Decimation);
+			for (int X = 0; X < OutWidth; ++X)
+			{
+				const int SourceX0 = X * Decimation;
+				const int SourceX1 = std::min(Width, SourceX0 + Decimation);
+				uint32_t Sum[4]{};
+				uint32_t Count = 0u;
+				for (int SourceY = SourceY0; SourceY < SourceY1; ++SourceY)
+				{
+					const stbi_uc* Row = Pixels + (static_cast<size_t>(SourceY) * static_cast<size_t>(Width) + static_cast<size_t>(SourceX0)) * 4u;
+					for (int SourceX = SourceX0; SourceX < SourceX1; ++SourceX, Row += 4)
+					{
+						Sum[0] += Row[0];
+						Sum[1] += Row[1];
+						Sum[2] += Row[2];
+						Sum[3] += Row[3];
+						++Count;
+					}
+				}
+
+				stbi_uc* Target = Result + (static_cast<size_t>(Y) * static_cast<size_t>(OutWidth) + static_cast<size_t>(X)) * 4u;
+				for (int Channel = 0; Channel < 4; ++Channel)
+				{
+					Target[Channel] = static_cast<stbi_uc>((Sum[Channel] + Count / 2u) / Count);
+				}
+			}
+		}
+
+		return Result;
+	}
+
 	/// Validation hook: a single-monitor dev machine cannot change the OS scaling between runs, so
 	/// the density the whole pipeline (swapchain, font atlas, style) is driven with can be forced
 	/// through the environment. Empty or out-of-range values keep the real monitor DPI.
@@ -237,7 +287,11 @@ void RenderTest::InitializeImGui()
 		MainWindow->GetWidth(),
 		MainWindow->GetHeight(),
 		SceneViewport,
-		ToolIconTexture);
+		ToolIconTexture,
+		[this](const std::filesystem::path& Path)
+		{
+			return LoadAssetThumbnail(Path);
+		});
 
 	IMGUI_CHECKVERSION();
 
@@ -306,6 +360,94 @@ bool RenderTest::CreateViewportToolIconAtlas()
 
 	GetRenderDevice().WaitIdle();
 	return true;
+}
+
+AssetThumbnail RenderTest::LoadAssetThumbnail(const std::filesystem::path& Path)
+{
+	const auto Cached = AssetThumbnails.find(Path);
+	if (Cached != AssetThumbnails.end())
+	{
+		if (!Cached->second.Texture)
+		{
+			return {};
+		}
+		return AssetThumbnail{ Cached->second.TextureId, Cached->second.AspectRatio };
+	}
+
+	if (!ImGuiRenderer.IsInitialized())
+	{
+		return {};
+	}
+
+	std::ifstream File(Path, std::ios::binary | std::ios::ate);
+	const std::streamoff FileSize = File ? static_cast<std::streamoff>(File.tellg()) : std::streamoff(0);
+	if (!File || FileSize <= 0 || FileSize > static_cast<std::streamoff>(std::numeric_limits<int>::max()))
+	{
+		AssetThumbnails.emplace(Path, CachedAssetThumbnail{});
+		return {};
+	}
+
+	std::vector<stbi_uc> FileData(static_cast<size_t>(FileSize));
+	File.seekg(0, std::ios::beg);
+	if (!File.read(reinterpret_cast<char*>(FileData.data()), static_cast<std::streamsize>(FileData.size())))
+	{
+		AssetThumbnails.emplace(Path, CachedAssetThumbnail{});
+		return {};
+	}
+
+	int Width = 0;
+	int Height = 0;
+	int Channels = 0;
+	stbi_uc* Pixels = stbi_load_from_memory(
+		FileData.data(),
+		static_cast<int>(FileData.size()),
+		&Width,
+		&Height,
+		&Channels,
+		STBI_rgb_alpha);
+	if (!Pixels || Width <= 0 || Height <= 0)
+	{
+		if (Pixels)
+		{
+			stbi_image_free(Pixels);
+		}
+		AssetThumbnails.emplace(Path, CachedAssetThumbnail{});
+		return {};
+	}
+
+	int ThumbnailWidth = 0;
+	int ThumbnailHeight = 0;
+	stbi_uc* ReducedPixels = DownscaleThumbnailRGBA(Pixels, Width, Height, 256, ThumbnailWidth, ThumbnailHeight);
+	stbi_image_free(Pixels);
+	if (!ReducedPixels)
+	{
+		AssetThumbnails.emplace(Path, CachedAssetThumbnail{});
+		return {};
+	}
+
+	RHITextureDesc Desc = RHITextureDesc::Create2D(
+		static_cast<uint32_t>(ThumbnailWidth),
+		static_cast<uint32_t>(ThumbnailHeight),
+		ERHIFormat::RGBA8_UNorm,
+		ERHIBufferUsageFlags::ShaderResource);
+	Desc.SetPermanentState(ERHIResourceState::ShaderResource)
+		.SetBulkData(static_cast<size_t>(ThumbnailWidth) * static_cast<size_t>(ThumbnailHeight) * 4u, ReducedPixels)
+		.SetName("AssetThumbnail");
+
+	RHITexturePtr Texture = GetRenderDevice().CreateTexture(Desc);
+	std::free(ReducedPixels);
+	if (!Texture)
+	{
+		AssetThumbnails.emplace(Path, CachedAssetThumbnail{});
+		return {};
+	}
+
+	CachedAssetThumbnail& Thumbnail = AssetThumbnails[Path];
+	Thumbnail.Texture = std::move(Texture);
+	Thumbnail.TextureId = NextAssetThumbnailTextureId++;
+	Thumbnail.AspectRatio = static_cast<float>(ThumbnailWidth) / static_cast<float>(ThumbnailHeight);
+	ImGuiRenderer.SetExternalTexture(Thumbnail.TextureId, Thumbnail.Texture.get());
+	return AssetThumbnail{ Thumbnail.TextureId, Thumbnail.AspectRatio };
 }
 
 void RenderTest::UpdateDisplay()
@@ -528,7 +670,7 @@ bool RenderTest::OnMouseMove(const Math::Vector2& CursorPos)
 	return ImGui::GetIO().WantCaptureMouse;
 }
 
-bool RenderTest::OnMouseWheel(const float WheelDelta, const Math::Vector2& CursorPos)
+bool RenderTest::OnMouseWheel(const float WheelDelta, const Math::Vector2& /* CursorPos */)
 {
 	if (!ImGui::GetCurrentContext())
 	{
@@ -536,10 +678,11 @@ bool RenderTest::OnMouseWheel(const float WheelDelta, const Math::Vector2& Curso
 	}
 
 	ImGuiIO& IO = ImGui::GetIO();
-	IO.AddMousePosEvent(CursorPos.x, CursorPos.y);
 
 	/// WindowsApplication normalizes the raw delta so one notch of the wheel is 1.0f, which is what
-	/// ImGui expects.
+	/// ImGui expects. Do not also enqueue a mouse-position event here: ImGui's input trickling treats
+	/// a position change as the end of the current input batch, which can defer the following wheel
+	/// event every frame while the cursor is over a scrollable list.
 	IO.AddMouseWheelEvent(0.0f, WheelDelta);
 
 	return IO.WantCaptureMouse;
@@ -552,6 +695,7 @@ void RenderTest::Finalize()
 	/// Has to happen while the device is still alive.
 	ImGuiRenderer.Shutdown();
 	ViewportToolIconAtlas.reset();
+	AssetThumbnails.clear();
 
 	Editor.reset();
 

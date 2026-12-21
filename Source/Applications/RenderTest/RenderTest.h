@@ -1,9 +1,13 @@
 #pragma once
 
 #include "Application/PlatformApplication.h"
+#include "Editor/AssetThumbnailProvider.h"
 #include "Misc/MessageHandler.h"
 
 #include "RHI/Vulkan/VulkanImGuiRenderer.h"
+
+#include <filesystem>
+#include <unordered_map>
 
 class RenderTest final : public PlatformApplication, public MessageHandler
 {
@@ -35,6 +39,7 @@ private:
 
 	void InitializeImGui();
 	bool CreateViewportToolIconAtlas();
+	AssetThumbnail LoadAssetThumbnail(const std::filesystem::path& Path);
 
 	/// Keeps the frame buffer at the client area of the window (both are device pixels for a per
 	/// monitor DPI aware process) and the UI density in sync with the monitor: fonts and style are
@@ -53,6 +58,15 @@ private:
 	std::shared_ptr<class SceneView> SceneViewPtr;
 	std::shared_ptr<class RHISceneViewport> SceneViewport;
 	RHITexturePtr ViewportToolIconAtlas;
+
+	struct CachedAssetThumbnail
+	{
+		RHITexturePtr Texture;
+		uint64_t TextureId = 0u;
+		float AspectRatio = 1.0f;
+	};
+	std::unordered_map<std::filesystem::path, CachedAssetThumbnail> AssetThumbnails;
+	uint64_t NextAssetThumbnailTextureId = 0x425448554D000000ull;
 
 	/// UI density (device pixels per logical pixel) the ImGui atlas and style were last built for;
 	/// UpdateDisplay() acts on the difference.

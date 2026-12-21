@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Editor/ImGuiConfiguration.h"
+#include "Editor/AssetThumbnailProvider.h"
 
 #include <cstdint>
 #include <memory>
@@ -14,7 +15,8 @@ public:
 		uint32_t AppWindowWidth,
 		uint32_t AppWindowHeight,
 		std::shared_ptr<RHISceneViewport> ViewportRenderer = nullptr,
-		uint64_t ViewportToolIconTexture = 0u);
+		uint64_t ViewportToolIconTexture = 0u,
+		FAssetThumbnailProvider AssetThumbnailProvider = {});
 
 	void Draw();
 

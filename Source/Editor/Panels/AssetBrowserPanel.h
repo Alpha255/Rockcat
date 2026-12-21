@@ -1,35 +1,64 @@
 #pragma once
 
+#include "Editor/AssetThumbnailProvider.h"
 #include "Editor/ImGuiPanel.h"
+
+#include <cstdint>
+#include <filesystem>
 
 class AssetBrowserPanel : public ImGuiPanel
 {
 public:
 	using FOnSelectionChanged = std::function<void(const std::filesystem::path&)>;
 
-	AssetBrowserPanel();
+	explicit AssetBrowserPanel(FAssetThumbnailProvider InThumbnailProvider = {});
 
 	void SetOnSelectionChanged(FOnSelectionChanged&& Callback);
 protected:
 	void OnDraw() override final;
 private:
+	enum class EViewMode : uint8_t
+	{
+		VerticalList,
+		HorizontalList,
+		Thumbnails
+	};
+
+	enum class ESortField : uint8_t
+	{
+		Name,
+		Extension,
+		ModifiedDate,
+		Size
+	};
+
 	struct DirectoryEntry
 	{
 		std::filesystem::path Path;
 		string Name;
 		string Extension;
 		uint64_t Size = 0u;
+		std::filesystem::file_time_type ModifiedTime{};
+		bool HasModifiedTime = false;
 		bool IsDirectory = false;
 	};
 
 	void DrawToolBar();
+	void DrawViewControls();
+	void DrawViewOptionsMenu();
 	void DrawBreadcrumb();
 	void DrawDirectoryTree();
 	void DrawDirectoryNode(const std::filesystem::path& Directory);
 	void DrawContent();
+	void DrawVerticalList(const std::vector<const DirectoryEntry*>& VisibleEntries);
+	void DrawHorizontalList(const std::vector<const DirectoryEntry*>& VisibleEntries);
+	void DrawThumbnails(const std::vector<const DirectoryEntry*>& VisibleEntries);
+	void DrawEntryToolTip(const DirectoryEntry& Entry);
+	void DrawSplitter(float& LeftWidth, float MinWidth, float MaxWidth);
 
 	void RefreshDirectory();
-	void RefreshSearchEntries();
+	void RefreshRecursiveEntries();
+	void CollectVisibleEntries(std::vector<const DirectoryEntry*>& OutEntries);
 	void NavigateTo(const std::filesystem::path& Directory);
 	void Select(const std::filesystem::path& Path);
 	void NotifySelectionChanged();
@@ -39,14 +68,23 @@ private:
 	bool CreateDirectoryEntry(const std::filesystem::directory_entry& Entry, DirectoryEntry& Result) const;
 
 	FOnSelectionChanged OnSelectionChanged;
+	FAssetThumbnailProvider ThumbnailProvider;
 	std::filesystem::path RootDirectory;
 	std::filesystem::path CurrentDirectory;
 	std::filesystem::path SelectedPath;
 	std::vector<DirectoryEntry> Entries;
-	std::vector<DirectoryEntry> SearchEntries;
+	std::vector<DirectoryEntry> RecursiveEntries;
 	std::map<std::filesystem::path, std::vector<std::filesystem::path>> SubDirectories;
-	std::filesystem::path SearchDirectory;
 	ImGuiTextFilter SearchFilter;
+	EViewMode ViewMode = EViewMode::VerticalList;
+	ESortField SortField = ESortField::Name;
+	bool ReverseSorting = false;
+	bool ShowSizeColumn = true;
+	bool ShowDateColumn = true;
+	int32_t RecursionDepth = 0;
+	std::filesystem::path RecursiveCacheDirectory;
+	int32_t RecursiveCacheDepth = -1;
+	float DirectoryTreeWidth = 0.0f;
 	bool DirectoryDirty = true;
-	bool SearchCacheDirty = true;
+	bool RecursiveCacheDirty = true;
 };

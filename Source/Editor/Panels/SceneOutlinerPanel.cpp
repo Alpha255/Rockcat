@@ -1,4 +1,4 @@
-#include "Editor/Panels/InspectorPanel.h"
+#include "Editor/Panels/SceneOutlinerPanel.h"
 #include "Editor/Icons/Icons.h"
 #include "Core/Definitions.h"
 #include "Paths.h"
@@ -7,6 +7,16 @@
 
 namespace
 {
+	std::string PathToUtf8(const std::filesystem::path& Path, bool Generic = false)
+	{
+#if defined(__cpp_char8_t)
+		const std::u8string Utf8 = Generic ? Path.generic_u8string() : Path.u8string();
+		return std::string(reinterpret_cast<const char*>(Utf8.data()), Utf8.size());
+#else
+		return Generic ? Path.generic_u8string() : Path.u8string();
+#endif
+	}
+
 	string GetAssetTypeName(const std::filesystem::path& Path, bool IsDirectory)
 	{
 		if (IsDirectory)
@@ -14,7 +24,7 @@ namespace
 			return string("Folder");
 		}
 
-		const string Extension(Path.extension().string());
+		const string Extension(PathToUtf8(Path.extension()));
 		return Extension.size() > 1u ? string(Extension.substr(1u)).uppercase() : string("File");
 	}
 
@@ -24,9 +34,9 @@ namespace
 		const std::filesystem::path RelativePath = std::filesystem::relative(Path, Paths::AssetPath(), Error);
 		if (!Error && !RelativePath.empty() && RelativePath != ".")
 		{
-			return string(RelativePath.generic_string());
+			return string(PathToUtf8(RelativePath, true));
 		}
-		return string(Path.generic_string());
+		return string(PathToUtf8(Path, true));
 	}
 
 	string FormatByteSize(uint64_t Size)
@@ -62,17 +72,17 @@ namespace
 	}
 }
 
-InspectorPanel::InspectorPanel()
-	: ImGuiPanel("Inspector", ICON_INSPECTOR)
+SceneOutlinerPanel::SceneOutlinerPanel()
+	: ImGuiPanel("Scene Outliner", ICON_SCENE_OUTLINER, nullptr, 0, "inspector")
 {
 }
 
-void InspectorPanel::InspectAsset(const std::filesystem::path& Path)
+void SceneOutlinerPanel::InspectAsset(const std::filesystem::path& Path)
 {
 	AssetPath = Path;
 }
 
-void InspectorPanel::OnDraw()
+void SceneOutlinerPanel::OnDraw()
 {
 	if (AssetPath.empty())
 	{
@@ -95,7 +105,7 @@ void InspectorPanel::OnDraw()
 	}
 
 	ImGui::SeparatorText("Asset");
-	if (ImGui::BeginTable("InspectorProperties", 2,
+	if (ImGui::BeginTable("SceneOutlinerProperties", 2,
 		ImGuiTableFlags_NoSavedSettings |
 		ImGuiTableFlags_RowBg |
 		ImGuiTableFlags_SizingStretchProp))
@@ -103,8 +113,8 @@ void InspectorPanel::OnDraw()
 		ImGui::TableSetupColumn("Property", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 6.0f);
 		ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch);
 
-		const std::string Name = AssetPath.filename().string();
-		DrawProperty("Name", Name.empty() ? AssetPath.generic_string() : Name);
+		const std::string Name = PathToUtf8(AssetPath.filename());
+		DrawProperty("Name", Name.empty() ? PathToUtf8(AssetPath, true) : Name);
 		DrawProperty("Type", GetAssetTypeName(AssetPath, IsDirectory));
 		DrawProperty("Path", GetDisplayPath(AssetPath));
 
@@ -126,7 +136,7 @@ void InspectorPanel::OnDraw()
 	}
 }
 
-void InspectorPanel::DrawProperty(const char* const Label, const std::string& Value)
+void SceneOutlinerPanel::DrawProperty(const char* const Label, const std::string& Value)
 {
 	ImGui::TableNextRow();
 	ImGui::TableSetColumnIndex(0);
