@@ -56,6 +56,54 @@ namespace
 		const ImVec4 TableHeader(0.200000f, 0.200000f, 0.200000f, 1.0f);
 	}
 
+	ImWchar DecodeFirstCodepoint(const char* Text)
+	{
+		const unsigned char* Bytes = reinterpret_cast<const unsigned char*>(Text);
+		if (Bytes[0] < 0x80u)
+		{
+			return static_cast<ImWchar>(Bytes[0]);
+		}
+		if ((Bytes[0] & 0xE0u) == 0xC0u)
+		{
+			return static_cast<ImWchar>(((Bytes[0] & 0x1Fu) << 6) | (Bytes[1] & 0x3Fu));
+		}
+		if ((Bytes[0] & 0xF0u) == 0xE0u)
+		{
+			return static_cast<ImWchar>(((Bytes[0] & 0x0Fu) << 12) | ((Bytes[1] & 0x3Fu) << 6) | (Bytes[2] & 0x3Fu));
+		}
+		if ((Bytes[0] & 0xF8u) == 0xF0u)
+		{
+			return static_cast<ImWchar>(
+				((Bytes[0] & 0x07u) << 18) | ((Bytes[1] & 0x3Fu) << 12) | ((Bytes[2] & 0x3Fu) << 6) | (Bytes[3] & 0x3Fu));
+		}
+		return 0;
+	}
+
+	void DrawCenteredGlyph(ImDrawList* DrawList, const char* GlyphText, const ImVec2& ButtonMin, const ImVec2& ButtonMax, ImU32 Color)
+	{
+		ImFont* Font = ImGui::GetFont();
+		const float FontSize = ImGui::GetFontSize();
+		ImFontBaked* Baked = Font->GetFontBaked(FontSize);
+		if (!Baked)
+		{
+			return;
+		}
+
+		ImFontGlyph* Glyph = Baked->FindGlyph(DecodeFirstCodepoint(GlyphText));
+		if (!Glyph || !Glyph->Visible)
+		{
+			return;
+		}
+
+		/// ImGui centers text by advance box; icon glyphs have asymmetric ink bounds, so center
+		/// their tight glyph rectangle in the button and snap it to a pixel for crisp strokes.
+		const ImVec2 Center((ButtonMin.x + ButtonMax.x) * 0.5f, (ButtonMin.y + ButtonMax.y) * 0.5f);
+		const ImVec2 Position(
+			std::floor(Center.x - (Glyph->X0 + Glyph->X1) * 0.5f + 0.5f),
+			std::floor(Center.y - (Glyph->Y0 + Glyph->Y1) * 0.5f + 0.5f));
+		DrawList->AddText(Font, FontSize, Position, Color, GlyphText);
+	}
+
 	bool BlenderCheckbox(const char* Label, bool& Value)
 	{
 		const float FrameHeight = ImGui::GetFrameHeight();
@@ -303,8 +351,7 @@ void AssetBrowserPanel::DrawToolBar()
 
 	const ImGuiStyle& Style = ImGui::GetStyle();
 	const float ButtonSize = ImGui::GetFrameHeight();
-	const float GroupSpacing = std::max(1.0f, Style.ItemSpacing.x * 0.1f);
-	const float ControlsWidth = ButtonSize * 4.0f + GroupSpacing * 3.0f;
+	const float ControlsWidth = ButtonSize * 4.0f;
 
 	ImGui::SameLine();
 	const float SearchWidth = std::max(
@@ -322,10 +369,9 @@ void AssetBrowserPanel::DrawToolBar()
 
 void AssetBrowserPanel::DrawViewControls()
 {
-	const ImGuiStyle& Style = ImGui::GetStyle();
 	const ImVec2 ButtonSize(ImGui::GetFrameHeight(), ImGui::GetFrameHeight());
-	const float GroupSpacing = std::max(1.0f, Style.ItemSpacing.x * 0.1f);
 	const float UiScale = ImGui::GetFontSize() / 12.0f;
+	const float Rounding = ButtonSize.y * 0.125f;
 
 	struct ViewButton
 	{
@@ -339,35 +385,95 @@ void AssetBrowserPanel::DrawViewControls()
 		{ EViewMode::HorizontalList, ICON_ASSET_VIEW_HORIZONTAL_LIST, "Horizontal List" },
 		{ EViewMode::Thumbnails, ICON_ASSET_VIEW_THUMBNAILS, "Thumbnails" },
 	};
+	constexpr int32_t ViewButtonCount = static_cast<int32_t>(std::size(Buttons));
+	constexpr int32_t ButtonCount = ViewButtonCount + 1;
+	const ImVec2 GroupMin = ImGui::GetCursorScreenPos();
+	const ImVec2 GroupMax(GroupMin.x + ButtonSize.x * static_cast<float>(ButtonCount), GroupMin.y + ButtonSize.y);
+	ImDrawList* DrawList = ImGui::GetWindowDrawList();
+	const ImU32 BorderColor = ImGui::GetColorU32(BlenderPalette::WidgetDark);
+	bool OpenOptions = false;
 
-	ImGui::PushStyleColor(ImGuiCol_Text, BlenderPalette::Text);
-	ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 4.0f * UiScale);
-
-	for (const ViewButton& Button : Buttons)
+	ImGui::BeginGroup();
+	for (int32_t Index = 0; Index < ButtonCount; ++Index)
 	{
-		const bool IsActive = ViewMode == Button.Mode;
-		ImGui::PushStyleColor(ImGuiCol_Button, IsActive ? BlenderPalette::Accent : BlenderPalette::WidgetBackground);
-		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, IsActive ? BlenderPalette::AccentHovered : BlenderPalette::WidgetHovered);
-		ImGui::PushStyleColor(ImGuiCol_ButtonActive, IsActive ? BlenderPalette::AccentActive : BlenderPalette::WidgetDark);
-		if (ImGui::Button(Button.Icon, ButtonSize))
+		if (Index > 0)
 		{
-			ViewMode = Button.Mode;
+			ImGui::SameLine(0.0f, 0.0f);
 		}
-		ImGui::PopStyleColor(3);
-		ImGui::DrawToolTip(Button.Tooltip);
-		ImGui::SameLine(0.0f, GroupSpacing);
-	}
 
-	ImGui::PushStyleColor(ImGuiCol_Button, BlenderPalette::WidgetDark);
-	ImGui::PushStyleColor(ImGuiCol_ButtonHovered, BlenderPalette::WidgetBackground);
-	ImGui::PushStyleColor(ImGuiCol_ButtonActive, BlenderPalette::AccentActive);
-	if (ImGui::Button(ICON_ASSET_VIEW_OPTIONS, ButtonSize))
+		const bool IsOptions = Index == ViewButtonCount;
+		const bool IsActive = !IsOptions && ViewMode == Buttons[Index].Mode;
+		const char* Icon = IsOptions ? ICON_ASSET_VIEW_OPTIONS : Buttons[Index].Icon;
+		const char* Tooltip = IsOptions ? "View Options" : Buttons[Index].Tooltip;
+
+		ImGui::PushID(Index);
+		const bool Pressed = ImGui::InvisibleButton("##ViewButton", ButtonSize);
+		const bool Hovered = ImGui::IsItemHovered();
+		const bool Held = ImGui::IsItemActive();
+		ImGui::PopID();
+
+		if (Pressed)
+		{
+			if (IsOptions)
+			{
+				OpenOptions = true;
+			}
+			else
+			{
+				ViewMode = Buttons[Index].Mode;
+			}
+		}
+
+		ImVec4 FillColor;
+		if (IsOptions)
+		{
+			FillColor = Held ? BlenderPalette::AccentActive : Hovered ? BlenderPalette::WidgetDark : BlenderPalette::ListBackground;
+		}
+		else if (IsActive)
+		{
+			FillColor = Held ? BlenderPalette::AccentActive : Hovered ? BlenderPalette::AccentHovered : BlenderPalette::Accent;
+		}
+		else
+		{
+			FillColor = Held ? BlenderPalette::WidgetDark : Hovered ? BlenderPalette::WidgetHovered : BlenderPalette::WidgetBackground;
+		}
+
+		const ImVec2 ButtonMin(GroupMin.x + ButtonSize.x * static_cast<float>(Index), GroupMin.y);
+		const ImVec2 ButtonMax(ButtonMin.x + ButtonSize.x, GroupMin.y + ButtonSize.y);
+		ImDrawFlags RoundFlags = ImDrawFlags_None;
+		if (Index == 0)
+		{
+			RoundFlags |= ImDrawFlags_RoundTopLeft | ImDrawFlags_RoundBottomLeft;
+		}
+		if (Index == ButtonCount - 1)
+		{
+			RoundFlags |= ImDrawFlags_RoundTopRight | ImDrawFlags_RoundBottomRight;
+		}
+		DrawList->AddRectFilled(ButtonMin, ButtonMax, ImGui::GetColorU32(FillColor), Rounding, RoundFlags);
+
+		const ImVec4 IconColor = IsActive ? ImVec4(1.0f, 1.0f, 1.0f, 1.0f) : BlenderPalette::Text;
+		DrawCenteredGlyph(DrawList, Icon, ButtonMin, ButtonMax, ImGui::GetColorU32(IconColor));
+		ImGui::DrawToolTip(Tooltip);
+	}
+	ImGui::EndGroup();
+
+	for (int32_t Index = 1; Index < ButtonCount; ++Index)
+	{
+		const float BoundaryX = std::floor(GroupMin.x + ButtonSize.x * static_cast<float>(Index));
+		DrawList->AddRectFilled(
+			ImVec2(BoundaryX, GroupMin.y + 1.0f),
+			ImVec2(BoundaryX + 1.0f, GroupMax.y - 1.0f),
+			BorderColor);
+	}
+	DrawList->AddRect(GroupMin, GroupMax, BorderColor, Rounding, 1.0f);
+
+	if (OpenOptions)
 	{
 		ImGui::OpenPopup("##AssetViewOptions");
 	}
-	ImGui::PopStyleColor(3);
-	ImGui::DrawToolTip("View Options");
 
+	ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 4.0f * UiScale);
+	ImGui::PushStyleColor(ImGuiCol_Text, BlenderPalette::Text);
 	ImGui::PushStyleColor(ImGuiCol_PopupBg, BlenderPalette::MenuBackground);
 	ImGui::PushStyleColor(ImGuiCol_Border, BlenderPalette::Border);
 	ImGui::PushStyleColor(ImGuiCol_Header, BlenderPalette::Accent);
@@ -387,9 +493,8 @@ void AssetBrowserPanel::DrawViewControls()
 		DrawViewOptionsMenu();
 		ImGui::EndPopup();
 	}
-	ImGui::PopStyleColor(14);
+	ImGui::PopStyleColor(15);
 	ImGui::PopStyleVar();
-	ImGui::PopStyleColor();
 }
 
 void AssetBrowserPanel::DrawViewOptionsMenu()
