@@ -1,4 +1,5 @@
 #include "Editor/Panels/AssetBrowserPanel.h"
+#include "Editor/ImGuiDrawing.h"
 #include "Editor/Icons/Icons.h"
 #include "Core/Definitions.h"
 #include "Paths.h"
@@ -29,10 +30,10 @@ namespace
 		const float X0 = Pos.x + Width * 0.2f;
 		const float X1 = Pos.x + Width * 0.8f;
 		const float Thickness = std::max(1.0f, FontSize * 0.09f);
-		ImDrawList* DrawList = ImGui::GetWindowDrawList();
+		IImGuiDrawList& DrawList = ImGuiDrawList::Get();
 		const ImU32 Color = ImGui::GetColorU32(ImGuiCol_Text, 0.75f);
-		DrawList->AddLine(ImVec2(X0, CenterY - HalfHeight), ImVec2(X1, CenterY), Color, Thickness);
-		DrawList->AddLine(ImVec2(X1, CenterY), ImVec2(X0, CenterY + HalfHeight), Color, Thickness);
+		DrawList.DrawLine(ImVec2(X0, CenterY - HalfHeight), ImVec2(X1, CenterY), Color, Thickness);
+		DrawList.DrawLine(ImVec2(X1, CenterY), ImVec2(X0, CenterY + HalfHeight), Color, Thickness);
 		ImGui::Dummy(ImVec2(Width, LineHeight));
 	}
 
@@ -79,7 +80,7 @@ namespace
 		return 0;
 	}
 
-	void DrawCenteredGlyph(ImDrawList* DrawList, const char* GlyphText, const ImVec2& ButtonMin, const ImVec2& ButtonMax, ImU32 Color)
+	void DrawCenteredGlyph(IImGuiDrawList& DrawList, const char* GlyphText, const ImVec2& ButtonMin, const ImVec2& ButtonMax, ImU32 Color)
 	{
 		ImFont* Font = ImGui::GetFont();
 		const float FontSize = ImGui::GetFontSize();
@@ -101,7 +102,7 @@ namespace
 		const ImVec2 Position(
 			std::floor(Center.x - (Glyph->X0 + Glyph->X1) * 0.5f + 0.5f),
 			std::floor(Center.y - (Glyph->Y0 + Glyph->Y1) * 0.5f + 0.5f));
-		DrawList->AddText(Font, FontSize, Position, Color, GlyphText);
+		DrawList.DrawText(Font, FontSize, Position, Color, GlyphText);
 	}
 
 	bool BlenderCheckbox(const char* Label, bool& Value)
@@ -122,18 +123,18 @@ namespace
 		const bool Hovered = ImGui::IsItemHovered();
 		const ImVec2 BoxMin(Start.x, Start.y + (FrameHeight - BoxSize) * 0.5f);
 		const ImVec2 BoxMax(BoxMin.x + BoxSize, BoxMin.y + BoxSize);
-		ImDrawList* DrawList = ImGui::GetWindowDrawList();
+		IImGuiDrawList& DrawList = ImGuiDrawList::Get();
 		const ImU32 BoxColor = Hovered
 			? ImGui::GetColorU32(ImGuiCol_FrameBgHovered)
 			: ImGui::GetColorU32(ImGuiCol_FrameBg);
-		DrawList->AddRectFilled(BoxMin, BoxMax, BoxColor, 2.0f);
+		DrawList.FillRect(BoxMin, BoxMax, BoxColor, 2.0f);
 
 		if (Value)
 		{
 			ImFont* Font = ImGui::GetFont();
 			const float CheckSize = BoxSize * 0.9f;
 			const ImVec2 CheckTextSize = Font->CalcTextSizeA(CheckSize, FLT_MAX, 0.0f, ICON_BLENDER_CHECKMARK);
-			DrawList->AddText(
+			DrawList.DrawText(
 				Font,
 				CheckSize,
 				ImVec2(BoxMin.x + (BoxSize - CheckTextSize.x) * 0.5f, BoxMin.y + (BoxSize - CheckTextSize.y) * 0.5f),
@@ -141,7 +142,7 @@ namespace
 				ICON_BLENDER_CHECKMARK);
 		}
 
-		DrawList->AddText(
+		DrawList.DrawText(
 			ImVec2(Start.x + BoxSize + LabelSpacing, Start.y + (FrameHeight - LabelSize.y) * 0.5f),
 			ImGui::GetColorU32(ImGuiCol_Text),
 			Label);
@@ -318,13 +319,13 @@ void AssetBrowserPanel::DrawSplitter(float& LeftWidth, float MinWidth, float Max
 		LeftWidth = std::clamp(LeftWidth + ImGui::GetIO().MouseDelta.x, MinWidth, MaxWidth);
 	}
 
-	ImDrawList* DrawList = ImGui::GetWindowDrawList();
+	IImGuiDrawList& DrawList = ImGuiDrawList::Get();
 	const ImU32 Color = ImGui::GetColorU32(
 		Active ? ImGuiCol_SeparatorActive
 			: (Hovered ? ImGuiCol_SeparatorHovered : ImGuiCol_Separator));
 	const float LineWidth = Active ? 2.0f : 1.0f;
 	const float CenterX = Min.x + Width * 0.5f;
-	DrawList->AddRectFilled(
+	DrawList.FillRect(
 		ImVec2(CenterX - LineWidth * 0.5f, Min.y),
 		ImVec2(CenterX + LineWidth * 0.5f, Max.y),
 		Color);
@@ -389,7 +390,7 @@ void AssetBrowserPanel::DrawViewControls()
 	constexpr int32_t ButtonCount = ViewButtonCount + 1;
 	const ImVec2 GroupMin = ImGui::GetCursorScreenPos();
 	const ImVec2 GroupMax(GroupMin.x + ButtonSize.x * static_cast<float>(ButtonCount), GroupMin.y + ButtonSize.y);
-	ImDrawList* DrawList = ImGui::GetWindowDrawList();
+	IImGuiDrawList& DrawList = ImGuiDrawList::Get();
 	const ImU32 BorderColor = ImGui::GetColorU32(BlenderPalette::WidgetDark);
 	bool OpenOptions = false;
 
@@ -449,7 +450,7 @@ void AssetBrowserPanel::DrawViewControls()
 		{
 			RoundFlags |= ImDrawFlags_RoundTopRight | ImDrawFlags_RoundBottomRight;
 		}
-		DrawList->AddRectFilled(ButtonMin, ButtonMax, ImGui::GetColorU32(FillColor), Rounding, RoundFlags);
+		DrawList.FillRect(ButtonMin, ButtonMax, ImGui::GetColorU32(FillColor), Rounding, RoundFlags);
 
 		const ImVec4 IconColor = IsActive ? ImVec4(1.0f, 1.0f, 1.0f, 1.0f) : BlenderPalette::Text;
 		DrawCenteredGlyph(DrawList, Icon, ButtonMin, ButtonMax, ImGui::GetColorU32(IconColor));
@@ -460,12 +461,12 @@ void AssetBrowserPanel::DrawViewControls()
 	for (int32_t Index = 1; Index < ButtonCount; ++Index)
 	{
 		const float BoundaryX = std::floor(GroupMin.x + ButtonSize.x * static_cast<float>(Index));
-		DrawList->AddRectFilled(
+		DrawList.FillRect(
 			ImVec2(BoundaryX, GroupMin.y + 1.0f),
 			ImVec2(BoundaryX + 1.0f, GroupMax.y - 1.0f),
 			BorderColor);
 	}
-	DrawList->AddRect(GroupMin, GroupMax, BorderColor, Rounding, 1.0f);
+	DrawList.StrokeRect(GroupMin, GroupMax, BorderColor, Rounding, 1.0f);
 
 	if (OpenOptions)
 	{
@@ -570,7 +571,7 @@ void AssetBrowserPanel::DrawViewOptionsMenu()
 		const ImVec2 ArrowPos(
 			ComboMin.x + ComboWidth - ArrowTextSize.x - Style.FramePadding.x,
 			ComboMin.y + (ImGui::GetFrameHeight() - ArrowTextSize.y) * 0.5f);
-		ImGui::GetWindowDrawList()->AddText(
+		ImGuiDrawList::Get().DrawText(
 			ArrowPos,
 			ImGui::GetColorU32(ImGuiCol_Text),
 			ICON_BLENDER_DISCLOSURE_TRI_DOWN);
@@ -878,7 +879,7 @@ void AssetBrowserPanel::DrawThumbnails(const std::vector<const DirectoryEntry*>&
 	ImFont* Font = ImGui::GetFont();
 	const float FontSize = ImGui::GetFontSize();
 	const float IconSize = FontSize * 2.2f;
-	ImDrawList* DrawList = ImGui::GetWindowDrawList();
+	IImGuiDrawList& DrawList = ImGuiDrawList::Get();
 	bool Navigated = false;
 
 	for (size_t Index = 0u; Index < VisibleEntries.size(); ++Index)
@@ -905,7 +906,7 @@ void AssetBrowserPanel::DrawThumbnails(const std::vector<const DirectoryEntry*>&
 		const bool HasThumbnail = Thumbnail.TextureId != 0u;
 		const ImU32 TextColor = ImGui::GetColorU32(ImGuiCol_Text);
 
-		ImGui::PushClipRect(TileMin, TileMax, true);
+		DrawList.PushClipRect(TileMin, TileMax, true);
 		if (HasThumbnail)
 		{
 			const float ImagePadding = std::max(2.0f, FontSize * 0.25f);
@@ -926,7 +927,7 @@ void AssetBrowserPanel::DrawThumbnails(const std::vector<const DirectoryEntry*>&
 				ImageBoxMin.y + (BoxHeight - DrawHeight) * 0.5f);
 			const ImVec2 ImageMax(ImageMin.x + DrawWidth, ImageMin.y + DrawHeight);
 			const ImTextureRef TextureRef(static_cast<ImTextureID>(Thumbnail.TextureId));
-			DrawList->AddImage(TextureRef, ImageMin, ImageMax);
+			DrawList.DrawImage(TextureRef, ImageMin, ImageMax);
 		}
 		else
 		{
@@ -935,7 +936,7 @@ void AssetBrowserPanel::DrawThumbnails(const std::vector<const DirectoryEntry*>&
 			const ImVec2 IconPos(
 				TileMin.x + (TileWidth - IconTextSize.x) * 0.5f,
 				TileMin.y + FontSize * 0.45f);
-			DrawList->AddText(Font, IconSize, IconPos, TextColor, Icon.c_str());
+			DrawList.DrawText(Font, IconSize, IconPos, TextColor, Icon.c_str());
 		}
 
 		const ImVec4 NameClipRect(
@@ -943,16 +944,15 @@ void AssetBrowserPanel::DrawThumbnails(const std::vector<const DirectoryEntry*>&
 			TileMin.y + TileHeight * (HasThumbnail ? 0.68f : 0.58f),
 			TileMax.x - 4.0f,
 			TileMax.y - 2.0f);
-		DrawList->AddText(
+		DrawList.DrawText(
 			Font,
 			FontSize,
 			ImVec2(NameClipRect.x, NameClipRect.y),
 			TextColor,
 			Entry.Name.c_str(),
-			nullptr,
 			TileWidth - 8.0f,
 			&NameClipRect);
-		ImGui::PopClipRect();
+		DrawList.PopClipRect();
 
 		if (Pressed)
 		{

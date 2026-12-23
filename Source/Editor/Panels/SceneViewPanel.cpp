@@ -1,6 +1,7 @@
 #include "Editor/Panels/SceneViewPanel.h"
 #include "Editor/Icons/Icons.h"
 #include "Editor/Icons/ViewportToolAtlas.h"
+#include "Editor/ImGuiDrawing.h"
 #include "Paths.h"
 
 #include <algorithm>
@@ -227,9 +228,9 @@ void SceneViewPanel::DrawViewHeader()
 	const float HeaderWidth = ImGui::GetContentRegionAvail().x;
 	const ImVec2 HeaderMax(HeaderMin.x + HeaderWidth, HeaderMin.y + HeaderHeight);
 
-	ImDrawList* DrawList = ImGui::GetWindowDrawList();
-	DrawList->AddRectFilled(HeaderMin, HeaderMax, IM_COL32(48, 48, 48, 255));
-	DrawList->AddLine(
+	IImGuiDrawList& DrawList = ImGuiDrawList::Get();
+	DrawList.FillRect(HeaderMin, HeaderMax, IM_COL32(48, 48, 48, 255));
+	DrawList.DrawLine(
 		ImVec2(HeaderMin.x, HeaderMax.y - 0.5f),
 		ImVec2(HeaderMax.x, HeaderMax.y - 0.5f),
 		IM_COL32(24, 24, 24, 255),
@@ -341,8 +342,8 @@ void SceneViewPanel::DrawViewportTools(const ImVec2& ViewportMin)
 		LoadBlenderToolIcon(Paths::AssetPath() / "Icons" / "ViewportTools" / Tools[3].File),
 	};
 
-	ImDrawList* DrawList = ImGui::GetWindowDrawList();
-	DrawList->AddRectFilled(Layout.StripMin, Layout.StripMax, IM_COL32(42, 42, 42, 215), 4.0f * Layout.UiScale);
+	IImGuiDrawList& DrawList = ImGuiDrawList::Get();
+	DrawList.FillRect(Layout.StripMin, Layout.StripMax, IM_COL32(42, 42, 42, 215), 4.0f * Layout.UiScale);
 
 	const ImU32 ButtonHoverColor = IM_COL32(71, 114, 179, 255);
 	const ImU32 ButtonActiveColor = IM_COL32(55, 90, 141, 255);
@@ -364,11 +365,11 @@ void SceneViewPanel::DrawViewportTools(const ImVec2& ViewportMin)
 
 		if (Active || Held)
 		{
-			DrawList->AddRectFilled(ButtonMin, ButtonMax, ButtonActiveColor, 4.0f * Layout.UiScale);
+			DrawList.FillRect(ButtonMin, ButtonMax, ButtonActiveColor, 4.0f * Layout.UiScale);
 		}
 		else if (Hovered)
 		{
-			DrawList->AddRectFilled(ButtonMin, ButtonMax, ButtonHoverColor, 4.0f * Layout.UiScale);
+			DrawList.FillRect(ButtonMin, ButtonMax, ButtonHoverColor, 4.0f * Layout.UiScale);
 		}
 
 		if (Pressed)
@@ -383,7 +384,7 @@ void SceneViewPanel::DrawViewportTools(const ImVec2& ViewportMin)
 		if (ViewportToolIconTexture != 0u)
 		{
 			const ImTextureRef TextureRef(static_cast<ImTextureID>(ViewportToolIconTexture));
-			DrawList->AddImage(
+			DrawList.DrawImage(
 				TextureRef,
 				IconMin,
 				ImVec2(IconMin.x + Layout.IconSize, IconMin.y + Layout.IconSize),
@@ -400,7 +401,7 @@ void SceneViewPanel::DrawViewportTools(const ImVec2& ViewportMin)
 					ImVec2(IconMin.x + Triangle.Points[1].x * IconScale, IconMin.y + Triangle.Points[1].y * IconScale),
 					ImVec2(IconMin.x + Triangle.Points[2].x * IconScale, IconMin.y + Triangle.Points[2].y * IconScale),
 				};
-				DrawList->AddTriangleFilled(Points[0], Points[1], Points[2], Triangle.Color);
+				DrawList.FillTriangle(Points[0], Points[1], Points[2], Triangle.Color);
 			}
 		}
 	}
@@ -415,6 +416,7 @@ void SceneViewPanel::DrawViewport()
 		return;
 	}
 
+	IImGuiDrawList& DrawList = ImGuiDrawList::Get();
 	if (ViewportRenderer)
 	{
 		ViewportRenderer->SetViewportSize(
@@ -429,13 +431,13 @@ void SceneViewPanel::DrawViewport()
 		else
 		{
 			const ImVec2 ViewportMax = ViewportMin + ViewportSize;
-			ImGui::GetWindowDrawList()->AddRectFilled(ViewportMin, ViewportMax, ViewportBackgroundColor.RGBA8());
+			DrawList.FillRect(ViewportMin, ViewportMax, ViewportBackgroundColor.RGBA8());
 		}
 	}
 	else
 	{
 		const ImVec2 ViewportMax = ViewportMin + ViewportSize;
-		ImGui::GetWindowDrawList()->AddRectFilled(ViewportMin, ViewportMax, ViewportBackgroundColor.RGBA8());
+		DrawList.FillRect(ViewportMin, ViewportMax, ViewportBackgroundColor.RGBA8());
 	}
 
 	const float UiScale = ImGui::GetFontSize() / 12.0f;
@@ -473,17 +475,16 @@ void SceneViewPanel::DrawViewport()
 
 	DrawViewportTools(ViewportMin);
 
-	ImDrawList* DrawList = ImGui::GetWindowDrawList();
 	if (ModelIndex >= 0 && static_cast<size_t>(ModelIndex) < Models.size())
 	{
 		const std::string SceneLabel = string::format("(1) Scene Collection | {}", Models[static_cast<size_t>(ModelIndex)].Name);
 		const ImVec2 ViewLabelPos(
 			ToolStripMax.x + 10.0f * UiScale,
 			ViewportMin.y + 12.0f * UiScale);
-		DrawList->AddText(ImVec2(ViewLabelPos.x + 1.0f, ViewLabelPos.y + 1.0f), IM_COL32(0, 0, 0, 180), "User Perspective");
-		DrawList->AddText(ViewLabelPos, IM_COL32(230, 230, 230, 255), "User Perspective");
-		DrawList->AddText(ImVec2(ViewLabelPos.x + 1.0f, ViewLabelPos.y + ImGui::GetFontSize() + 3.0f * UiScale + 1.0f), IM_COL32(0, 0, 0, 180), SceneLabel.c_str());
-		DrawList->AddText(ImVec2(ViewLabelPos.x, ViewLabelPos.y + ImGui::GetFontSize() + 3.0f * UiScale), IM_COL32(200, 200, 200, 255), SceneLabel.c_str());
+		DrawList.DrawText(ImVec2(ViewLabelPos.x + 1.0f, ViewLabelPos.y + 1.0f), IM_COL32(0, 0, 0, 180), "User Perspective");
+		DrawList.DrawText(ViewLabelPos, IM_COL32(230, 230, 230, 255), "User Perspective");
+		DrawList.DrawText(ImVec2(ViewLabelPos.x + 1.0f, ViewLabelPos.y + ImGui::GetFontSize() + 3.0f * UiScale + 1.0f), IM_COL32(0, 0, 0, 180), SceneLabel.c_str());
+		DrawList.DrawText(ImVec2(ViewLabelPos.x, ViewLabelPos.y + ImGui::GetFontSize() + 3.0f * UiScale), IM_COL32(200, 200, 200, 255), SceneLabel.c_str());
 	}
 
 	if (ViewportRenderer)
@@ -517,7 +518,7 @@ void SceneViewPanel::DrawViewport()
 		const float MouseDeltaY = MousePosition.y - GizmoCenter.y;
 		if (MouseDeltaX * MouseDeltaX + MouseDeltaY * MouseDeltaY <= WidgetRadius * WidgetRadius)
 		{
-			DrawList->AddCircleFilled(GizmoCenter, WidgetRadius, IM_COL32(128, 128, 128, 128), 48);
+			DrawList.FillCircle(GizmoCenter, WidgetRadius, IM_COL32(128, 128, 128, 128), 48);
 		}
 
 		const float AxisVectors[3][3] =
@@ -588,20 +589,20 @@ void SceneViewPanel::DrawViewport()
 			const float BallRadius = WidgetRadius * AxisHandleSize * DepthScale;
 			if (Handle.Positive)
 			{
-				DrawList->AddLine(GizmoCenter, Handle.Position, AxisColors[Handle.Axis], 2.0f * UiScale);
-				DrawList->AddCircleFilled(Handle.Position, BallRadius, AxisColors[Handle.Axis], 32);
+				DrawList.DrawLine(GizmoCenter, Handle.Position, AxisColors[Handle.Axis], 2.0f * UiScale);
+				DrawList.FillCircle(Handle.Position, BallRadius, AxisColors[Handle.Axis], 32);
 
 				const char Label[2] = { AxisLabels[Handle.Axis][0], '\0' };
 				const ImVec2 LabelSize = ImGui::CalcTextSize(Label);
-				DrawList->AddText(
+				DrawList.DrawText(
 					ImVec2(Handle.Position.x - LabelSize.x * 0.5f, Handle.Position.y - LabelSize.y * 0.5f),
 					IM_COL32(0, 0, 0, 230),
 					Label);
 			}
 			else
 			{
-				DrawList->AddCircleFilled(Handle.Position, BallRadius, AxisFillColors[Handle.Axis], 32);
-				DrawList->AddCircle(
+				DrawList.FillCircle(Handle.Position, BallRadius, AxisFillColors[Handle.Axis], 32);
+				DrawList.StrokeCircle(
 					Handle.Position,
 					BallRadius,
 					AxisRingColors[Handle.Axis],

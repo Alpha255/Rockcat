@@ -4,6 +4,7 @@
 #include "Editor/Panels/AssetBrowserPanel.h"
 #include "Editor/Panels/SceneOutlinerPanel.h"
 #include "Editor/Icons/Icons.h"
+#include "Editor/ImGuiDrawing.h"
 #include "Core/SpdLogging.h"
 #include "Paths.h"
 
@@ -322,7 +323,7 @@ void ImGuiEditor::DrawMenuBar()
         const ImVec2 SeparatorPos = ImGui::GetCursorScreenPos();
         const float HeaderHeight = ImGui::GetFrameHeight();
         ImGui::Dummy(ImVec2(EditorStyle.TopbarSeparatorWidth, HeaderHeight));
-        ImGui::GetWindowDrawList()->AddLine(
+        ImGuiDrawList::Get().DrawLine(
             ImVec2(SeparatorPos.x, SeparatorPos.y + EditorStyle.TopbarSeparatorInset * UiScale),
             ImVec2(SeparatorPos.x, SeparatorPos.y + HeaderHeight - EditorStyle.TopbarSeparatorInset * UiScale),
             ImGui::GetColorU32(EditorStyle.TopbarSeparatorColor),
@@ -372,7 +373,7 @@ void ImGuiEditor::DrawWorkspaceTabs(float MaxScreenX)
     const float TabHeight = ImGui::GetFrameHeight();
     const float TabPaddingX = EditorStyle.WorkspaceTabPaddingX * UiScale;
     const float TabSpacing = EditorStyle.WorkspaceTabSpacing * UiScale;
-    ImDrawList* DrawList = ImGui::GetWindowDrawList();
+    IImGuiDrawList& DrawList = ImGuiDrawList::Get();
 
     for (int32_t Index = 0; Index < static_cast<int32_t>(sizeof(Workspaces) / sizeof(Workspaces[0])); ++Index)
     {
@@ -394,17 +395,17 @@ void ImGuiEditor::DrawWorkspaceTabs(float MaxScreenX)
 
         if (Active)
         {
-            DrawList->AddRectFilled(TabPos, TabPos + TabSize, ImGui::GetColorU32(EditorStyle.WorkspaceTabActiveBackground), EditorStyle.WorkspaceTabRounding * UiScale);
+            DrawList.FillRect(TabPos, TabPos + TabSize, ImGui::GetColorU32(EditorStyle.WorkspaceTabActiveBackground), EditorStyle.WorkspaceTabRounding * UiScale);
         }
         else if (Hovered)
         {
-            DrawList->AddRectFilled(TabPos, TabPos + TabSize, ImGui::GetColorU32(EditorStyle.WorkspaceTabHoveredBackground), EditorStyle.WorkspaceTabRounding * UiScale);
+            DrawList.FillRect(TabPos, TabPos + TabSize, ImGui::GetColorU32(EditorStyle.WorkspaceTabHoveredBackground), EditorStyle.WorkspaceTabRounding * UiScale);
         }
 
         const ImU32 TextColor = Active
             ? ImGui::GetColorU32(EditorStyle.WorkspaceTabActiveText)
             : (Hovered ? ImGui::GetColorU32(EditorStyle.WorkspaceTabHoveredText) : ImGui::GetColorU32(EditorStyle.WorkspaceTabText));
-        DrawList->AddText(
+        DrawList.DrawText(
             ImVec2(TabPos.x + TabPaddingX, TabPos.y + (TabHeight - TextSize.y) * 0.5f),
             TextColor,
             Label);
