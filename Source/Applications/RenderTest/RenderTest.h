@@ -64,6 +64,8 @@ private:
 		RHITexturePtr Texture;
 		uint64_t TextureId = 0u;
 		float AspectRatio = 1.0f;
+		uint32_t Width = 0u;
+		uint32_t Height = 0u;
 	};
 	std::unordered_map<std::filesystem::path, CachedAssetThumbnail> AssetThumbnails;
 	uint64_t NextAssetThumbnailTextureId = 0x425448554D000000ull;

@@ -371,7 +371,7 @@ AssetThumbnail RenderTest::LoadAssetThumbnail(const std::filesystem::path& Path)
 		{
 			return {};
 		}
-		return AssetThumbnail{ Cached->second.TextureId, Cached->second.AspectRatio };
+		return AssetThumbnail{ Cached->second.TextureId, Cached->second.AspectRatio, Cached->second.Width, Cached->second.Height };
 	}
 
 	if (!ImGuiRenderer.IsInitialized())
@@ -446,8 +446,10 @@ AssetThumbnail RenderTest::LoadAssetThumbnail(const std::filesystem::path& Path)
 	Thumbnail.Texture = std::move(Texture);
 	Thumbnail.TextureId = NextAssetThumbnailTextureId++;
 	Thumbnail.AspectRatio = static_cast<float>(ThumbnailWidth) / static_cast<float>(ThumbnailHeight);
+	Thumbnail.Width = static_cast<uint32_t>(Width);
+	Thumbnail.Height = static_cast<uint32_t>(Height);
 	ImGuiRenderer.SetExternalTexture(Thumbnail.TextureId, Thumbnail.Texture.get());
-	return AssetThumbnail{ Thumbnail.TextureId, Thumbnail.AspectRatio };
+	return AssetThumbnail{ Thumbnail.TextureId, Thumbnail.AspectRatio, Thumbnail.Width, Thumbnail.Height };
 }
 
 void RenderTest::UpdateDisplay()

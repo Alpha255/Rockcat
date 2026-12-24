@@ -5,6 +5,7 @@
 
 #include <chrono>
 #include <mutex>
+#include <vector>
 
 class LogConsolePanel : public ImGuiPanel, public SpdLogging::LogRedirector
 {
@@ -30,10 +31,12 @@ private:
 	void DrawLogs();
 	void DrainLogs();
 	void ClearLogs();
+	void ClearSelection();
+	void CopySelectedMessages() const;
 
 	struct LogLevelConfig
 	{
-		const char* Icon = nullptr;
+		const char* Name = nullptr;
 		Math::Color TextColor = Math::Color::White;
 	};
 
@@ -42,6 +45,8 @@ private:
 	std::mutex LogLock;
 	std::vector<LogMessage> PendingMessages;
 	std::vector<LogMessage> LogMessages;
+	std::vector<int32_t> SelectedMessageIDs;
+	int32_t SelectionAnchorID = -1;
 	int32_t NextMessageID = 0;
 	ImGuiTextFilter TextFilter;
 };

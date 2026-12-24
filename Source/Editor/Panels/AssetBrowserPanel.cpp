@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstring>
 
 namespace
 {
@@ -17,6 +18,34 @@ namespace
 #else
 		return Generic ? Path.generic_u8string() : Path.u8string();
 #endif
+	}
+
+	std::filesystem::path Utf8ToPath(const std::string& Text)
+	{
+#if defined(__cpp_char8_t)
+		return std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(Text.data()), Text.size()));
+#else
+		return std::filesystem::u8path(Text);
+#endif
+	}
+
+	std::string TrimAscii(const std::string& Text)
+	{
+		const auto IsSpace = [](const char Character)
+		{
+			return Character == ' ' || Character == '\t' || Character == '\r' || Character == '\n';
+		};
+		size_t Begin = 0u;
+		size_t End = Text.size();
+		while (Begin < End && IsSpace(Text[Begin]))
+		{
+			++Begin;
+		}
+		while (End > Begin && IsSpace(Text[End - 1u]))
+		{
+			--End;
+		}
+		return Text.substr(Begin, End - Begin);
 	}
 
 	void DrawBreadcrumbSeparator()
@@ -55,6 +84,7 @@ namespace
 		const ImVec4 ListRowA(0.156863f, 0.156863f, 0.156863f, 1.0f);
 		const ImVec4 ListRowB(0.168627f, 0.168627f, 0.168627f, 1.0f);
 		const ImVec4 TableHeader(0.200000f, 0.200000f, 0.200000f, 1.0f);
+		const ImVec4 FolderTint(0.800000f, 0.678431f, 0.388235f, 1.0f);
 	}
 
 	ImWchar DecodeFirstCodepoint(const char* Text)
@@ -103,6 +133,99 @@ namespace
 			std::floor(Center.x - (Glyph->X0 + Glyph->X1) * 0.5f + 0.5f),
 			std::floor(Center.y - (Glyph->Y0 + Glyph->Y1) * 0.5f + 0.5f));
 		DrawList.DrawText(Font, FontSize, Position, Color, GlyphText);
+	}
+
+	void DrawCenteredGlyph(
+		IImGuiDrawList& DrawList,
+		ImFont* Font,
+		float GlyphSize,
+		const char* GlyphText,
+		const ImVec2& ButtonMin,
+		const ImVec2& ButtonMax,
+		ImU32 Color)
+	{
+		ImFontBaked* Baked = Font->GetFontBaked(GlyphSize);
+		if (!Baked)
+		{
+			return;
+		}
+
+		ImFontGlyph* Glyph = Baked->FindGlyph(DecodeFirstCodepoint(GlyphText));
+		if (!Glyph || !Glyph->Visible)
+		{
+			return;
+		}
+
+		const ImVec2 Center((ButtonMin.x + ButtonMax.x) * 0.5f, (ButtonMin.y + ButtonMax.y) * 0.5f);
+		const ImVec2 Position(
+			std::floor(Center.x - (Glyph->X0 + Glyph->X1) * 0.5f + 0.5f),
+			std::floor(Center.y - (Glyph->Y0 + Glyph->Y1) * 0.5f + 0.5f));
+		DrawList.DrawText(Font, GlyphSize, Position, Color, GlyphText);
+	}
+
+	void DrawContainedImage(IImGuiDrawList& DrawList, const AssetThumbnail& Thumbnail, const ImVec2& BoxMin, const ImVec2& BoxMax)
+	{
+		if (Thumbnail.TextureId == 0u)
+		{
+			return;
+		}
+
+		const float BoxWidth = std::max(1.0f, BoxMax.x - BoxMin.x);
+		const float BoxHeight = std::max(1.0f, BoxMax.y - BoxMin.y);
+		const float AspectRatio = Thumbnail.AspectRatio > 0.0f ? Thumbnail.AspectRatio : 1.0f;
+		float DrawWidth = BoxWidth;
+		float DrawHeight = DrawWidth / AspectRatio;
+		if (DrawHeight > BoxHeight)
+		{
+			DrawHeight = BoxHeight;
+			DrawWidth = DrawHeight * AspectRatio;
+		}
+
+		const ImVec2 ImageMin(
+			BoxMin.x + (BoxWidth - DrawWidth) * 0.5f,
+			BoxMin.y + (BoxHeight - DrawHeight) * 0.5f);
+		const ImTextureRef TextureRef(static_cast<ImTextureID>(Thumbnail.TextureId));
+		DrawList.DrawImage(TextureRef, ImageMin, ImVec2(ImageMin.x + DrawWidth, ImageMin.y + DrawHeight));
+	}
+
+	void DrawCenteredWrappedText(
+		IImGuiDrawList& DrawList,
+		ImFont* Font,
+		float FontSize,
+		const ImVec2& TopLeft,
+		float Width,
+		float LineHeight,
+		int32_t MaxLines,
+		const char* Text,
+		ImU32 Color)
+	{
+		const char* const TextEnd = Text + std::strlen(Text);
+		const char* LineStart = Text;
+		float LineTop = TopLeft.y;
+		for (int32_t Line = 0; Line < MaxLines && LineStart < TextEnd; ++Line)
+		{
+			const char* LineEnd = Font->CalcWordWrapPosition(FontSize, LineStart, TextEnd, Width);
+			if (LineEnd <= LineStart)
+			{
+				LineEnd = TextEnd;
+			}
+
+			const std::string LineText(LineStart, LineEnd);
+			const float TextWidth = Font->CalcTextSizeA(FontSize, FLT_MAX, 0.0f, LineText.c_str()).x;
+			DrawList.DrawText(
+				Font,
+				FontSize,
+				ImVec2(TopLeft.x + std::max(0.0f, (Width - TextWidth) * 0.5f), LineTop),
+				Color,
+				LineText.c_str());
+
+			LineStart = LineEnd;
+			while (LineStart < TextEnd && *LineStart == ' ')
+			{
+				++LineStart;
+			}
+			LineTop += LineHeight;
+		}
 	}
 
 	bool BlenderCheckbox(const char* Label, bool& Value)
@@ -250,6 +373,61 @@ AssetBrowserPanel::AssetBrowserPanel(FAssetThumbnailProvider InThumbnailProvider
 	, RootDirectory(Paths::AssetPath().lexically_normal())
 	, CurrentDirectory(RootDirectory)
 {
+	RememberNavigationPath(CurrentDirectory);
+}
+
+void AssetBrowserPanel::ResolveFolderIcons()
+{
+	if (FolderIconsResolved)
+	{
+		return;
+	}
+	FolderIconsResolved = true;
+	if (!ThumbnailProvider)
+	{
+		return;
+	}
+
+	/// Colorized from Blender's release/datafiles/icons_svg/file_folder(.svg / _large.svg).
+	const std::filesystem::path IconDirectory = Paths::AssetPath() / "Icons" / "FileBrowser";
+	FolderLargeIcon = ThumbnailProvider(IconDirectory / "FolderLarge.png");
+	FolderSmallIcon = ThumbnailProvider(IconDirectory / "Folder.png");
+}
+
+bool AssetBrowserPanel::RegisterDirectoryClick(const DirectoryEntry& Entry)
+{
+	if (!Entry.IsDirectory)
+	{
+		LastDirectoryClickPath.clear();
+		return false;
+	}
+
+	/// The input is trickled across frames at low frame rates, so ImGui's frame-time double-click
+	/// window can expire between two clicks. Keep the folder activation tolerant across that delay.
+	const std::chrono::steady_clock::time_point Now = std::chrono::steady_clock::now();
+	const bool IsRepeatedClick =
+		!LastDirectoryClickPath.empty() &&
+		LastDirectoryClickPath == Entry.Path &&
+		Now - LastDirectoryClickTime <= std::chrono::milliseconds(1000);
+	LastDirectoryClickPath = Entry.Path;
+	LastDirectoryClickTime = Now;
+	return IsRepeatedClick;
+}
+
+void AssetBrowserPanel::RememberNavigationPath(const std::filesystem::path& Directory)
+{
+	const std::filesystem::path NormalizedDirectory = Directory.lexically_normal();
+	const auto Existing = std::find(NavigationHistory.begin(), NavigationHistory.end(), NormalizedDirectory);
+	if (Existing != NavigationHistory.end())
+	{
+		NavigationHistory.erase(Existing);
+	}
+	NavigationHistory.insert(NavigationHistory.begin(), NormalizedDirectory);
+	constexpr size_t MaxHistory = 16u;
+	if (NavigationHistory.size() > MaxHistory)
+	{
+		NavigationHistory.resize(MaxHistory);
+	}
 }
 
 void AssetBrowserPanel::SetOnSelectionChanged(FOnSelectionChanged&& Callback)
@@ -265,8 +443,14 @@ void AssetBrowserPanel::OnDraw()
 		DirectoryDirty = false;
 	}
 
-	DrawToolBar();
+	ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, ImGui::GetStyle().ScrollbarSize * 0.5f);
+	ImGui::PushStyleColor(ImGuiCol_ScrollbarBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+	ImGui::PushStyleColor(ImGuiCol_ScrollbarGrab, BlenderPalette::Accent);
+	ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabHovered, BlenderPalette::AccentHovered);
+	ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabActive, BlenderPalette::AccentActive);
+
 	DrawBreadcrumb();
+	DrawToolBar();
 	ImGui::Separator();
 
 	const float AvailableWidth = ImGui::GetContentRegionAvail().x;
@@ -298,6 +482,8 @@ void AssetBrowserPanel::OnDraw()
 	}
 	ImGui::EndChild();
 	ImGui::PopStyleColor(2);
+	ImGui::PopStyleColor(4);
+	ImGui::PopStyleVar();
 }
 
 void AssetBrowserPanel::DrawSplitter(float& LeftWidth, float MinWidth, float MaxWidth)
@@ -333,28 +519,10 @@ void AssetBrowserPanel::DrawSplitter(float& LeftWidth, float MinWidth, float Max
 
 void AssetBrowserPanel::DrawToolBar()
 {
-	ImGui::AlignTextToFramePadding();
-
-	ImGui::BeginDisabled(CurrentDirectory == RootDirectory);
-	if (ImGui::Button(ICON_ASSET_UP))
-	{
-		NavigateTo(CurrentDirectory.parent_path());
-	}
-	ImGui::EndDisabled();
-	ImGui::DrawToolTip("Up");
-
-	ImGui::SameLine();
-	if (ImGui::Button(ICON_ASSET_REFRESH))
-	{
-		DirectoryDirty = true;
-	}
-	ImGui::DrawToolTip("Refresh");
-
 	const ImGuiStyle& Style = ImGui::GetStyle();
 	const float ButtonSize = ImGui::GetFrameHeight();
 	const float ControlsWidth = ButtonSize * 4.0f;
 
-	ImGui::SameLine();
 	const float SearchWidth = std::max(
 		ImGui::GetFontSize() * 6.0f,
 		ImGui::GetContentRegionAvail().x - ControlsWidth - Style.ItemSpacing.x);
@@ -608,39 +776,269 @@ void AssetBrowserPanel::DrawViewOptionsMenu()
 void AssetBrowserPanel::DrawBreadcrumb()
 {
 	const ImGuiStyle& Style = ImGui::GetStyle();
-	const ImVec2 CompactFramePadding(0.0f, Style.FramePadding.y);
-	ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, CompactFramePadding);
+	const float FontSize = ImGui::GetFontSize();
+	const float UiScale = FontSize / 12.0f;
+	const float FrameHeight = ImGui::GetFrameHeight();
+	const float Rounding = 3.0f * UiScale;
+	ImFont* Font = ImGui::GetFont();
+	IImGuiDrawList& DrawList = ImGuiDrawList::Get();
 
-	const string RootName = GetDirectoryName(RootDirectory);
-	if (ImGui::SmallButton(RootName.c_str()))
+	const float NavigationGap = 4.0f * UiScale;
+	const float NavigationButtonSize = FrameHeight;
+	const auto DrawNavigationButton = [&](const char* WidgetID, const char* Icon, bool CanNavigate) -> bool
 	{
-		NavigateTo(RootDirectory);
+		const ImVec2 ButtonMin = ImGui::GetCursorScreenPos();
+		const bool Pressed = ImGui::InvisibleButton(WidgetID, ImVec2(NavigationButtonSize, FrameHeight)) && CanNavigate;
+		const bool Hovered = CanNavigate && ImGui::IsItemHovered();
+		const bool Held = CanNavigate && ImGui::IsItemActive();
+		const ImVec2 ButtonMax(ButtonMin.x + NavigationButtonSize, ButtonMin.y + FrameHeight);
+		const ImVec2 Center(ButtonMin.x + NavigationButtonSize * 0.5f, ButtonMin.y + FrameHeight * 0.5f);
+		const float Radius = std::min(NavigationButtonSize, FrameHeight) * 0.5f - 1.0f;
+		const ImVec4 GlyphColor = CanNavigate
+			? ((Hovered || Held) ? ImVec4(1.0f, 1.0f, 1.0f, 1.0f) : BlenderPalette::Text)
+			: ImVec4(0.42f, 0.42f, 0.42f, 1.0f);
+		if (Hovered || Held)
+		{
+			DrawList.FillCircle(Center, Radius, ImGui::GetColorU32(BlenderPalette::WidgetDark));
+		}
+		DrawList.StrokeCircle(Center, Radius, ImGui::GetColorU32(GlyphColor), 24, 1.0f);
+		DrawCenteredGlyph(DrawList, Font, FontSize * 0.78f, Icon, ButtonMin, ButtonMax, ImGui::GetColorU32(GlyphColor));
+		return Pressed;
+	};
+	const bool BackPressed = DrawNavigationButton("##AssetHistoryBack", ICON_BLENDER_BACK, !BackHistory.empty());
+	ImGui::SameLine(0.0f, NavigationGap);
+	const bool ForwardPressed = DrawNavigationButton("##AssetHistoryForward", ICON_BLENDER_FORWARD, !ForwardHistory.empty());
+	ImGui::SameLine(0.0f, NavigationGap);
+	if (BackPressed)
+	{
+		GoBack();
+	}
+	if (ForwardPressed)
+	{
+		GoForward();
 	}
 
-	std::error_code Error;
-	const std::filesystem::path RelativePath = std::filesystem::relative(CurrentDirectory, RootDirectory, Error);
-	if (!Error && !RelativePath.empty() && RelativePath != ".")
+	const float FullWidth = std::max(1.0f, ImGui::GetContentRegionAvail().x);
+	const ImVec2 BarMin = ImGui::GetCursorScreenPos();
+	const ImVec2 BarMax(BarMin.x + FullWidth, BarMin.y + FrameHeight);
+
+	if (PathEditing)
 	{
-		std::filesystem::path AccumulatedPath = RootDirectory;
-		int32_t ComponentIndex = 0;
-		for (const std::filesystem::path& Part : RelativePath)
+		if (PathEditFocusRequested)
 		{
-			AccumulatedPath /= Part;
-
-			ImGui::SameLine(0.0f, 0.0f);
-			DrawBreadcrumbSeparator();
-			ImGui::SameLine(0.0f, 0.0f);
-
-			IMGUI_SCOPED_ID(ComponentIndex++);
-			const string PartName(PathToUtf8(Part));
-			if (ImGui::SmallButton(PartName.c_str()))
+			ImGui::SetKeyboardFocusHere();
+			PathEditFocusRequested = false;
+		}
+		ImGui::SetNextItemWidth(FullWidth);
+		const bool Committed = ImGui::InputText(
+			"##AssetPathEditor",
+			PathEditBuffer.data(),
+			PathEditBuffer.size(),
+			ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
+		if (Committed)
+		{
+			const string EnteredText = TrimAscii(string(PathEditBuffer.data()));
+			bool Navigated = false;
+			if (!EnteredText.empty())
 			{
-				NavigateTo(AccumulatedPath);
+				std::filesystem::path Candidate = Utf8ToPath(EnteredText);
+				std::error_code Error;
+				if (!Candidate.is_absolute())
+				{
+					string RelativeText = EnteredText;
+					while (!RelativeText.empty() && (RelativeText.front() == '/' || RelativeText.front() == '\\'))
+					{
+						RelativeText.erase(RelativeText.begin());
+					}
+
+					Candidate = RootDirectory / Utf8ToPath(RelativeText);
+					if (!std::filesystem::is_directory(Candidate, Error))
+					{
+						const std::filesystem::path FromAssetParent = RootDirectory.parent_path() / Utf8ToPath(RelativeText);
+						if (std::filesystem::is_directory(FromAssetParent, Error))
+						{
+							Candidate = FromAssetParent;
+						}
+					}
+				}
+
+				Candidate = Candidate.lexically_normal();
+				if (std::filesystem::is_directory(Candidate, Error))
+				{
+					PathEditing = false;
+					NavigateTo(Candidate);
+					PathEditing = false;
+					Navigated = true;
+				}
+			}
+
+			if (!Navigated)
+			{
+				PathEditFocusRequested = true;
+			}
+		}
+
+		if (!Committed && ImGui::IsItemDeactivated())
+		{
+			PathEditing = false;
+		}
+		return;
+	}
+
+	DrawList.FillRect(BarMin, BarMax, ImGui::GetColorU32(BlenderPalette::MenuBackground), Rounding);
+
+	const float ArrowWidth = FrameHeight;
+	const float PathAreaWidth = std::max(1.0f, FullWidth - ArrowWidth);
+	if (ImGui::InvisibleButton("##AssetPathField", ImVec2(PathAreaWidth, FrameHeight)))
+	{
+		const string CurrentPathText = PathToUtf8(CurrentDirectory, true);
+		const size_t CopyLength = std::min(CurrentPathText.size(), PathEditBuffer.size() - 1u);
+		std::memcpy(PathEditBuffer.data(), CurrentPathText.data(), CopyLength);
+		PathEditBuffer[CopyLength] = '\0';
+		PathEditing = true;
+		PathEditFocusRequested = true;
+	}
+	const bool PathHovered = ImGui::IsItemHovered();
+	const ImVec2 MousePosition = ImGui::GetIO().MousePos;
+
+	std::vector<string> BreadcrumbLabels;
+	std::error_code RelativeError;
+	if (IsDescendantOf(CurrentDirectory, RootDirectory))
+	{
+		BreadcrumbLabels.push_back(GetDirectoryName(RootDirectory));
+		const std::filesystem::path RelativePath = std::filesystem::relative(CurrentDirectory, RootDirectory, RelativeError);
+		if (!RelativeError && !RelativePath.empty() && RelativePath != ".")
+		{
+			for (const std::filesystem::path& Part : RelativePath)
+			{
+				BreadcrumbLabels.push_back(PathToUtf8(Part));
 			}
 		}
 	}
+	else
+	{
+		BreadcrumbLabels.push_back(PathToUtf8(CurrentDirectory, true));
+	}
 
+	const float TextY = BarMin.y + (FrameHeight - ImGui::GetTextLineHeight()) * 0.5f;
+	const ImU32 TextColor = ImGui::GetColorU32(BlenderPalette::Text);
+	const ImU32 SeparatorColor = ImGui::GetColorU32(BlenderPalette::TextMuted);
+	const float SeparatorWidth = FontSize * 0.55f;
+	float TextX = BarMin.x + 8.0f * UiScale;
+	DrawList.PushClipRect(
+		ImVec2(BarMin.x + 3.0f * UiScale, BarMin.y),
+		ImVec2(BarMin.x + PathAreaWidth - 3.0f * UiScale, BarMax.y),
+		true);
+	for (size_t Index = 0u; Index < BreadcrumbLabels.size(); ++Index)
+	{
+		const string& Label = BreadcrumbLabels[Index];
+		const float LabelWidth = Font->CalcTextSizeA(FontSize, FLT_MAX, 0.0f, Label.c_str()).x;
+		const ImVec2 SegmentMin(TextX - 3.0f * UiScale, BarMin.y + 2.0f * UiScale);
+		const ImVec2 SegmentMax(TextX + LabelWidth + 3.0f * UiScale, BarMax.y - 2.0f * UiScale);
+		const bool SegmentHovered =
+			PathHovered &&
+			MousePosition.x >= SegmentMin.x && MousePosition.x < SegmentMax.x &&
+			MousePosition.y >= BarMin.y && MousePosition.y < BarMax.y;
+		if (SegmentHovered)
+		{
+			DrawList.FillRect(SegmentMin, SegmentMax, ImGui::GetColorU32(BlenderPalette::WidgetBackground), 2.0f * UiScale);
+		}
+
+		DrawList.DrawText(Font, FontSize, ImVec2(TextX, TextY), TextColor, Label.c_str());
+		TextX += LabelWidth;
+		if (Index + 1u < BreadcrumbLabels.size())
+		{
+			TextX += 4.0f * UiScale;
+			const float SeparatorCenterX = TextX + SeparatorWidth * 0.5f;
+			const float SeparatorCenterY = BarMin.y + FrameHeight * 0.5f;
+			const float SeparatorHalfWidth = FontSize * 0.16f;
+			const float SeparatorHalfHeight = FontSize * 0.22f;
+			const float SeparatorThickness = std::max(1.0f, FontSize * 0.08f);
+			DrawList.DrawLine(
+				ImVec2(SeparatorCenterX - SeparatorHalfWidth, SeparatorCenterY - SeparatorHalfHeight),
+				ImVec2(SeparatorCenterX + SeparatorHalfWidth, SeparatorCenterY),
+				SeparatorColor,
+				SeparatorThickness);
+			DrawList.DrawLine(
+				ImVec2(SeparatorCenterX + SeparatorHalfWidth, SeparatorCenterY),
+				ImVec2(SeparatorCenterX - SeparatorHalfWidth, SeparatorCenterY + SeparatorHalfHeight),
+				SeparatorColor,
+				SeparatorThickness);
+			TextX += SeparatorWidth + 4.0f * UiScale;
+		}
+	}
+	DrawList.PopClipRect();
+
+	ImGui::SameLine(0.0f, 0.0f);
+	const ImVec2 ArrowMin(BarMin.x + PathAreaWidth, BarMin.y);
+	const bool ArrowPressed = ImGui::InvisibleButton("##AssetPathHistoryButton", ImVec2(ArrowWidth, FrameHeight));
+	const bool ArrowHovered = ImGui::IsItemHovered();
+	const bool ArrowHeld = ImGui::IsItemActive();
+	if (ArrowHovered || ArrowHeld)
+	{
+		DrawList.FillRect(
+			ArrowMin,
+			BarMax,
+			ImGui::GetColorU32(BlenderPalette::WidgetBackground),
+			Rounding,
+			ImDrawFlags_RoundTopRight | ImDrawFlags_RoundBottomRight);
+	}
+	DrawCenteredGlyph(
+		DrawList,
+		ICON_BLENDER_DOWNARROW_HLT,
+		ArrowMin,
+		BarMax,
+		ImGui::GetColorU32((ArrowHovered || ArrowHeld) ? ImVec4(1.0f, 1.0f, 1.0f, 1.0f) : BlenderPalette::Text));
+	DrawList.StrokeRect(BarMin, BarMax, ImGui::GetColorU32(BlenderPalette::WidgetBackground), Rounding, 1.0f);
+
+	if (ArrowPressed)
+	{
+		ImGui::OpenPopup("##AssetPathHistoryPopup");
+	}
+
+	ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 4.0f * UiScale);
+	ImGui::PushStyleColor(ImGuiCol_Text, BlenderPalette::Text);
+	ImGui::PushStyleColor(ImGuiCol_PopupBg, BlenderPalette::MenuBackground);
+	ImGui::PushStyleColor(ImGuiCol_Border, BlenderPalette::Border);
+	ImGui::PushStyleColor(ImGuiCol_Header, BlenderPalette::Accent);
+	ImGui::PushStyleColor(ImGuiCol_HeaderHovered, BlenderPalette::AccentHovered);
+	ImGui::PushStyleColor(ImGuiCol_HeaderActive, BlenderPalette::AccentActive);
+	ImGui::PushStyleColor(ImGuiCol_FrameBg, BlenderPalette::WidgetBackground);
+	ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, BlenderPalette::WidgetHovered);
+	ImGui::PushStyleColor(ImGuiCol_FrameBgActive, BlenderPalette::WidgetDark);
+	ImGui::PushStyleColor(ImGuiCol_Button, BlenderPalette::WidgetBackground);
+	ImGui::PushStyleColor(ImGuiCol_ButtonHovered, BlenderPalette::WidgetHovered);
+	ImGui::PushStyleColor(ImGuiCol_ButtonActive, BlenderPalette::AccentActive);
+	ImGui::PushStyleColor(ImGuiCol_CheckMark, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
+	ImGui::PushStyleColor(ImGuiCol_Separator, BlenderPalette::Separator);
+	ImGui::PushStyleColor(ImGuiCol_TextDisabled, BlenderPalette::TextMuted);
+	std::filesystem::path PendingHistoryNavigation;
+	bool HasPendingHistoryNavigation = false;
+	if (ImGui::BeginPopup("##AssetPathHistoryPopup"))
+	{
+		ImGui::TextDisabled("HISTORY");
+		ImGui::Separator();
+		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(Style.ItemSpacing.x, 2.0f * UiScale));
+		for (const std::filesystem::path& HistoryPath : NavigationHistory)
+		{
+			const string HistoryText = PathToUtf8(HistoryPath, true);
+			const bool IsCurrent = HistoryPath == CurrentDirectory;
+			if (ImGui::Selectable(HistoryText.c_str(), IsCurrent))
+			{
+				PendingHistoryNavigation = HistoryPath;
+				HasPendingHistoryNavigation = true;
+			}
+		}
+		ImGui::PopStyleVar();
+		ImGui::EndPopup();
+	}
+	ImGui::PopStyleColor(15);
 	ImGui::PopStyleVar();
+
+	if (HasPendingHistoryNavigation)
+	{
+		NavigateTo(PendingHistoryNavigation);
+	}
 }
 
 void AssetBrowserPanel::DrawDirectoryTree()
@@ -695,11 +1093,12 @@ void AssetBrowserPanel::DrawContent()
 
 	std::vector<const DirectoryEntry*> VisibleEntries;
 	CollectVisibleEntries(VisibleEntries);
+	ResolveFolderIcons();
 
 	ImGui::PushStyleColor(ImGuiCol_Text, BlenderPalette::Text);
 	ImGui::PushStyleColor(ImGuiCol_Header, BlenderPalette::Accent);
-	ImGui::PushStyleColor(ImGuiCol_HeaderHovered, BlenderPalette::AccentHovered);
-	ImGui::PushStyleColor(ImGuiCol_HeaderActive, BlenderPalette::AccentActive);
+	ImGui::PushStyleColor(ImGuiCol_HeaderHovered, BlenderPalette::WidgetDark);
+	ImGui::PushStyleColor(ImGuiCol_HeaderActive, BlenderPalette::Accent);
 	ImGui::PushStyleColor(ImGuiCol_TableHeaderBg, BlenderPalette::TableHeader);
 	ImGui::PushStyleColor(ImGuiCol_TableRowBg, BlenderPalette::ListRowA);
 	ImGui::PushStyleColor(ImGuiCol_TableRowBgAlt, BlenderPalette::ListRowB);
@@ -728,6 +1127,19 @@ void AssetBrowserPanel::DrawContent()
 
 void AssetBrowserPanel::DrawVerticalList(const std::vector<const DirectoryEntry*>& VisibleEntries)
 {
+	const float FontSize = ImGui::GetFontSize();
+	const float UiScale = FontSize / 12.0f;
+	const float TextLineHeight = ImGui::GetTextLineHeight();
+	const float ItemHeight = std::round(TextLineHeight * 1.35f);
+	const float TextOffsetY = (ItemHeight - TextLineHeight) * 0.5f;
+	const float IconSlotWidth = std::round(FontSize * 1.1f);
+	const float IconGap = 4.0f * UiScale;
+	const float RowPaddingX = 2.0f * UiScale;
+	const float DateWidth = FontSize * 8.5f;
+	const float SizeWidth = FontSize * 4.5f;
+	const float OuterPaddingX = 5.0f;
+	const float OuterPaddingTop = 0.0f;
+
 	int32_t ColumnCount = 1;
 	if (ShowDateColumn)
 	{
@@ -738,114 +1150,318 @@ void AssetBrowserPanel::DrawVerticalList(const std::vector<const DirectoryEntry*
 		++ColumnCount;
 	}
 
-	if (!ImGui::BeginTable("AssetBrowserEntries", ColumnCount,
-		ImGuiTableFlags_NoSavedSettings |
-		ImGuiTableFlags_RowBg |
-		ImGuiTableFlags_SizingStretchProp |
-		ImGuiTableFlags_ScrollY))
+	const ImVec2 StartPosition = ImGui::GetCursorScreenPos();
+	const float FullWidth = std::max(1.0f, ImGui::GetContentRegionAvail().x);
+	const float BodyRegionWidth = std::max(1.0f, FullWidth - OuterPaddingX);
+	const float HeaderPaddingY = 3.75f * UiScale;
+	const float HeaderHeight = std::round(TextLineHeight + 2.0f * HeaderPaddingY);
+	const float BodyTop = StartPosition.y + HeaderHeight + std::max(0.0f, ImGui::GetStyle().ItemSpacing.y + OuterPaddingTop);
+	const auto SetupColumns = [&]()
 	{
-		return;
-	}
-
-	ImGui::TableSetupScrollFreeze(0, 1);
-	ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch);
-	if (ShowDateColumn)
-	{
-		ImGui::TableSetupColumn("Date Modified", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 8.5f);
-	}
-	if (ShowSizeColumn)
-	{
-		ImGui::TableSetupColumn("Size", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 4.5f);
-	}
-	ImGui::TableHeadersRow();
-
-	bool Navigated = false;
-	for (size_t Index = 0u; Index < VisibleEntries.size(); ++Index)
-	{
-		const DirectoryEntry& Entry = *VisibleEntries[Index];
-		ImGui::TableNextRow();
-		ImGui::TableSetColumnIndex(0);
-		IMGUI_SCOPED_ID(static_cast<int32_t>(Index));
-
-		const bool IsSelected = Entry.Path == SelectedPath;
-		const string Label = string::format("{} {}", GetEntryIcon(Entry.IsDirectory, Entry.Extension), Entry.Name.c_str());
-		if (ImGui::Selectable(Label.c_str(), IsSelected, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick))
-		{
-			Select(Entry.Path);
-			if (Entry.IsDirectory && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
-			{
-				NavigateTo(Entry.Path);
-				Navigated = true;
-			}
-		}
-		DrawEntryToolTip(Entry);
-
-		int32_t ColumnIndex = 1;
+		ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch);
 		if (ShowDateColumn)
 		{
-			ImGui::TableSetColumnIndex(ColumnIndex++);
-			const string TimeText = FormatModifiedTime(Entry.ModifiedTime, Entry.HasModifiedTime);
-			ImGui::TextUnformatted(TimeText.c_str());
+			ImGui::TableSetupColumn("Date Modified", ImGuiTableColumnFlags_WidthFixed, DateWidth);
 		}
 		if (ShowSizeColumn)
 		{
-			ImGui::TableSetColumnIndex(ColumnIndex++);
-			if (!Entry.IsDirectory)
-			{
-				const string SizeText = FormatByteSize(Entry.Size);
-				ImGui::TextUnformatted(SizeText.c_str());
-			}
+			ImGui::TableSetupColumn("Size", ImGuiTableColumnFlags_WidthFixed, SizeWidth);
 		}
+	};
 
-		if (Navigated)
+	/// Draw the rows first so the header can follow the body width, including the scrollbar only when it is visible.
+	float BodyContentWidth = BodyRegionWidth;
+	ImGui::SetCursorScreenPos(ImVec2(StartPosition.x, BodyTop));
+	ImGui::Dummy(ImVec2(0.0f, 0.0f));
+	ImGui::SetCursorScreenPos(ImVec2(StartPosition.x, BodyTop));
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+	if (ImGui::BeginChild(
+		"AssetBrowserEntriesBody",
+		ImVec2(BodyRegionWidth, 0.0f),
+		ImGuiChildFlags_None))
+	{
+		BodyContentWidth = ImGui::GetContentRegionAvail().x;
+		const float BodyTableWidth = std::max(1.0f, BodyContentWidth - OuterPaddingX);
+		const ImVec2 BodyPosition = ImGui::GetCursorScreenPos();
+		ImGui::SetCursorScreenPos(ImVec2(BodyPosition.x + OuterPaddingX, BodyPosition.y));
+
+		if (ImGui::BeginTable("AssetBrowserEntries", ColumnCount,
+			ImGuiTableFlags_NoSavedSettings |
+			ImGuiTableFlags_RowBg |
+			ImGuiTableFlags_SizingStretchProp,
+			ImVec2(BodyTableWidth, 0.0f)))
 		{
-			break;
+			SetupColumns();
+
+			bool Navigated = false;
+			IImGuiDrawList& DrawList = ImGuiDrawList::Get();
+			ImFont* Font = ImGui::GetFont();
+			for (size_t Index = 0u; Index < VisibleEntries.size(); ++Index)
+			{
+				const DirectoryEntry& Entry = *VisibleEntries[Index];
+				ImGui::TableNextRow();
+				ImGui::TableSetColumnIndex(0);
+				IMGUI_SCOPED_ID(static_cast<int32_t>(Index));
+
+				const bool IsSelected = Entry.Path == SelectedPath;
+				if (IsSelected)
+				{
+					ImGui::PushStyleColor(ImGuiCol_HeaderHovered, BlenderPalette::Accent);
+				}
+				const bool Pressed = ImGui::Selectable(
+					"##AssetListEntry",
+					IsSelected,
+					ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick | ImGuiSelectableFlags_NoPadWithHalfSpacing,
+					ImVec2(0.0f, ItemHeight));
+				if (IsSelected)
+				{
+					ImGui::PopStyleColor();
+				}
+				const ImVec2 RowMin = ImGui::GetItemRectMin();
+				const ImVec2 RowMax = ImGui::GetItemRectMax();
+				const ImU32 TextColor = ImGui::GetColorU32(ImGuiCol_Text);
+
+				const ImVec2 IconMin(RowMin.x + RowPaddingX, RowMin.y);
+				const ImVec2 IconMax(IconMin.x + IconSlotWidth, RowMax.y);
+				if (Entry.IsDirectory && FolderSmallIcon.TextureId != 0u)
+				{
+					DrawContainedImage(DrawList, FolderSmallIcon, IconMin, IconMax);
+				}
+				else if (Entry.IsDirectory)
+				{
+					DrawCenteredGlyph(DrawList, ICON_ASSET_FOLDER, IconMin, IconMax, ImGui::GetColorU32(BlenderPalette::FolderTint));
+				}
+				else
+				{
+					DrawCenteredGlyph(DrawList, GetEntryIcon(false, Entry.Extension), IconMin, IconMax, TextColor);
+				}
+
+				const float NameLeft = RowMin.x + RowPaddingX + IconSlotWidth + IconGap;
+				const float NameRight = RowMax.x - (ShowDateColumn ? DateWidth : 0.0f) - (ShowSizeColumn ? SizeWidth : 0.0f) - 4.0f * UiScale;
+				const ImVec4 NameClipRect(NameLeft, RowMin.y, NameRight, RowMax.y);
+				DrawList.DrawText(
+					Font,
+					FontSize,
+					ImVec2(NameLeft, RowMin.y + TextOffsetY),
+					TextColor,
+					Entry.Name.c_str(),
+					0.0f,
+					&NameClipRect);
+				DrawEntryToolTip(Entry);
+
+				if (Pressed)
+				{
+					Select(Entry.Path);
+					const bool IsRepeatedDirectoryClick = RegisterDirectoryClick(Entry);
+					if (Entry.IsDirectory && (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) || IsRepeatedDirectoryClick))
+					{
+						LastDirectoryClickPath.clear();
+						NavigateTo(Entry.Path);
+						Navigated = true;
+					}
+				}
+
+				int32_t ColumnIndex = 1;
+				if (ShowDateColumn)
+				{
+					ImGui::TableSetColumnIndex(ColumnIndex++);
+					const string TimeText = FormatModifiedTime(Entry.ModifiedTime, Entry.HasModifiedTime);
+					ImGui::SetCursorPosY(ImGui::GetCursorPosY() + TextOffsetY);
+					ImGui::TextUnformatted(TimeText.c_str());
+				}
+				if (ShowSizeColumn)
+				{
+					ImGui::TableSetColumnIndex(ColumnIndex++);
+					if (!Entry.IsDirectory)
+					{
+						const string SizeText = FormatByteSize(Entry.Size);
+						const float TextWidth = ImGui::CalcTextSize(SizeText.c_str()).x;
+						ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, ImGui::GetContentRegionAvail().x - TextWidth));
+						ImGui::SetCursorPosY(ImGui::GetCursorPosY() + TextOffsetY);
+						ImGui::TextUnformatted(SizeText.c_str());
+					}
+				}
+
+				if (Navigated)
+				{
+					break;
+				}
+			}
+
+			ImGui::EndTable();
 		}
 	}
+	ImGui::EndChild();
+	ImGui::PopStyleVar();
+	const ImVec2 AfterChildPosition = ImGui::GetCursorScreenPos();
 
-	ImGui::EndTable();
+	/// The header stays flush with the top-left corner; only the item rows below it are inset.
+	const float HeaderWidth = std::max(1.0f, BodyContentWidth);
+	ImGui::SetCursorScreenPos(StartPosition);
+	if (ImGui::BeginTable("AssetBrowserEntriesHeader", ColumnCount,
+		ImGuiTableFlags_NoSavedSettings |
+		ImGuiTableFlags_SizingStretchProp,
+		ImVec2(HeaderWidth, 0.0f)))
+	{
+		SetupColumns();
+		ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(ImGui::GetStyle().CellPadding.x, HeaderPaddingY));
+		ImGui::TableHeadersRow();
+		ImGui::PopStyleVar();
+		ImGui::EndTable();
+
+		/// Extend the header background across the scrollbar gutter so the band is full-bleed.
+		const float HeaderBottom = ImGui::GetCursorScreenPos().y - ImGui::GetStyle().ItemSpacing.y;
+		IImGuiDrawList& HeaderDrawList = ImGuiDrawList::Get();
+		HeaderDrawList.FillRect(
+			ImVec2(StartPosition.x + HeaderWidth, StartPosition.y),
+			ImVec2(StartPosition.x + FullWidth, HeaderBottom),
+			ImGui::GetColorU32(ImGuiCol_TableHeaderBg));
+	}
+	const ImVec2 RestorePosition(AfterChildPosition.x, AfterChildPosition.y - ImGui::GetStyle().ItemSpacing.y);
+	ImGui::SetCursorScreenPos(RestorePosition);
+	ImGui::Dummy(ImVec2(0.0f, 0.0f));
 }
 
 void AssetBrowserPanel::DrawHorizontalList(const std::vector<const DirectoryEntry*>& VisibleEntries)
 {
-	const float CellWidth = ImGui::GetFontSize() * 11.0f;
-	const float AvailableWidth = std::max(1.0f, ImGui::GetContentRegionAvail().x);
-	const int32_t ColumnCount = std::max(1, static_cast<int32_t>(AvailableWidth / CellWidth));
+	const float FontSize = ImGui::GetFontSize();
+	const float UiScale = FontSize / 12.0f;
+	const float TextLineHeight = ImGui::GetTextLineHeight();
+	const float ItemHeight = std::round(TextLineHeight * 1.35f);
+	const float CellPaddingY = 2.0f * UiScale;
+	const float RowPitch = ItemHeight + 2.0f * CellPaddingY;
+	const float TileWidth = 500.0f * UiScale;
+	const float ColumnPaddingX = 8.0f * UiScale;
+	const float ColumnStep = TileWidth + 2.0f * ColumnPaddingX;
+	const float TextOffsetY = (ItemHeight - TextLineHeight) * 0.5f;
+	const float IconSlotWidth = std::round(FontSize * 1.1f);
+	const float IconGap = 4.0f * UiScale;
+	const float RowPaddingX = 2.0f * UiScale;
+	const float DateWidth = FontSize * 8.5f;
+	const float SizeWidth = FontSize * 4.0f;
+	const float DateGap = 4.0f * FontSize;
+	const float RightPadding = 1.5f * FontSize;
+	const float OuterPaddingX = std::max(2.0f, std::round(FontSize * 0.375f));
+	const float OuterPaddingTop = std::max(2.0f, std::round(FontSize * 0.25f));
+	const float AvailableHeight = std::max(1.0f, ImGui::GetContentRegionAvail().y - OuterPaddingTop);
+	const float AvailableWidth = std::max(1.0f, ImGui::GetContentRegionAvail().x - 2.0f * OuterPaddingX);
+	const int32_t RowCount = std::max(1, static_cast<int32_t>(std::floor(AvailableHeight / RowPitch)));
+	const int32_t ColumnCount = std::max(1, static_cast<int32_t>((VisibleEntries.size() + RowCount - 1) / RowCount));
 
+	const ImVec2 TableOrigin = ImGui::GetCursorScreenPos();
+	ImGui::SetCursorScreenPos(ImVec2(TableOrigin.x + OuterPaddingX, TableOrigin.y + OuterPaddingTop));
+	ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(ColumnPaddingX, CellPaddingY));
 	if (!ImGui::BeginTable("AssetBrowserHorizontalList", ColumnCount,
 		ImGuiTableFlags_NoSavedSettings |
 		ImGuiTableFlags_RowBg |
-		ImGuiTableFlags_SizingStretchSame |
-		ImGuiTableFlags_ScrollY))
+		ImGuiTableFlags_SizingFixedFit |
+		ImGuiTableFlags_ScrollX |
+		ImGuiTableFlags_ScrollY,
+		ImVec2(AvailableWidth, 0.0f)))
 	{
+		ImGui::PopStyleVar();
 		return;
 	}
 
 	for (int32_t ColumnIndex = 0; ColumnIndex < ColumnCount; ++ColumnIndex)
 	{
-		ImGui::TableSetupColumn("##AssetHorizontalCell", ImGuiTableColumnFlags_WidthStretch);
+		ImGui::TableSetupColumn("##AssetHorizontalCell", ImGuiTableColumnFlags_WidthFixed, ColumnStep);
 	}
 
 	bool Navigated = false;
-	for (size_t Index = 0u; Index < VisibleEntries.size(); ++Index)
+	IImGuiDrawList& DrawList = ImGuiDrawList::Get();
+	ImFont* Font = ImGui::GetFont();
+	for (int32_t RowIndex = 0; RowIndex < RowCount; ++RowIndex)
 	{
-		ImGui::TableNextColumn();
-		const DirectoryEntry& Entry = *VisibleEntries[Index];
-		IMGUI_SCOPED_ID(static_cast<int32_t>(Index));
-
-		const bool IsSelected = Entry.Path == SelectedPath;
-		const string Label = string::format("{} {}", GetEntryIcon(Entry.IsDirectory, Entry.Extension), Entry.Name.c_str());
-		if (ImGui::Selectable(Label.c_str(), IsSelected, ImGuiSelectableFlags_AllowDoubleClick))
+		for (int32_t ColumnIndex = 0; ColumnIndex < ColumnCount; ++ColumnIndex)
 		{
-			Select(Entry.Path);
-			if (Entry.IsDirectory && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+			ImGui::TableNextColumn();
+			const size_t Index = static_cast<size_t>(ColumnIndex) * static_cast<size_t>(RowCount) + static_cast<size_t>(RowIndex);
+			if (Index >= VisibleEntries.size())
 			{
-				NavigateTo(Entry.Path);
-				Navigated = true;
+				continue;
+			}
+
+			const DirectoryEntry& Entry = *VisibleEntries[Index];
+			IMGUI_SCOPED_ID(static_cast<int32_t>(Index));
+			const bool IsSelected = Entry.Path == SelectedPath;
+			if (IsSelected)
+			{
+				ImGui::PushStyleColor(ImGuiCol_HeaderHovered, BlenderPalette::Accent);
+			}
+			const bool Pressed = ImGui::Selectable(
+				"##AssetHorizontalEntry",
+				IsSelected,
+				ImGuiSelectableFlags_AllowDoubleClick | ImGuiSelectableFlags_NoPadWithHalfSpacing,
+				ImVec2(TileWidth, ItemHeight));
+			if (IsSelected)
+			{
+				ImGui::PopStyleColor();
+			}
+
+			const ImVec2 RowMin = ImGui::GetItemRectMin();
+			const ImVec2 RowMax = ImGui::GetItemRectMax();
+			const ImU32 TextColor = ImGui::GetColorU32(ImGuiCol_Text);
+			const ImVec2 IconMin(RowMin.x + RowPaddingX, RowMin.y);
+			const ImVec2 IconMax(IconMin.x + IconSlotWidth, RowMax.y);
+			if (Entry.IsDirectory && FolderSmallIcon.TextureId != 0u)
+			{
+				DrawContainedImage(DrawList, FolderSmallIcon, IconMin, IconMax);
+			}
+			else if (Entry.IsDirectory)
+			{
+				DrawCenteredGlyph(DrawList, ICON_ASSET_FOLDER, IconMin, IconMax, ImGui::GetColorU32(BlenderPalette::FolderTint));
+			}
+			else
+			{
+				DrawCenteredGlyph(DrawList, GetEntryIcon(false, Entry.Extension), IconMin, IconMax, TextColor);
+			}
+
+			const float SizeRight = RowMax.x - RightPadding;
+			const float SizeLeft = SizeRight - SizeWidth;
+			const float DateLeft = SizeLeft - DateGap - DateWidth;
+			const float NameLeft = IconMin.x + IconSlotWidth + IconGap;
+			const ImVec4 NameClipRect(NameLeft, RowMin.y, DateLeft - 3.0f * UiScale, RowMax.y);
+			DrawList.DrawText(
+				Font,
+				FontSize,
+				ImVec2(NameLeft, RowMin.y + TextOffsetY),
+				TextColor,
+				Entry.Name.c_str(),
+				0.0f,
+				&NameClipRect);
+
+			const string TimeText = FormatModifiedTime(Entry.ModifiedTime, Entry.HasModifiedTime);
+			DrawList.DrawText(Font, FontSize, ImVec2(DateLeft, RowMin.y + TextOffsetY), TextColor, TimeText.c_str());
+			if (!Entry.IsDirectory)
+			{
+				const string SizeText = FormatByteSize(Entry.Size);
+				const float TextWidth = ImGui::CalcTextSize(SizeText.c_str()).x;
+				DrawList.DrawText(
+					Font,
+					FontSize,
+					ImVec2(SizeRight - TextWidth, RowMin.y + TextOffsetY),
+					TextColor,
+					SizeText.c_str());
+			}
+			DrawEntryToolTip(Entry);
+
+			if (Pressed)
+			{
+				Select(Entry.Path);
+				const bool IsRepeatedDirectoryClick = RegisterDirectoryClick(Entry);
+				if (Entry.IsDirectory && (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) || IsRepeatedDirectoryClick))
+				{
+					LastDirectoryClickPath.clear();
+					NavigateTo(Entry.Path);
+					Navigated = true;
+				}
+			}
+			if (Navigated)
+			{
+				break;
 			}
 		}
-		DrawEntryToolTip(Entry);
-
 		if (Navigated)
 		{
 			break;
@@ -853,21 +1469,39 @@ void AssetBrowserPanel::DrawHorizontalList(const std::vector<const DirectoryEntr
 	}
 
 	ImGui::EndTable();
+	ImGui::PopStyleVar();
 }
 
 void AssetBrowserPanel::DrawThumbnails(const std::vector<const DirectoryEntry*>& VisibleEntries)
 {
-	const float CellWidth = ImGui::GetFontSize() * 8.5f;
-	const float AvailableWidth = std::max(1.0f, ImGui::GetContentRegionAvail().x);
-	const int32_t ColumnCount = std::max(1, static_cast<int32_t>(AvailableWidth / CellWidth));
-	const float TileWidth = std::max(1.0f, AvailableWidth / ColumnCount - ImGui::GetStyle().CellPadding.x * 2.0f);
-	const float TileHeight = TileWidth * 0.82f;
+	const float FontSize = ImGui::GetFontSize();
+	const float UiScale = FontSize / 12.0f;
+	const float TextLineHeight = ImGui::GetTextLineHeight();
+	const float Gap = FontSize;
+	const float TileTargetWidth = FontSize * 8.1f;
+	const float OuterPaddingX = std::round(FontSize * 1.5f);
+	const float OuterPaddingTop = std::round(FontSize);
+	const float AvailableWidth = std::max(1.0f, ImGui::GetContentRegionAvail().x - 2.0f * OuterPaddingX);
+	const int32_t ColumnCount = std::max(1, static_cast<int32_t>((AvailableWidth + Gap) / (TileTargetWidth + Gap)));
+	const float TileWidth = std::max(1.0f, AvailableWidth / static_cast<float>(ColumnCount) - Gap);
+	const float TileHeight = TileWidth + 2.0f * TextLineHeight;
+	const float PreviewPadding = std::round(TileWidth * 0.05f);
+	const float PreviewSize = std::max(1.0f, TileWidth - 2.0f * PreviewPadding);
+	const float LabelTopOffset = TileHeight - 2.0f * TextLineHeight;
+	const float LabelInset = 4.0f * UiScale;
+	const float LabelWidth = std::max(1.0f, TileWidth - 2.0f * LabelInset);
+	const float PreviewTop = PreviewPadding;
 
+	const ImVec2 TableOrigin = ImGui::GetCursorScreenPos();
+	ImGui::SetCursorScreenPos(ImVec2(TableOrigin.x + OuterPaddingX, TableOrigin.y + OuterPaddingTop));
+	ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(Gap * 0.5f, Gap * 0.5f));
 	if (!ImGui::BeginTable("AssetBrowserThumbnails", ColumnCount,
 		ImGuiTableFlags_NoSavedSettings |
 		ImGuiTableFlags_SizingStretchSame |
-		ImGuiTableFlags_ScrollY))
+		ImGuiTableFlags_ScrollY,
+		ImVec2(AvailableWidth, 0.0f)))
 	{
+		ImGui::PopStyleVar();
 		return;
 	}
 
@@ -877,8 +1511,6 @@ void AssetBrowserPanel::DrawThumbnails(const std::vector<const DirectoryEntry*>&
 	}
 
 	ImFont* Font = ImGui::GetFont();
-	const float FontSize = ImGui::GetFontSize();
-	const float IconSize = FontSize * 2.2f;
 	IImGuiDrawList& DrawList = ImGuiDrawList::Get();
 	bool Navigated = false;
 
@@ -891,11 +1523,19 @@ void AssetBrowserPanel::DrawThumbnails(const std::vector<const DirectoryEntry*>&
 		const ImVec2 TileMin = ImGui::GetCursorScreenPos();
 		const ImVec2 TileMax(TileMin.x + TileWidth, TileMin.y + TileHeight);
 		const bool IsSelected = Entry.Path == SelectedPath;
+		if (IsSelected)
+		{
+			ImGui::PushStyleColor(ImGuiCol_HeaderHovered, BlenderPalette::Accent);
+		}
 		const bool Pressed = ImGui::Selectable(
 			"##AssetThumbnail",
 			IsSelected,
-			ImGuiSelectableFlags_AllowDoubleClick,
+			ImGuiSelectableFlags_AllowDoubleClick | ImGuiSelectableFlags_NoPadWithHalfSpacing,
 			ImVec2(TileWidth, TileHeight));
+		if (IsSelected)
+		{
+			ImGui::PopStyleColor();
+		}
 
 		AssetThumbnail Thumbnail;
 		if (ImGui::IsRectVisible(TileMin, TileMax) &&
@@ -905,65 +1545,68 @@ void AssetBrowserPanel::DrawThumbnails(const std::vector<const DirectoryEntry*>&
 		}
 		const bool HasThumbnail = Thumbnail.TextureId != 0u;
 		const ImU32 TextColor = ImGui::GetColorU32(ImGuiCol_Text);
+		const ImVec2 PreviewMin(TileMin.x + PreviewPadding, TileMin.y + PreviewTop);
+		const ImVec2 PreviewMax(PreviewMin.x + PreviewSize, PreviewMin.y + PreviewSize);
 
 		DrawList.PushClipRect(TileMin, TileMax, true);
-		if (HasThumbnail)
+		if (Entry.IsDirectory)
 		{
-			const float ImagePadding = std::max(2.0f, FontSize * 0.25f);
-			const ImVec2 ImageBoxMin(TileMin.x + ImagePadding, TileMin.y + ImagePadding);
-			const ImVec2 ImageBoxMax(TileMax.x - ImagePadding, TileMin.y + TileHeight * 0.64f);
-			const float BoxWidth = std::max(1.0f, ImageBoxMax.x - ImageBoxMin.x);
-			const float BoxHeight = std::max(1.0f, ImageBoxMax.y - ImageBoxMin.y);
-			const float AspectRatio = Thumbnail.AspectRatio > 0.0f ? Thumbnail.AspectRatio : 1.0f;
-			float DrawWidth = BoxWidth;
-			float DrawHeight = DrawWidth / AspectRatio;
-			if (DrawHeight > BoxHeight)
+			if (FolderLargeIcon.TextureId != 0u)
 			{
-				DrawHeight = BoxHeight;
-				DrawWidth = DrawHeight * AspectRatio;
+				DrawContainedImage(DrawList, FolderLargeIcon, PreviewMin, PreviewMax);
 			}
-			const ImVec2 ImageMin(
-				ImageBoxMin.x + (BoxWidth - DrawWidth) * 0.5f,
-				ImageBoxMin.y + (BoxHeight - DrawHeight) * 0.5f);
-			const ImVec2 ImageMax(ImageMin.x + DrawWidth, ImageMin.y + DrawHeight);
-			const ImTextureRef TextureRef(static_cast<ImTextureID>(Thumbnail.TextureId));
-			DrawList.DrawImage(TextureRef, ImageMin, ImageMax);
+			else
+			{
+				DrawCenteredGlyph(
+					DrawList,
+					Font,
+					PreviewSize * 0.8f,
+					ICON_ASSET_FOLDER,
+					PreviewMin,
+					PreviewMax,
+					ImGui::GetColorU32(BlenderPalette::FolderTint));
+			}
+		}
+		else if (HasThumbnail)
+		{
+			DrawContainedImage(DrawList, Thumbnail, PreviewMin, PreviewMax);
 		}
 		else
 		{
-			const string Icon = GetEntryIcon(Entry.IsDirectory, Entry.Extension);
-			const ImVec2 IconTextSize = Font->CalcTextSizeA(IconSize, FLT_MAX, 0.0f, Icon.c_str());
-			const ImVec2 IconPos(
-				TileMin.x + (TileWidth - IconTextSize.x) * 0.5f,
-				TileMin.y + FontSize * 0.45f);
-			DrawList.DrawText(Font, IconSize, IconPos, TextColor, Icon.c_str());
+			DrawCenteredGlyph(
+				DrawList,
+				Font,
+				PreviewSize * 0.55f,
+				GetEntryIcon(false, Entry.Extension),
+				PreviewMin,
+				PreviewMax,
+				TextColor);
 		}
 
-		const ImVec4 NameClipRect(
-			TileMin.x + 4.0f,
-			TileMin.y + TileHeight * (HasThumbnail ? 0.68f : 0.58f),
-			TileMax.x - 4.0f,
-			TileMax.y - 2.0f);
-		DrawList.DrawText(
+		DrawCenteredWrappedText(
+			DrawList,
 			Font,
 			FontSize,
-			ImVec2(NameClipRect.x, NameClipRect.y),
-			TextColor,
+			ImVec2(TileMin.x + LabelInset, TileMin.y + LabelTopOffset),
+			LabelWidth,
+			TextLineHeight,
+			2,
 			Entry.Name.c_str(),
-			TileWidth - 8.0f,
-			&NameClipRect);
+			TextColor);
 		DrawList.PopClipRect();
 
+		DrawEntryToolTip(Entry);
 		if (Pressed)
 		{
 			Select(Entry.Path);
-			if (Entry.IsDirectory && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+			const bool IsRepeatedDirectoryClick = RegisterDirectoryClick(Entry);
+			if (Entry.IsDirectory && (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) || IsRepeatedDirectoryClick))
 			{
+				LastDirectoryClickPath.clear();
 				NavigateTo(Entry.Path);
 				Navigated = true;
 			}
 		}
-		DrawEntryToolTip(Entry);
 
 		if (Navigated)
 		{
@@ -972,12 +1615,24 @@ void AssetBrowserPanel::DrawThumbnails(const std::vector<const DirectoryEntry*>&
 	}
 
 	ImGui::EndTable();
+	ImGui::PopStyleVar();
 }
 
 void AssetBrowserPanel::DrawEntryToolTip(const DirectoryEntry& Entry)
 {
-	const string EntryPath(PathToUtf8(Entry.Path, true));
-	ImGui::DrawToolTip(EntryPath.c_str());
+	string Tooltip = PathToUtf8(Entry.Path, true);
+	if (!Entry.IsDirectory &&
+		IsStbImageExtension(Entry.Extension) &&
+		ThumbnailProvider &&
+		ImGui::IsItemHovered())
+	{
+		const AssetThumbnail Thumbnail = ThumbnailProvider(Entry.Path);
+		if (Thumbnail.Width > 0u && Thumbnail.Height > 0u)
+		{
+			Tooltip += string::format("\n{} x {}", Thumbnail.Width, Thumbnail.Height);
+		}
+	}
+	ImGui::DrawToolTip(Tooltip.c_str());
 }
 
 void AssetBrowserPanel::CollectVisibleEntries(std::vector<const DirectoryEntry*>& OutEntries)
@@ -1158,6 +1813,22 @@ void AssetBrowserPanel::RefreshRecursiveEntries()
 	RecursiveCacheDirty = false;
 }
 
+void AssetBrowserPanel::SetCurrentDirectory(const std::filesystem::path& Directory)
+{
+	CurrentDirectory = Directory;
+	DirectoryDirty = true;
+	RecursiveCacheDirty = true;
+	PathEditing = false;
+	PathEditFocusRequested = false;
+	RememberNavigationPath(Directory);
+
+	if (!SelectedPath.empty())
+	{
+		SelectedPath.clear();
+		NotifySelectionChanged();
+	}
+}
+
 void AssetBrowserPanel::NavigateTo(const std::filesystem::path& Directory)
 {
 	const std::filesystem::path NormalizedDirectory = Directory.lexically_normal();
@@ -1166,15 +1837,35 @@ void AssetBrowserPanel::NavigateTo(const std::filesystem::path& Directory)
 		return;
 	}
 
-	CurrentDirectory = NormalizedDirectory;
-	DirectoryDirty = true;
-	RecursiveCacheDirty = true;
+	BackHistory.push_back(CurrentDirectory);
+	ForwardHistory.clear();
+	SetCurrentDirectory(NormalizedDirectory);
+}
 
-	if (!SelectedPath.empty())
+void AssetBrowserPanel::GoBack()
+{
+	if (BackHistory.empty())
 	{
-		SelectedPath.clear();
-		NotifySelectionChanged();
+		return;
 	}
+
+	ForwardHistory.push_back(CurrentDirectory);
+	const std::filesystem::path TargetDirectory = BackHistory.back();
+	BackHistory.pop_back();
+	SetCurrentDirectory(TargetDirectory);
+}
+
+void AssetBrowserPanel::GoForward()
+{
+	if (ForwardHistory.empty())
+	{
+		return;
+	}
+
+	BackHistory.push_back(CurrentDirectory);
+	const std::filesystem::path TargetDirectory = ForwardHistory.back();
+	ForwardHistory.pop_back();
+	SetCurrentDirectory(TargetDirectory);
 }
 
 void AssetBrowserPanel::Select(const std::filesystem::path& Path)

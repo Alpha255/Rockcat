@@ -3,8 +3,11 @@
 #include "Editor/AssetThumbnailProvider.h"
 #include "Editor/ImGuiPanel.h"
 
+#include <array>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
+#include <vector>
 
 class AssetBrowserPanel : public ImGuiPanel
 {
@@ -55,11 +58,17 @@ private:
 	void DrawThumbnails(const std::vector<const DirectoryEntry*>& VisibleEntries);
 	void DrawEntryToolTip(const DirectoryEntry& Entry);
 	void DrawSplitter(float& LeftWidth, float MinWidth, float MaxWidth);
+	void ResolveFolderIcons();
+	bool RegisterDirectoryClick(const DirectoryEntry& Entry);
+	void RememberNavigationPath(const std::filesystem::path& Directory);
 
 	void RefreshDirectory();
 	void RefreshRecursiveEntries();
 	void CollectVisibleEntries(std::vector<const DirectoryEntry*>& OutEntries);
+	void SetCurrentDirectory(const std::filesystem::path& Directory);
 	void NavigateTo(const std::filesystem::path& Directory);
+	void GoBack();
+	void GoForward();
 	void Select(const std::filesystem::path& Path);
 	void NotifySelectionChanged();
 
@@ -69,6 +78,17 @@ private:
 
 	FOnSelectionChanged OnSelectionChanged;
 	FAssetThumbnailProvider ThumbnailProvider;
+	AssetThumbnail FolderLargeIcon;
+	AssetThumbnail FolderSmallIcon;
+	bool FolderIconsResolved = false;
+	std::filesystem::path LastDirectoryClickPath;
+	std::chrono::steady_clock::time_point LastDirectoryClickTime{};
+	std::vector<std::filesystem::path> NavigationHistory;
+	std::vector<std::filesystem::path> BackHistory;
+	std::vector<std::filesystem::path> ForwardHistory;
+	std::array<char, 1024> PathEditBuffer{};
+	bool PathEditing = false;
+	bool PathEditFocusRequested = false;
 	std::filesystem::path RootDirectory;
 	std::filesystem::path CurrentDirectory;
 	std::filesystem::path SelectedPath;
