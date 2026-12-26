@@ -21,10 +21,6 @@ struct ImGuiEditorStyle
 			CEREAL_NVP(DockSpaceWindowBorderSize),
 			CEREAL_NVP(DockSpaceWindowPadding),
 			CEREAL_NVP(UiScaleReferenceFontSize),
-			CEREAL_NVP(SceneSelectorWidth),
-			CEREAL_NVP(ViewLayerSelectorWidth),
-			CEREAL_NVP(SelectorSpacing),
-			CEREAL_NVP(TopbarSelectorMinStart),
 			CEREAL_NVP(TopbarSectionSpacing),
 			CEREAL_NVP(TopbarSeparatorInset),
 			CEREAL_NVP(TopbarSeparatorWidth),
@@ -64,12 +60,8 @@ struct ImGuiEditorStyle
 	float DockSpaceWindowBorderSize = 0.0f;
 	ImVec2 DockSpaceWindowPadding = ImVec2(0.0f, 0.0f);
 
-	float UiScaleReferenceFontSize = 12.0f;
-	float SceneSelectorWidth = 82.0f;
-	float ViewLayerSelectorWidth = 108.0f;
-	float SelectorSpacing = 4.0f;
-	float TopbarSelectorMinStart = 170.0f;
-	float TopbarSectionSpacing = 6.0f;
+	float UiScaleReferenceFontSize = 18.0f;
+	float TopbarSectionSpacing = 24.0f;
 	float TopbarSeparatorInset = 4.0f;
 	float TopbarSeparatorWidth = 1.0f;
 	float TopbarSeparatorThickness = 1.0f;

@@ -73,6 +73,10 @@ bool VulkanImGuiRenderer::Init(const RHIDevice& InDevice, vk::Format InColorForm
 		return false;
 	}
 
+	ImGuiIO& IO = ImGui::GetIO();
+	IO.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
+	IO.BackendRendererName = "RockCat VulkanImGuiRenderer";
+
 	return true;
 }
 
@@ -104,21 +108,15 @@ void VulkanImGuiRenderer::Shutdown()
 			ExternalDescriptorPool = nullptr;
 		}
 
+		DestroyFontResources();
+
 		if (Pipeline)
 		{
 			NativeDevice.destroy(Pipeline, VK_ALLOCATION_CALLBACKS);
 		}
-	if (RenderPassHandle)
-	{
-		NativeDevice.destroy(RenderPassHandle, VK_ALLOCATION_CALLBACKS);
-		}
-		if (DescriptorPool)
+		if (RenderPassHandle)
 		{
-			NativeDevice.destroy(DescriptorPool, VK_ALLOCATION_CALLBACKS);
-		}
-		if (FontImageView)
-		{
-			NativeDevice.destroy(FontImageView, VK_ALLOCATION_CALLBACKS);
+			NativeDevice.destroy(RenderPassHandle, VK_ALLOCATION_CALLBACKS);
 		}
 		if (PipelineLayout)
 		{
@@ -142,16 +140,11 @@ void VulkanImGuiRenderer::Shutdown()
 
 	Pipeline = nullptr;
 	RenderPassHandle = nullptr;
-	DescriptorPool = nullptr;
-	DescriptorSet = nullptr;
-	FontImageView = nullptr;
 	PipelineLayout = nullptr;
 	DescriptorSetLayout = nullptr;
 	FragmentShaderModule = nullptr;
 	VertexShaderModule = nullptr;
 
-	FontSampler.reset();
-	FontTexture.reset();
 	ExternalSampler.reset();
 	VertexBuffer.reset();
 	IndexBuffer.reset();
@@ -260,25 +253,162 @@ void VulkanImGuiRenderer::CreateRenderPass()
 
 bool VulkanImGuiRenderer::CreateFontResources(const RHIDevice& InDevice)
 {
-	ImGuiIO& IO = ImGui::GetIO();
-	assert(IO.Fonts);
-
-	unsigned char* Pixels = nullptr;
-	int Width = 0;
-	int Height = 0;
-	IO.Fonts->GetTexDataAsRGBA32(&Pixels, &Width, &Height);
-
-	if (!Pixels || Width <= 0 || Height <= 0)
+	/// CompareOp has to be Always: VulkanSampler derives compareEnable from it, and comparison is
+	/// only meaningful for depth textures.
+	if (!FontSampler)
 	{
-		LOG_ERROR(LogVulkan, "ImGui: The font atlas produced no texture data.");
-		return false;
+		RHISamplerDesc SamplerDesc;
+		SamplerDesc.SetMinMagFilter(ERHIFilter::Linear)
+			.SetMipmapMode(ERHIFilter::Linear)
+			.SetAddressModeU(ERHISamplerAddressMode::ClampToEdge)
+			.SetAddressModeV(ERHISamplerAddressMode::ClampToEdge)
+			.SetAddressModeW(ERHISamplerAddressMode::ClampToEdge)
+			.SetCompareOp(ERHICompareFunc::Always)
+			.SetName("ImGuiFontSampler");
+
+		FontSampler = InDevice.CreateSampler(SamplerDesc);
+		if (!FontSampler)
+		{
+			LOG_ERROR(LogVulkan, "ImGui: Failed to create the font atlas sampler.");
+			return false;
+		}
 	}
 
-	/// The pixels stay owned by ImFontAtlas. RHIUploadManager streams them into device local memory
-	/// and lands the texture in ERHIResourceState::ShaderResource, so no copy is needed here.
+	if (!FontDescriptorPool)
+	{
+		/// ImGui's dynamic font atlas creates a new ImTextureData whenever it grows or the font
+		/// size changes. Each live atlas owns one sampled-image + sampler descriptor set here.
+		static constexpr uint32_t MaxFontTextures = 64u;
+		const vk::DescriptorPoolSize PoolSizes[]
+		{
+			vk::DescriptorPoolSize(vk::DescriptorType::eSampledImage, MaxFontTextures),
+			vk::DescriptorPoolSize(vk::DescriptorType::eSampler, MaxFontTextures)
+		};
+
+		vk::DescriptorPoolCreateInfo PoolCreateInfo;
+		PoolCreateInfo.setMaxSets(MaxFontTextures)
+			.setPoolSizeCount(static_cast<uint32_t>(std::size(PoolSizes)))
+			.setPPoolSizes(PoolSizes);
+		VERIFY_VK(GetNativeDevice().createDescriptorPool(&PoolCreateInfo, VK_ALLOCATION_CALLBACKS, &FontDescriptorPool));
+	}
+
+	return true;
+}
+
+void VulkanImGuiRenderer::DestroyFontResources()
+{
+	if (!Device)
+	{
+		return;
+	}
+
+	Device->WaitIdle();
+	const vk::Device& NativeDevice = GetNativeDevice();
+	for (auto& [Data, Entry] : FontTextures)
+	{
+		if (Entry.View)
+		{
+			NativeDevice.destroy(Entry.View, VK_ALLOCATION_CALLBACKS);
+			Entry.View = nullptr;
+		}
+		if (Entry.DescriptorSet && FontDescriptorPool)
+		{
+			NativeDevice.freeDescriptorSets(FontDescriptorPool, 1u, &Entry.DescriptorSet);
+			Entry.DescriptorSet = nullptr;
+		}
+	}
+	FontTextures.clear();
+
+	if (FontDescriptorPool)
+	{
+		NativeDevice.destroy(FontDescriptorPool, VK_ALLOCATION_CALLBACKS);
+		FontDescriptorPool = nullptr;
+	}
+	FontSampler.reset();
+}
+
+void VulkanImGuiRenderer::DestroyFontTexture(ImTextureData* Texture)
+{
+	const auto It = FontTextures.find(Texture);
+	if (It == FontTextures.end())
+	{
+		return;
+	}
+
+	if (Device)
+	{
+		Device->WaitIdle();
+		const vk::Device& NativeDevice = GetNativeDevice();
+		FontTexture& Entry = It->second;
+		if (Entry.View)
+		{
+			NativeDevice.destroy(Entry.View, VK_ALLOCATION_CALLBACKS);
+		}
+		if (Entry.DescriptorSet && FontDescriptorPool)
+		{
+			NativeDevice.freeDescriptorSets(FontDescriptorPool, 1u, &Entry.DescriptorSet);
+		}
+	}
+	FontTextures.erase(It);
+}
+
+void VulkanImGuiRenderer::UpdateFontTexture(ImTextureData* Texture)
+{
+	if (!Texture || Texture->Status == ImTextureStatus_OK)
+	{
+		return;
+	}
+
+	if (Texture->Status == ImTextureStatus_WantDestroy)
+	{
+		DestroyFontTexture(Texture);
+		Texture->SetTexID(ImTextureID_Invalid);
+		Texture->SetStatus(ImTextureStatus_Destroyed);
+		return;
+	}
+
+	if (Texture->Status != ImTextureStatus_WantCreate && Texture->Status != ImTextureStatus_WantUpdates)
+	{
+		return;
+	}
+
+	if (Texture->Format != ImTextureFormat_RGBA32 || Texture->Width <= 0 || Texture->Height <= 0 || !Texture->Pixels)
+	{
+		LOG_ERROR(LogVulkan, "ImGui: unsupported font texture update ({}x{}, format {}).",
+			Texture->Width, Texture->Height, static_cast<int>(Texture->Format));
+		return;
+	}
+
+	const vk::Device& NativeDevice = GetNativeDevice();
+	auto It = FontTextures.find(Texture);
+	if (It != FontTextures.end())
+	{
+		/// The renderer currently uploads the whole atlas again for an update. Wait for the last
+		/// frame before replacing the image and descriptor so no submitted command list is using
+		/// the previous texture.
+		Device->WaitIdle();
+		if (It->second.View)
+		{
+			NativeDevice.destroy(It->second.View, VK_ALLOCATION_CALLBACKS);
+			It->second.View = nullptr;
+		}
+		It->second.Texture.reset();
+	}
+	else
+	{
+		It = FontTextures.emplace(Texture, FontTexture{}).first;
+		vk::DescriptorSetAllocateInfo AllocateInfo;
+		AllocateInfo.setDescriptorPool(FontDescriptorPool)
+			.setDescriptorSetCount(1u)
+			.setPSetLayouts(&DescriptorSetLayout);
+		VERIFY_VK(NativeDevice.allocateDescriptorSets(&AllocateInfo, &It->second.DescriptorSet));
+	}
+
+	/// The pixels are owned by ImGui. RHIUploadManager streams them into device local memory and
+	/// leaves the texture in ERHIResourceState::ShaderResource.
 	RHITextureDesc TextureDesc;
-	TextureDesc.SetWidth(static_cast<uint32_t>(Width))
-		.SetHeight(static_cast<uint32_t>(Height))
+	TextureDesc.SetWidth(static_cast<uint32_t>(Texture->Width))
+		.SetHeight(static_cast<uint32_t>(Texture->Height))
 		.SetDepth(1u)
 		.SetNumArrayLayer(1u)
 		.SetNumMipLevel(1u)
@@ -287,103 +417,53 @@ bool VulkanImGuiRenderer::CreateFontResources(const RHIDevice& InDevice)
 		.SetSampleCount(ERHISampleCount::Sample_1_Bit)
 		.SetUsages(ERHIBufferUsageFlags::ShaderResource)
 		.SetPermanentState(ERHIResourceState::ShaderResource)
-		.SetBulkData(static_cast<size_t>(Width) * static_cast<size_t>(Height) * 4u, Pixels)
-		.SetName("ImGuiFontAtlas");
+		.SetBulkData(static_cast<size_t>(Texture->GetSizeInBytes()), Texture->Pixels)
+		.SetName("ImGuiDynamicFontAtlas");
 
-	FontTexture = InDevice.CreateTexture(TextureDesc);
-
-	if (!FontTexture)
+	It->second.Texture = Device->CreateTexture(TextureDesc);
+	if (!It->second.Texture)
 	{
-		LOG_ERROR(LogVulkan, "ImGui: Failed to create the font atlas texture.");
-		return false;
-	}
-
-	/// CompareOp has to be Always: VulkanSampler derives compareEnable from it, and comparison is
-	/// only meaningful for depth textures.
-	RHISamplerDesc SamplerDesc;
-	SamplerDesc.SetMinMagFilter(ERHIFilter::Linear)
-		.SetMipmapMode(ERHIFilter::Linear)
-		.SetAddressModeU(ERHISamplerAddressMode::ClampToEdge)
-		.SetAddressModeV(ERHISamplerAddressMode::ClampToEdge)
-		.SetAddressModeW(ERHISamplerAddressMode::ClampToEdge)
-		.SetCompareOp(ERHICompareFunc::Always)
-		.SetName("ImGuiFontSampler");
-
-	FontSampler = InDevice.CreateSampler(SamplerDesc);
-
-	if (!FontSampler)
-	{
-		LOG_ERROR(LogVulkan, "ImGui: Failed to create the font atlas sampler.");
-		return false;
+		LOG_ERROR(LogVulkan, "ImGui: Failed to create the dynamic font atlas texture.");
+		return;
 	}
 
 	vk::ImageViewCreateInfo ViewCreateInfo;
-	ViewCreateInfo.setImage(static_cast<const VulkanTexture*>(FontTexture.get())->GetNative())
+	ViewCreateInfo.setImage(static_cast<const VulkanTexture*>(It->second.Texture.get())->GetNative())
 		.setViewType(vk::ImageViewType::e2D)
 		.setFormat(vk::Format::eR8G8B8A8Unorm)
 		.setComponents(vk::ComponentMapping())
 		.setSubresourceRange(vk::ImageSubresourceRange(vk::ImageAspectFlagBits::eColor, 0u, 1u, 0u, 1u));
-	VERIFY_VK(GetNativeDevice().createImageView(&ViewCreateInfo, VK_ALLOCATION_CALLBACKS, &FontImageView));
+	VERIFY_VK(NativeDevice.createImageView(&ViewCreateInfo, VK_ALLOCATION_CALLBACKS, &It->second.View));
 
-	/// The font atlas is the only resource the UI samples, so a single set is all that is needed.
-	const vk::DescriptorPoolSize PoolSizes[]
-	{
-		vk::DescriptorPoolSize(vk::DescriptorType::eSampledImage, 1u),
-		vk::DescriptorPoolSize(vk::DescriptorType::eSampler, 1u)
-	};
-
-	vk::DescriptorPoolCreateInfo PoolCreateInfo;
-	PoolCreateInfo.setMaxSets(1u)
-		.setPoolSizeCount(static_cast<uint32_t>(std::size(PoolSizes)))
-		.setPPoolSizes(PoolSizes);
-	VERIFY_VK(GetNativeDevice().createDescriptorPool(&PoolCreateInfo, VK_ALLOCATION_CALLBACKS, &DescriptorPool));
-
-	vk::DescriptorSetAllocateInfo AllocateInfo;
-	AllocateInfo.setDescriptorPool(DescriptorPool)
-		.setDescriptorSetCount(1u)
-		.setPSetLayouts(&DescriptorSetLayout);
-	VERIFY_VK(GetNativeDevice().allocateDescriptorSets(&AllocateInfo, &DescriptorSet));
-
-	/// The image layout has to match the state the upload left the texture in:
-	/// ERHIResourceState::ShaderResource -> VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL.
 	const vk::DescriptorImageInfo ImageInfo(
 		static_cast<const VulkanSampler*>(FontSampler.get())->GetNative(),
-		FontImageView,
+		It->second.View,
 		vk::ImageLayout::eShaderReadOnlyOptimal);
-
 	const vk::WriteDescriptorSet Writes[]
 	{
-		vk::WriteDescriptorSet(DescriptorSet, 0u, 0u, 1u, vk::DescriptorType::eSampledImage, &ImageInfo, nullptr, nullptr),
-		vk::WriteDescriptorSet(DescriptorSet, 1u, 0u, 1u, vk::DescriptorType::eSampler, &ImageInfo, nullptr, nullptr)
+		vk::WriteDescriptorSet(It->second.DescriptorSet, 0u, 0u, 1u, vk::DescriptorType::eSampledImage, &ImageInfo, nullptr, nullptr),
+		vk::WriteDescriptorSet(It->second.DescriptorSet, 1u, 0u, 1u, vk::DescriptorType::eSampler, &ImageInfo, nullptr, nullptr)
 	};
+	NativeDevice.updateDescriptorSets(static_cast<uint32_t>(std::size(Writes)), Writes, 0u, nullptr);
 
-	GetNativeDevice().updateDescriptorSets(static_cast<uint32_t>(std::size(Writes)), Writes, 0u, nullptr);
-
-	return true;
+	Texture->SetTexID(static_cast<ImTextureID>(reinterpret_cast<uintptr_t>(&It->second)));
+	Texture->SetStatus(ImTextureStatus_OK);
 }
 
-void VulkanImGuiRenderer::DestroyFontResources()
+void VulkanImGuiRenderer::UpdateFontTextures(const ImDrawData* DrawData)
 {
-	if (Device)
+	if (!DrawData || !DrawData->Textures)
 	{
-		const vk::Device& NativeDevice = GetNativeDevice();
-
-		/// The descriptor set belongs to the pool, so throwing the pool away already frees it.
-		if (DescriptorPool)
-		{
-			NativeDevice.destroy(DescriptorPool, VK_ALLOCATION_CALLBACKS);
-			DescriptorPool = nullptr;
-		}
-		if (FontImageView)
-		{
-			NativeDevice.destroy(FontImageView, VK_ALLOCATION_CALLBACKS);
-			FontImageView = nullptr;
-		}
+		return;
 	}
 
-	DescriptorSet = nullptr;
-	FontSampler.reset();
-	FontTexture.reset();
+	for (ImTextureData* Texture : *DrawData->Textures)
+	{
+		if (Texture && Texture->Status != ImTextureStatus_OK)
+		{
+			UpdateFontTexture(Texture);
+		}
+	}
 }
 
 bool VulkanImGuiRenderer::CreatePipeline()
@@ -554,18 +634,6 @@ void VulkanImGuiRenderer::InvalidateBackBufferCache()
 	BackBufferTargets.clear();
 }
 
-bool VulkanImGuiRenderer::RebuildFontAtlas(const RHIDevice& InDevice)
-{
-	if (!IsInitialized())
-	{
-		return false;
-	}
-
-	DestroyFontResources();
-
-	return CreateFontResources(InDevice);
-}
-
 void VulkanImGuiRenderer::SetExternalTexture(uint64_t TextureId, const RHITexture* Texture)
 {
 	if (!IsInitialized() || !Texture)
@@ -688,8 +756,16 @@ void VulkanImGuiRenderer::RenderDrawData(RHICommandBuffer* CommandBuffer, const 
 {
 	const ImDrawData* DrawData = ImGui::GetDrawData();
 
-	if (!IsInitialized() || !CommandBuffer || !BackBuffer || !DrawData ||
-		!DrawData->Valid || DrawData->CmdListsCount == 0 || DrawData->TotalVtxCount == 0)
+	if (!IsInitialized() || !CommandBuffer || !BackBuffer || !DrawData)
+	{
+		return;
+	}
+
+	/// Handle all ImTextureData create/update/destroy requests before binding descriptors for this
+	/// frame. ImGui's dynamic font atlas calls this when glyphs are loaded or the font size changes.
+	UpdateFontTextures(DrawData);
+
+	if (!DrawData->Valid || DrawData->CmdListsCount == 0 || DrawData->TotalVtxCount == 0)
 	{
 		return;
 	}
@@ -748,8 +824,7 @@ void VulkanImGuiRenderer::RenderDrawData(RHICommandBuffer* CommandBuffer, const 
 	Command.beginRenderPass(&BeginInfo, vk::SubpassContents::eInline);
 
 	Command.bindPipeline(vk::PipelineBindPoint::eGraphics, Pipeline);
-	Command.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, PipelineLayout, 0u, 1u, &DescriptorSet, 0u, nullptr);
-	vk::DescriptorSet BoundDescriptorSet = DescriptorSet;
+	vk::DescriptorSet BoundDescriptorSet = VK_NULL_HANDLE;
 
 	const vk::Buffer NativeVertexBuffer = static_cast<const VulkanBuffer*>(VertexBuffer.get())->GetNative();
 	const vk::DeviceSize VertexBufferOffset = 0ull;
@@ -790,21 +865,35 @@ void VulkanImGuiRenderer::RenderDrawData(RHICommandBuffer* CommandBuffer, const 
 		for (int CmdIndex = 0; CmdIndex < DrawList->CmdBuffer.Size; ++CmdIndex)
 		{
 			const ImDrawCmd& DrawCmd = DrawList->CmdBuffer[CmdIndex];
-			/// GetTexID() asserts while the font atlas still refers to an ImTextureData whose TexID
-			/// the (non-1.92-texture-aware) backend never set, so read the fields directly: a font
-			/// command has _TexData, an external user texture has only _TexID.
-			const uint64_t TextureId = DrawCmd.TexRef._TexData
-				? 0ull
-				: static_cast<uint64_t>(DrawCmd.TexRef._TexID);
-
-			vk::DescriptorSet UsedDescriptorSet = DescriptorSet;
-			if (TextureId != 0u)
+			vk::DescriptorSet UsedDescriptorSet = VK_NULL_HANDLE;
+			if (DrawCmd.TexRef._TexData)
 			{
-				auto ExternalIt = ExternalTextures.find(TextureId);
-				if (ExternalIt != ExternalTextures.end())
+				/// An ImGui-owned dynamic atlas texture. The ImTextureData pointer remains stable
+				/// for the lifetime of this command list; the GPU resources behind it can have
+				/// been recreated by UpdateFontTexture earlier in this frame.
+				const auto FontIt = FontTextures.find(DrawCmd.TexRef._TexData);
+				if (FontIt != FontTextures.end())
 				{
-					UsedDescriptorSet = ExternalIt->second.DescriptorSet;
+					UsedDescriptorSet = FontIt->second.DescriptorSet;
 				}
+			}
+			else
+			{
+				/// External RHI texture registered through SetExternalTexture().
+				const uint64_t TextureId = static_cast<uint64_t>(DrawCmd.TexRef._TexID);
+				if (TextureId != 0u)
+				{
+					auto ExternalIt = ExternalTextures.find(TextureId);
+					if (ExternalIt != ExternalTextures.end())
+					{
+						UsedDescriptorSet = ExternalIt->second.DescriptorSet;
+					}
+				}
+			}
+
+			if (!UsedDescriptorSet)
+			{
+				continue;
 			}
 
 			if (UsedDescriptorSet != BoundDescriptorSet)

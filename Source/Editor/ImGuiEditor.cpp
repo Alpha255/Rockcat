@@ -5,16 +5,142 @@
 #include "Editor/Panels/SceneOutlinerPanel.h"
 #include "Editor/Icons/Icons.h"
 #include "Editor/ImGuiDrawing.h"
+#include "Editor/BlfPrototypeText.h"
+#include "Editor/ImGuiUIStyle.h"
 #include "Core/SpdLogging.h"
 #include "Paths.h"
 
 #include <algorithm>
+#include <fstream>
+#include <string>
+#include <string_view>
+#include <vector>
 
 namespace
 {
 	Math::Color ToColor(const ImVec4& Value)
 	{
 		return Math::Color(Value.x, Value.y, Value.z, Value.w);
+	}
+
+	struct BlenderIconEntry
+	{
+		std::string Name;
+		std::string Glyph;
+	};
+
+	int HexDigit(char Character)
+	{
+		if (Character >= '0' && Character <= '9')
+		{
+			return Character - '0';
+		}
+		if (Character >= 'a' && Character <= 'f')
+		{
+			return Character - 'a' + 10;
+		}
+		if (Character >= 'A' && Character <= 'F')
+		{
+			return Character - 'A' + 10;
+		}
+		return -1;
+	}
+
+	std::string DecodeIconLiteral(std::string_view Literal)
+	{
+		std::string Glyph;
+		for (size_t Index = 0u; Index < Literal.size(); ++Index)
+		{
+			if (Literal[Index] != '\\' || Index + 1u >= Literal.size())
+			{
+				Glyph.push_back(Literal[Index]);
+				continue;
+			}
+
+			const char Escape = Literal[++Index];
+			if (Escape == 'x' && Index + 2u < Literal.size())
+			{
+				const int High = HexDigit(Literal[Index + 1u]);
+				const int Low = HexDigit(Literal[Index + 2u]);
+				if (High >= 0 && Low >= 0)
+				{
+					Glyph.push_back(static_cast<char>((High << 4) | Low));
+					Index += 2u;
+					continue;
+				}
+			}
+
+			if (Escape == '\\' || Escape == '"' || Escape == '\'')
+			{
+				Glyph.push_back(Escape);
+			}
+			else if (Escape == 'n')
+			{
+				Glyph.push_back('\n');
+			}
+			else if (Escape == 't')
+			{
+				Glyph.push_back('\t');
+			}
+			else
+			{
+				Glyph.push_back(Escape);
+			}
+		}
+		return Glyph;
+	}
+
+	const std::vector<BlenderIconEntry>& GetBlenderIcons()
+	{
+		static const std::vector<BlenderIconEntry> Icons = []()
+		{
+			std::vector<BlenderIconEntry> Result;
+			std::ifstream Header(Paths::RootPath() / "Source" / "Editor" / "Icons" / "IconsBlenderIcons.h");
+			std::string Line;
+			while (std::getline(Header, Line))
+			{
+				if (Line.rfind("#define ICON_BLENDER_", 0u) != 0u)
+				{
+					continue;
+				}
+
+				const size_t NameStart = 8u;
+				size_t NameEnd = NameStart;
+				while (NameEnd < Line.size() && Line[NameEnd] != ' ' && Line[NameEnd] != '\t' && Line[NameEnd] != '\r')
+				{
+					++NameEnd;
+				}
+
+				const size_t QuoteStart = Line.find('"', NameEnd);
+				if (QuoteStart == std::string::npos)
+				{
+					continue;
+				}
+
+				size_t QuoteEnd = QuoteStart + 1u;
+				for (; QuoteEnd < Line.size(); ++QuoteEnd)
+				{
+					if (Line[QuoteEnd] == '"' && Line[QuoteEnd - 1u] != '\\')
+					{
+						break;
+					}
+				}
+				if (QuoteEnd >= Line.size())
+				{
+					continue;
+				}
+
+				BlenderIconEntry Entry;
+				Entry.Name = Line.substr(NameStart, NameEnd - NameStart);
+				Entry.Glyph = DecodeIconLiteral(std::string_view(Line).substr(QuoteStart + 1u, QuoteEnd - QuoteStart - 1u));
+				if (!Entry.Glyph.empty())
+				{
+					Result.push_back(std::move(Entry));
+				}
+			}
+			return Result;
+		}();
+		return Icons;
 	}
 }
 
@@ -30,6 +156,10 @@ ImGuiEditor::ImGuiEditor(
 
     ImGuiIO& IO = ImGui::GetIO();
     IO.DisplaySize = ImVec2(static_cast<float>(AppWindowWidth), static_cast<float>(AppWindowHeight));
+    /// VulkanImGuiRenderer handles ImTextureData create/update/destroy requests. This must be set
+    /// before ImGuiConfiguration loads fonts so the atlas takes the dynamic path instead of
+    /// preloading every glyph for one fixed size.
+    IO.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
     //io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;     // Enable Keyboard Controls
     //io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;      // Enable Gamepad Controls
     IO.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
@@ -38,6 +168,7 @@ ImGuiEditor::ImGuiEditor(
     //io.ConfigDockingTransparentPayload = true;
 	
 	Configs = ImGuiConfiguration::Load(Paths::ConfigPath() / "EditorSettings.json");
+	FontTestThumbnailProvider = AssetThumbnailProvider;
     
     auto LogPanel = std::make_shared<LogConsolePanel>();
     SpdLogging::Get().RegisterRedirector(LogPanel);
@@ -75,9 +206,39 @@ void ImGuiEditor::Draw()
     {
         ScopedDockSpace DockPanels("ImGuiEditorPanels", Panels, EditorStyle);
         IMGUI_SCOPED_STYLE(ImGuiStyleVar_WindowPadding, Math::Vector2(EditorStyle.PanelWindowPadding.x, EditorStyle.PanelWindowPadding.y));
+        const ImGuiUIPalette& Palette = ImGuiUIStyle::Get().Palette;
         for (auto& Panel : Panels)
         {
+            if (!Panel)
+            {
+                continue;
+            }
+
+            const std::string_view Title = Panel->GetTitle();
+            const bool HasBlenderBlueHeader =
+                Title == "Scene Outliner" ||
+                Title == "Assets" ||
+                Title == "Log";
+            if (HasBlenderBlueHeader)
+            {
+                /// DockNodeUpdateTabBar reads per-window tab colors from window->DockStyle, which
+                /// BeginDocked() captures from the active style. Set them only around these panels
+                /// so floating windows and the Scene View keep the regular theme colors.
+                ImGui::PushStyleColor(ImGuiCol_Tab, Palette.Accent);
+                ImGui::PushStyleColor(ImGuiCol_TabHovered, Palette.AccentHovered);
+                ImGui::PushStyleColor(ImGuiCol_TabSelected, Palette.AccentHovered);
+                ImGui::PushStyleColor(ImGuiCol_TabSelectedOverline, Palette.AccentHovered);
+                ImGui::PushStyleColor(ImGuiCol_TabDimmed, Palette.Accent);
+                ImGui::PushStyleColor(ImGuiCol_TabDimmedSelected, Palette.AccentHovered);
+                ImGui::PushStyleColor(ImGuiCol_TabDimmedSelectedOverline, Palette.AccentHovered);
+            }
+
             Panel->Draw();
+
+            if (HasBlenderBlueHeader)
+            {
+                ImGui::PopStyleColor(7);
+            }
         }
 
         /// Blender's 3D viewport has no tab strip above it. The Scene panel is the single window in
@@ -112,6 +273,131 @@ void ImGuiEditor::Draw()
     {
         ImGui::ShowAboutWindow(&ShowAboutWindow);
     }
+
+    DrawIconWindow();
+    DrawFontTestWindow();
+}
+
+void ImGuiEditor::DrawIconWindow()
+{
+    if (!ShowIconWindow)
+    {
+        return;
+    }
+
+    const ImGuiUIStyle& Ui = ImGuiUIStyle::Get();
+    const float UiScale = ImGui::GetFontSize() / Ui.UiScaleReferenceFontSize;
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(
+        ImVec2(Ui.IconWindow.DefaultWidth * UiScale, Ui.IconWindow.DefaultHeight * UiScale),
+        ImGuiCond_FirstUseEver);
+
+    if (ImGui::Begin("Icon", &ShowIconWindow))
+    {
+        const std::vector<BlenderIconEntry>& Icons = GetBlenderIcons();
+        if (Icons.empty())
+        {
+            ImGui::TextDisabled("Unable to read IconsBlenderIcons.h.");
+        }
+        else
+        {
+            ImGui::TextDisabled("%d icons", static_cast<int>(Icons.size()));
+            ImGui::Separator();
+            const float ButtonSize = Ui.IconWindow.ButtonSize * UiScale;
+            const float ButtonSpacing = Ui.IconWindow.ButtonSpacing * UiScale;
+            const float AvailableWidth = ImGui::GetContentRegionAvail().x;
+            const int32_t ColumnCount = std::max(
+                1,
+                static_cast<int32_t>((AvailableWidth + ButtonSpacing) / (ButtonSize + ButtonSpacing)));
+            if (ImGui::BeginChild("##BlenderIconGrid", ImVec2(0.0f, 0.0f), ImGuiChildFlags_Borders))
+            {
+                for (size_t Index = 0u; Index < Icons.size(); ++Index)
+                {
+                    if (Index % static_cast<size_t>(ColumnCount) != 0u)
+                    {
+                        ImGui::SameLine(0.0f, ButtonSpacing);
+                    }
+                    ImGui::PushID(static_cast<int32_t>(Index));
+                    ImGui::Button(Icons[Index].Glyph.c_str(), ImVec2(ButtonSize, ButtonSize));
+                    if (ImGui::IsItemHovered())
+                    {
+                        ImGui::SetTooltip("%s", Icons[Index].Name.c_str());
+                    }
+                    ImGui::PopID();
+                }
+            }
+            ImGui::EndChild();
+        }
+    }
+    ImGui::End();
+}
+
+void ImGuiEditor::DrawFontTestWindow()
+{
+    if (!ShowFontTestWindow)
+    {
+        return;
+    }
+
+    const ImGuiUIStyle& Ui = ImGuiUIStyle::Get();
+    const float UiScale = ImGui::GetFontSize() / Ui.UiScaleReferenceFontSize;
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(560.0f * UiScale, 520.0f * UiScale), ImGuiCond_FirstUseEver);
+    if (ImGui::Begin("Font Test", &ShowFontTestWindow))
+    {
+        static const char* Sample =
+            "User Perspective\n"
+            "(1) Scene Collection | DamagedHelmet\n"
+            "The quick brown fox jumps over the lazy dog";
+        const ImU32 TextColor = ImGui::GetColorU32(ImGuiCol_Text);
+        const ImU32 ShadowColor = ImGui::GetColorU32(Ui.Palette.ViewLabelShadow);
+        const ImVec2 ShadowOffset(Ui.SceneView.ViewLabelShadowOffset, Ui.SceneView.ViewLabelShadowOffset);
+
+        const auto DrawImGuiSample = [&]()
+        {
+            const ImVec2 SampleStart = ImGui::GetCursorScreenPos();
+            ImDrawList* DrawList = ImGui::GetWindowDrawList();
+            DrawList->AddText(SampleStart + ShadowOffset, ShadowColor, Sample);
+            DrawList->AddText(SampleStart, TextColor, Sample);
+            ImGui::Dummy(ImGui::CalcTextSize(Sample));
+        };
+        const auto DrawPrototypeSample = [&](const char* FontFile)
+        {
+            const ImVec2 Start = ImGui::GetCursorScreenPos();
+            const ImVec2 Size = BlfPrototypeText::DrawText(
+                FontTestThumbnailProvider,
+                ImGui::GetFontSize(),
+                Sample,
+                Start,
+                TextColor,
+                ShadowOffset,
+                ShadowColor,
+                FontFile);
+            ImGui::Dummy(Size);
+        };
+
+        {
+            IMGUI_SCOPED_FONT("Inter");
+            ImGui::TextDisabled("ImGui stb_truetype / Inter (+manual shadow)");
+            DrawImGuiSample();
+        }
+        ImGui::Separator();
+
+        {
+            IMGUI_SCOPED_FONT("ProggyForever");
+            ImGui::TextDisabled("ImGui stb_truetype / ProggyForever (+manual shadow)");
+            DrawImGuiSample();
+        }
+        ImGui::Separator();
+
+        ImGui::TextDisabled("BlfPrototypeText / Inter: fractional pen + 4 subpixel phases + gamma 1.43 + shadow");
+        DrawPrototypeSample("Inter.ttf");
+        ImGui::Separator();
+
+        ImGui::TextDisabled("BlfPrototypeText / ProggyForever: same pipeline + shadow");
+        DrawPrototypeSample("ProggyForever.ttf");
+    }
+    ImGui::End();
 }
 
 void ImGuiEditor::DrawMenuBar()
@@ -289,6 +575,13 @@ void ImGuiEditor::DrawMenuBar()
                 ImGui::EndMenu();
             }
 
+            if (ImGui::MenuItem("Icon", nullptr, &ShowIconWindow))
+            {
+            }
+            if (ImGui::MenuItem("Font Test", nullptr, &ShowFontTestWindow))
+            {
+            }
+
             ImGui::Separator();
             if (ImGui::MenuItem("Preferences..."))
             {
@@ -315,9 +608,12 @@ void ImGuiEditor::DrawMenuBar()
         }
 
         const float UiScale = ImGui::GetFontSize() / EditorStyle.UiScaleReferenceFontSize;
-        const float RightWidth = (EditorStyle.SceneSelectorWidth + EditorStyle.ViewLayerSelectorWidth + EditorStyle.SelectorSpacing) * UiScale;
         const float WindowWidth = ImGui::GetWindowWidth();
-        const float RightStartX = std::max(0.0f, WindowWidth - RightWidth - ImGui::GetStyle().WindowPadding.x);
+        const float TabsMaxScreenX =
+            ImGui::GetWindowPos().x +
+            WindowWidth -
+            ImGui::GetStyle().WindowPadding.x -
+            EditorStyle.TopbarTabsEndGap * UiScale;
 
         ImGui::SameLine(0.0f, EditorStyle.TopbarSectionSpacing * UiScale);
         const ImVec2 SeparatorPos = ImGui::GetCursorScreenPos();
@@ -330,29 +626,7 @@ void ImGuiEditor::DrawMenuBar()
             EditorStyle.TopbarSeparatorThickness);
         ImGui::SameLine(0.0f, EditorStyle.TopbarTabsSpacing * UiScale);
 
-        DrawWorkspaceTabs(ImGui::GetWindowPos().x + RightStartX - EditorStyle.TopbarTabsEndGap * UiScale);
-
-        if (RightStartX > EditorStyle.TopbarSelectorMinStart * UiScale)
-        {
-            ImGui::SameLine(RightStartX);
-            ImGui::SetNextItemWidth(EditorStyle.SceneSelectorWidth * UiScale);
-            if (ImGui::BeginCombo("##TopbarScene", ICON_BLENDER_SCENE " Scene"))
-            {
-                if (ImGui::Selectable("Scene", true))
-                {
-                }
-                ImGui::EndCombo();
-            }
-            ImGui::SameLine(0.0f, EditorStyle.SelectorSpacing * UiScale);
-            ImGui::SetNextItemWidth(EditorStyle.ViewLayerSelectorWidth * UiScale);
-            if (ImGui::BeginCombo("##TopbarViewLayer", ICON_BLENDER_RENDERLAYERS " ViewLayer"))
-            {
-                if (ImGui::Selectable("ViewLayer", true))
-                {
-                }
-                ImGui::EndCombo();
-            }
-        }
+        DrawWorkspaceTabs(TabsMaxScreenX);
 
         ImGui::EndMainMenuBar();
     }
@@ -382,8 +656,7 @@ void ImGuiEditor::DrawWorkspaceTabs(float MaxScreenX)
         const ImVec2 TabSize(TextSize.x + TabPaddingX * 2.0f, TabHeight);
         const ImVec2 TabPos = ImGui::GetCursorScreenPos();
 
-        /// Workspace switching does not exist yet. Stop drawing at the right-hand selectors rather
-        /// than letting the tabs run underneath them.
+        /// Workspace switching does not exist yet. Stop drawing at the right edge of the topbar.
         if (TabPos.x + TabSize.x > MaxScreenX)
         {
             break;
@@ -457,7 +730,14 @@ ImGuiEditor::ScopedDockSpace::ScopedDockSpace(const char* const DockSpaceName, c
     if (IO.ConfigFlags & ImGuiConfigFlags_DockingEnable)
     {
         const ImGuiID DockSpaceId = ImGui::GetID(Name);
+        const ImGuiUIPalette& Palette = ImGuiUIStyle::Get().Palette;
+        /// The dock-node title strip is painted by DockNodeUpdateTabBar from the host window's
+        /// TitleBg/TitleBgActive during DockSpace(). Color it here so only docked panel headers
+        /// use the Blender-blue chrome; the Scene View hides its tab bar and is unaffected.
+        ImGui::PushStyleColor(ImGuiCol_TitleBg, Palette.Accent);
+        ImGui::PushStyleColor(ImGuiCol_TitleBgActive, Palette.Accent);
         ImGui::DockSpace(DockSpaceId, ImVec2(0.0f, 0.0f), DockNodeFlags);
+        ImGui::PopStyleColor(2);
 
         /// On the first run there is no saved layout to restore: a fresh dock space has a single
         /// node. Build the default arrangement once, after that the persisted imgui.ini layout

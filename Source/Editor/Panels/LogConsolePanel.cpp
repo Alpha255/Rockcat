@@ -1,5 +1,6 @@
 #include "Editor/Panels/LogConsolePanel.h"
 #include "Editor/ImGuiDrawing.h"
+#include "Editor/ImGuiUIStyle.h"
 #include "Editor/Icons/Icons.h"
 
 #include <algorithm>
@@ -9,27 +10,15 @@ namespace
 	/// Keeps the console bounded when logging outpaces the UI thread.
 	constexpr size_t MaxLogMessages = 10000u;
 
-	namespace LogStyle
+	const ImGuiUIStyle& UIStyle()
 	{
-		const ImVec4 Text(0.901961f, 0.901961f, 0.901961f, 1.0f);
-		const ImVec4 TextMuted(0.705882f, 0.705882f, 0.705882f, 1.0f);
-		const ImVec4 MenuBackground(0.094118f, 0.094118f, 0.094118f, 1.0f);
-		const ImVec4 Border(0.062745f, 0.062745f, 0.062745f, 1.0f);
-		const ImVec4 Separator(0.235294f, 0.235294f, 0.235294f, 1.0f);
-		const ImVec4 Accent(0.278431f, 0.447059f, 0.701961f, 1.0f);
-		const ImVec4 AccentHovered(0.337255f, 0.521569f, 0.768627f, 1.0f);
-		const ImVec4 AccentActive(0.250980f, 0.368627f, 0.549020f, 1.0f);
-		const ImVec4 WidgetBackground(0.329412f, 0.329412f, 0.329412f, 1.0f);
-		const ImVec4 WidgetHovered(0.411765f, 0.411765f, 0.411765f, 1.0f);
-		const ImVec4 WidgetDark(0.239216f, 0.239216f, 0.239216f, 1.0f);
-		const ImVec4 FieldBackground(0.086275f, 0.086275f, 0.086275f, 1.0f);
-		const ImVec4 LogBackground(0.117647f, 0.117647f, 0.117647f, 1.0f);
+		return ImGuiUIStyle::Get();
 	}
 
 	bool BlenderCheckbox(const char* Label, bool& Value)
 	{
 		const float FrameHeight = ImGui::GetFrameHeight();
-		const float BoxSize = ImGui::GetFontSize() * 0.85f;
+		const float BoxSize = ImGui::GetFontSize() * UIStyle().Checkbox.BoxSizeScale;
 		const float LabelSpacing = ImGui::GetStyle().ItemInnerSpacing.x;
 		const ImVec2 LabelSize = ImGui::CalcTextSize(Label);
 		const ImVec2 Start = ImGui::GetCursorScreenPos();
@@ -48,12 +37,12 @@ namespace
 		const ImU32 BoxColor = Hovered
 			? ImGui::GetColorU32(ImGuiCol_FrameBgHovered)
 			: ImGui::GetColorU32(ImGuiCol_FrameBg);
-		DrawList.FillRect(BoxMin, BoxMax, BoxColor, 2.0f);
+		DrawList.FillRect(BoxMin, BoxMax, BoxColor, UIStyle().Checkbox.Rounding);
 
 		if (Value)
 		{
 			ImFont* Font = ImGui::GetFont();
-			const float CheckSize = BoxSize * 0.9f;
+			const float CheckSize = BoxSize * UIStyle().Checkbox.CheckScale;
 			const ImVec2 CheckTextSize = Font->CalcTextSizeA(CheckSize, FLT_MAX, 0.0f, ICON_BLENDER_CHECKMARK);
 			DrawList.DrawText(
 				Font,
@@ -134,18 +123,18 @@ void LogConsolePanel::Log(const spdlog::details::log_msg& Message)
 void LogConsolePanel::DrawHeader()
 {
 	const ImGuiStyle& Style = ImGui::GetStyle();
-	const float UiScale = ImGui::GetFontSize() / 12.0f;
+	const float UiScale = ImGui::GetFontSize() / UIStyle().UiScaleReferenceFontSize;
 	const float FiltersWidth = ImGui::CalcTextSize("Filters").x + Style.FramePadding.x * 2.0f;
 	const float SearchWidth = std::max(
-		ImGui::GetFontSize() * 5.0f,
+		ImGui::GetFontSize() * UIStyle().Log.SearchMinWidthScale,
 		ImGui::GetContentRegionAvail().x - FiltersWidth - Style.ItemSpacing.x);
 
 	ImGui::AlignTextToFramePadding();
-	ImGui::PushStyleColor(ImGuiCol_FrameBg, LogStyle::FieldBackground);
+	ImGui::PushStyleColor(ImGuiCol_FrameBg, UIStyle().Palette.FieldBackground);
 	IMGUI_SCOPED_STYLE(ImGuiStyleVar_FrameBorderSize, 0.0f);
 	ImGui::SetNextItemWidth(SearchWidth);
 	TextFilter.DrawWithHint("###LogFilter", "Search Log");
-	ImGui::DrawItemActivityOutline(2.0f, true);
+	ImGui::DrawItemActivityOutline(UIStyle().Log.ActivityOutlineRounding, true);
 
 	ImGui::SameLine();
 	if (ImGui::Button("Filters"))
@@ -153,26 +142,26 @@ void LogConsolePanel::DrawHeader()
 		ImGui::OpenPopup("##LogFilters");
 	}
 
-	ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 4.0f * UiScale);
-	ImGui::PushStyleColor(ImGuiCol_Text, LogStyle::Text);
-	ImGui::PushStyleColor(ImGuiCol_PopupBg, LogStyle::MenuBackground);
-	ImGui::PushStyleColor(ImGuiCol_Border, LogStyle::Border);
-	ImGui::PushStyleColor(ImGuiCol_Header, LogStyle::Accent);
-	ImGui::PushStyleColor(ImGuiCol_HeaderHovered, LogStyle::AccentHovered);
-	ImGui::PushStyleColor(ImGuiCol_HeaderActive, LogStyle::AccentActive);
-	ImGui::PushStyleColor(ImGuiCol_FrameBg, LogStyle::WidgetBackground);
-	ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, LogStyle::WidgetHovered);
-	ImGui::PushStyleColor(ImGuiCol_FrameBgActive, LogStyle::WidgetDark);
-	ImGui::PushStyleColor(ImGuiCol_Button, LogStyle::WidgetBackground);
-	ImGui::PushStyleColor(ImGuiCol_ButtonHovered, LogStyle::WidgetHovered);
-	ImGui::PushStyleColor(ImGuiCol_ButtonActive, LogStyle::AccentActive);
-	ImGui::PushStyleColor(ImGuiCol_CheckMark, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
-	ImGui::PushStyleColor(ImGuiCol_Separator, LogStyle::Separator);
-	ImGui::PushStyleColor(ImGuiCol_TextDisabled, LogStyle::TextMuted);
+	ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, UIStyle().Log.PopupRoundingScale * UiScale);
+	ImGui::PushStyleColor(ImGuiCol_Text, UIStyle().Palette.Text);
+	ImGui::PushStyleColor(ImGuiCol_PopupBg, UIStyle().Palette.MenuBackground);
+	ImGui::PushStyleColor(ImGuiCol_Border, UIStyle().Palette.Border);
+	ImGui::PushStyleColor(ImGuiCol_Header, UIStyle().Palette.Accent);
+	ImGui::PushStyleColor(ImGuiCol_HeaderHovered, UIStyle().Palette.AccentHovered);
+	ImGui::PushStyleColor(ImGuiCol_HeaderActive, UIStyle().Palette.AccentActive);
+	ImGui::PushStyleColor(ImGuiCol_FrameBg, UIStyle().Palette.WidgetBackground);
+	ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, UIStyle().Palette.WidgetHovered);
+	ImGui::PushStyleColor(ImGuiCol_FrameBgActive, UIStyle().Palette.WidgetDark);
+	ImGui::PushStyleColor(ImGuiCol_Button, UIStyle().Palette.WidgetBackground);
+	ImGui::PushStyleColor(ImGuiCol_ButtonHovered, UIStyle().Palette.WidgetHovered);
+	ImGui::PushStyleColor(ImGuiCol_ButtonActive, UIStyle().Palette.AccentActive);
+	ImGui::PushStyleColor(ImGuiCol_CheckMark, UIStyle().Palette.White);
+	ImGui::PushStyleColor(ImGuiCol_Separator, UIStyle().Palette.Separator);
+	ImGui::PushStyleColor(ImGuiCol_TextDisabled, UIStyle().Palette.TextMuted);
 	if (ImGui::BeginPopup("##LogFilters"))
 	{
-		ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(Style.FramePadding.x, 1.25f * UiScale));
-		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(Style.ItemSpacing.x, 0.0f));
+		ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(Style.FramePadding.x, UIStyle().Log.FilterFramePaddingYScale * UiScale));
+		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(Style.ItemSpacing.x, UIStyle().Log.ItemSpacingYScale));
 		for (uint32_t Index = spdlog::level::level_enum::trace; Index < spdlog::level::level_enum::off; ++Index)
 		{
 			bool Enabled = (LogLevelFilter & (1u << Index)) != 0u;
@@ -192,11 +181,11 @@ void LogConsolePanel::DrawHeader()
 void LogConsolePanel::DrawLogs()
 {
 	const ImGuiStyle& Style = ImGui::GetStyle();
-	const float UiScale = ImGui::GetFontSize() / 12.0f;
-	ImGui::PushStyleColor(ImGuiCol_ChildBg, LogStyle::LogBackground);
-	ImGui::PushStyleColor(ImGuiCol_Border, LogStyle::Border);
-	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(6.0f * UiScale, 4.0f * UiScale));
-	ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(Style.ItemSpacing.x, 0.0f));
+	const float UiScale = ImGui::GetFontSize() / UIStyle().UiScaleReferenceFontSize;
+	ImGui::PushStyleColor(ImGuiCol_ChildBg, UIStyle().Palette.LogBackground);
+	ImGui::PushStyleColor(ImGuiCol_Border, UIStyle().Palette.Border);
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(UIStyle().Log.WindowPaddingXScale * UiScale, UIStyle().Log.WindowPaddingYScale * UiScale));
+	ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(Style.ItemSpacing.x, UIStyle().Log.ItemSpacingYScale));
 	if (ImGui::BeginChild(
 		"##LogEntries",
 		ImVec2(0.0f, 0.0f),
@@ -260,9 +249,9 @@ void LogConsolePanel::DrawLogs()
 		};
 
 		const float RowWidth = std::max(1.0f, ImGui::GetContentRegionAvail().x);
-		ImGui::PushStyleColor(ImGuiCol_Header, LogStyle::Accent);
-		ImGui::PushStyleColor(ImGuiCol_HeaderHovered, LogStyle::WidgetDark);
-		ImGui::PushStyleColor(ImGuiCol_HeaderActive, LogStyle::Accent);
+		ImGui::PushStyleColor(ImGuiCol_Header, UIStyle().Palette.Accent);
+		ImGui::PushStyleColor(ImGuiCol_HeaderHovered, UIStyle().Palette.WidgetDark);
+		ImGui::PushStyleColor(ImGuiCol_HeaderActive, UIStyle().Palette.Accent);
 		for (const LogMessage* Message : VisibleMessages)
 		{
 			const int32_t MessageID = Message->ID;
@@ -270,7 +259,7 @@ void LogConsolePanel::DrawLogs()
 			ImGui::PushID(MessageID);
 			if (IsSelected)
 			{
-				ImGui::PushStyleColor(ImGuiCol_HeaderHovered, LogStyle::Accent);
+				ImGui::PushStyleColor(ImGuiCol_HeaderHovered, UIStyle().Palette.Accent);
 			}
 			IMGUI_SCOPED_COLOR(ImGuiCol_Text, LogLevelConfigs[Message->Level].TextColor);
 			const bool Pressed = ImGui::Selectable(

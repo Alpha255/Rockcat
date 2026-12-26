@@ -93,8 +93,7 @@ void serialize(Archive& Ar, ImVec4& Vec4)
 
 namespace ImGui
 {
-    void DrawItemActivityOutline(float Rounding, bool DrawWhenInactive, 
-        const Math::Color& ColorWhenActive = Math::Color(80u, 80u, 80u));
+    void DrawItemActivityOutline(float Rounding, bool DrawWhenInactive);
 
     void DrawToolTip(const char* Tip);
 

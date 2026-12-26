@@ -53,6 +53,7 @@ private:
 	void DrawDirectoryTree();
 	void DrawDirectoryNode(const std::filesystem::path& Directory);
 	void DrawContent();
+	void MeasureListColumnWidths(const std::vector<const DirectoryEntry*>& VisibleEntries, float& OutDateTextWidth, float& OutSizeTextWidth) const;
 	void DrawVerticalList(const std::vector<const DirectoryEntry*>& VisibleEntries);
 	void DrawHorizontalList(const std::vector<const DirectoryEntry*>& VisibleEntries);
 	void DrawThumbnails(const std::vector<const DirectoryEntry*>& VisibleEntries);

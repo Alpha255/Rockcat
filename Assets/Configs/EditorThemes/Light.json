@@ -3,7 +3,7 @@
         "class JsonAsset<struct ImGuiTheme>": {
             "class Asset": {
                 "class File": {
-                    "LastWriteTime": 1797528489
+                    "LastWriteTime": 1798306580
                 }
             }
         },
@@ -500,12 +500,8 @@
                 "Vec2.x": 0.0,
                 "Vec2.y": 0.0
             },
-            "UiScaleReferenceFontSize": 12.0,
-            "SceneSelectorWidth": 82.0,
-            "ViewLayerSelectorWidth": 108.0,
-            "SelectorSpacing": 4.0,
-            "TopbarSelectorMinStart": 170.0,
-            "TopbarSectionSpacing": 6.0,
+            "UiScaleReferenceFontSize": 18.0,
+            "TopbarSectionSpacing": 24.0,
             "TopbarSeparatorInset": 4.0,
             "TopbarSeparatorWidth": 1.0,
             "TopbarSeparatorThickness": 1.0,

@@ -299,8 +299,8 @@ void RenderTest::InitializeImGui()
 	IO.DisplaySize = ImVec2(static_cast<float>(MainWindow->GetWidth()), static_cast<float>(MainWindow->GetHeight()));
 	IO.DeltaTime = 1.0f / 60.0f;
 
-	/// Right away rather than waiting for UpdateDisplay(): this is what rasterizes the glyphs at the
-	/// density they will be drawn at, and the renderer below picks that atlas up for good.
+	/// Right away rather than waiting for UpdateDisplay(): this establishes the reference font size
+	/// and style for the initial density. ImGui's dynamic atlas will rasterize glyphs on demand.
 	DisplayScale = QueryDisplayScale(MainWindow->GetDpiScale());
 	Editor->SetDisplayScale(DisplayScale);
 	IO.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
@@ -498,12 +498,9 @@ void RenderTest::UpdateDisplay()
 
 	if (Editor && Editor->SetDisplayScale(DpiScale))
 	{
-		/// Only now does the atlas also exist at its new size on the GPU.
-		LOG_INFO(LogDefault, "DPI: rebuilt font atlas and style for scale {:.2f}", DpiScale);
-		if (ImGuiRenderer.IsInitialized())
-		{
-			ImGuiRenderer.RebuildFontAtlas(GetRenderDevice());
-		}
+		/// ImGui's dynamic font atlas rasterizes new sizes on demand; the renderer picks up the
+		/// texture update in RenderDrawData().
+		LOG_INFO(LogDefault, "DPI: updated font scale and style for scale {:.2f}", DpiScale);
 	}
 }
 

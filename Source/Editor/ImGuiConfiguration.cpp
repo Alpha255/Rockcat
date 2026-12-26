@@ -11,7 +11,7 @@ const std::map<std::string, ImGuiFont>* ImGuiScopedFont::AllFonts = nullptr;
 namespace
 {
 	/// Size of every font that has no size recorded in the asset, in logical units.
-	static constexpr float kDefaultFontSize = 12.0f;
+	static constexpr float kDefaultFontSize = 14.0f;
 
 	/// Below this a change of density is not worth rebuilding the atlas for.
 	static constexpr float kMinimumScaleStep = 0.01f;
@@ -28,9 +28,9 @@ void ImGuiConfiguration::LoadDefaultFonts()
 	auto& IO = ImGui::GetIO();
 	IO.FontGlobalScale = 1.0f;
 
-	/// An atlas cannot grow once it is built, and it has to be built again whenever the density
-	/// changes: rasterizing at the size the glyphs will actually be blitted at is what keeps them
-	/// crisp, where FontGlobalScale would only blow up a bitmap made for another monitor.
+	/// The renderer supports ImGuiBackendFlags_RendererHasTextures, so ImGui builds and resizes the
+	/// atlas lazily. Reloading the fonts here just refreshes the source configuration for the new
+	/// reference size; the actual glyphs will be rasterized at the size they are drawn at.
 	IO.Fonts->Clear();
 	IO.FontDefault = nullptr;
 
@@ -98,21 +98,17 @@ void ImGuiConfiguration::LoadDefaultFonts()
 		}
 	}
 
-	if (!IO.Fonts->Build())
+	/// With ImGuiBackendFlags_RendererHasTextures set, the atlas is built lazily by ImGui and
+	/// glyphs are rasterized on demand. Do not call Build() or GetTexDataAsRGBA32() here: they are
+	/// legacy preload paths and would bake the whole font atlas for a single fixed size.
+	ImGuiScopedFont::AllFonts = &Fonts;
+	/// The bundled Inter.ttf is Blender's Inter 4.000 default UI font; other fonts can still
+	/// be selected through EditorSettings.DefaultFont.
+	const std::string SelectedFont = DefaultFont.empty() ? std::string("Inter") : DefaultFont;
+	auto FontIt = Fonts.find(SelectedFont);
+	if (FontIt != Fonts.end() && FontIt->second.Font)
 	{
-		LOG_ERROR(LogDefault, "Failed to build ImGui font atlas!");
-	}
-	else
-	{
-		ImGuiScopedFont::AllFonts = &Fonts;
-		/// The bundled Inter.ttf is Blender's Inter 4.000 default UI font; other fonts can still
-		/// be selected through EditorSettings.DefaultFont.
-		const std::string SelectedFont = DefaultFont.empty() ? std::string("Inter") : DefaultFont;
-		auto FontIt = Fonts.find(SelectedFont);
-		if (FontIt != Fonts.end() && FontIt->second.Font)
-		{
-			IO.FontDefault = FontIt->second.Font;
-		}
+		IO.FontDefault = FontIt->second.Font;
 	}
 
 	//Save(true);
@@ -207,6 +203,9 @@ bool ImGuiConfiguration::SetDisplayScale(float InDisplayScale)
 
 	LoadDefaultFonts();
 	ApplyTheme();
+	/// Style.FontSizeBase is applied by ImGui on the next frame. Keep it in sync with the density
+	/// after rebuilding the font sources; the dynamic atlas will rasterize the new size on demand.
+	ImGui::GetStyle().FontSizeBase = kDefaultFontSize * DisplayScale;
 
 	return true;
 }

@@ -3,7 +3,7 @@
         "class JsonAsset<class ImGuiConfiguration>": {
             "class Asset": {
                 "class File": {
-                    "LastWriteTime": 1797528489
+                    "LastWriteTime": 1798306580
                 }
             }
         },
@@ -42,7 +42,7 @@
                             0
                         ],
                         "MergeIconFont": false,
-                        "FontSize": 13.0
+                        "FontSize": 14.0
                     }
                 }
             },
@@ -74,7 +74,7 @@
                         "Flags": 0,
                         "GlyphRangesPayload": [],
                         "MergeIconFont": true,
-                        "FontSize": 12.0
+                        "FontSize": 14.0
                     }
                 }
             },
@@ -106,7 +106,39 @@
                         "Flags": 0,
                         "GlyphRangesPayload": [],
                         "MergeIconFont": false,
-                        "FontSize": 12.0
+                        "FontSize": 14.0
+                    }
+                }
+            },
+            {
+                "key": "ProggyForever",
+                "value": {
+                    "Configs": {
+                        "Name": "ProggyForever",
+                        "FontDataSize": 0,
+                        "FontDataOwnedByAtlas": true,
+                        "MergeMode": false,
+                        "PixelSnapH": false,
+                        "PixelSnapV": false,
+                        "OversampleH": 0,
+                        "OversampleV": 0,
+                        "EllipsisChar": 0,
+                        "SizePixels": 0.0,
+                        "GlyphOffset": {
+                            "Vec2.x": 0.0,
+                            "Vec2.y": 0.0
+                        },
+                        "GlyphMinAdvanceX": 0.0,
+                        "GlyphMaxAdvanceX": 3.4028234663852887e38,
+                        "GlyphExtraAdvanceX": 0.0,
+                        "FontNo": 0,
+                        "FontLoaderFlags": 0,
+                        "RasterizerMultiply": 1.0,
+                        "RasterizerDensity": 1.0,
+                        "Flags": 0,
+                        "GlyphRangesPayload": [],
+                        "MergeIconFont": true,
+                        "FontSize": 14.0
                     }
                 }
             },
@@ -138,7 +170,7 @@
                         "Flags": 0,
                         "GlyphRangesPayload": [],
                         "MergeIconFont": false,
-                        "FontSize": 12.0
+                        "FontSize": 14.0
                     }
                 }
             },
@@ -170,7 +202,7 @@
                         "Flags": 0,
                         "GlyphRangesPayload": [],
                         "MergeIconFont": false,
-                        "FontSize": 12.0
+                        "FontSize": 14.0
                     }
                 }
             },
@@ -202,7 +234,7 @@
                         "Flags": 0,
                         "GlyphRangesPayload": [],
                         "MergeIconFont": false,
-                        "FontSize": 12.0
+                        "FontSize": 14.0
                     }
                 }
             },
@@ -234,7 +266,7 @@
                         "Flags": 0,
                         "GlyphRangesPayload": [],
                         "MergeIconFont": false,
-                        "FontSize": 12.0
+                        "FontSize": 14.0
                     }
                 }
             },
@@ -270,7 +302,7 @@
                             0
                         ],
                         "MergeIconFont": false,
-                        "FontSize": 16.0
+                        "FontSize": 14.0
                     }
                 }
             }

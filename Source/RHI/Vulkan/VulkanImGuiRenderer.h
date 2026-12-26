@@ -7,6 +7,9 @@
 #include <cstdint>
 #include <unordered_map>
 
+struct ImDrawData;
+struct ImTextureData;
+
 /***************************************************************************************************
 	Self contained Dear ImGui renderer for the Vulkan backend.
 
@@ -41,11 +44,6 @@ public:
 	/// viewport and the scissor rects are pushed out to full device resolution.
 	void RenderDrawData(class RHICommandBuffer* CommandBuffer, const class RHITexture* BackBuffer);
 
-	/// Re-reads the atlas ImGui rebuilt - which is what a density change does - and puts it back on
-	/// the GPU. Has to run between frames, never inside one, since it drops what this frame draws
-	/// the text with.
-	bool RebuildFontAtlas(const class RHIDevice& InDevice);
-
 	/// Registers (or updates) an RHI texture that ImGui draw commands can reference by the given
 	/// ImTextureID. The renderer samples it with the same descriptor layout as the font atlas.
 	void SetExternalTexture(uint64_t TextureId, const class RHITexture* Texture);
@@ -63,6 +61,9 @@ private:
 	void CreateRenderPass();
 	bool CreateFontResources(const class RHIDevice& InDevice);
 	void DestroyFontResources();
+	void UpdateFontTextures(const ImDrawData* DrawData);
+	void UpdateFontTexture(ImTextureData* Texture);
+	void DestroyFontTexture(ImTextureData* Texture);
 	bool CreatePipeline();
 
 	/// One image view + frame buffer per back buffer, together with the extent they were built for
@@ -89,6 +90,16 @@ private:
 		vk::Format Format = vk::Format::eUndefined;
 	};
 
+	/// A GPU texture created in response to an ImGui ImTextureData request. ImGui's dynamic font
+	/// atlas replaces textures as it grows or when the font size changes, so these are owned here
+	/// and keyed by the ImTextureData pointer that draw commands reference.
+	struct FontTexture
+	{
+		RHITexturePtr Texture;
+		vk::ImageView View;
+		vk::DescriptorSet DescriptorSet;
+	};
+
 	void ResizeBuffer(RHIBufferPtr& Buffer, size_t& CurrentBytes, size_t RequiredBytes, ERHIBufferUsageFlags Usages, const char* DebugName);
 
 	const vk::Device& GetNativeDevice() const;
@@ -106,12 +117,10 @@ private:
 	vk::Pipeline Pipeline;
 
 	RHISamplerPtr FontSampler;
-	RHITexturePtr FontTexture;
-	vk::ImageView FontImageView;
 	RHISamplerPtr ExternalSampler;
 
-	vk::DescriptorPool DescriptorPool;
-	vk::DescriptorSet DescriptorSet;
+	vk::DescriptorPool FontDescriptorPool;
+	std::unordered_map<ImTextureData*, FontTexture> FontTextures;
 
 	vk::DescriptorPool ExternalDescriptorPool;
 	std::unordered_map<uint64_t, ExternalTexture> ExternalTextures;

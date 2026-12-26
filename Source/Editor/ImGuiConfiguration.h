@@ -40,7 +40,7 @@ struct ImGuiFontConfigs : public ImFontConfig
 	}
 
 	bool MergeIconFont = false;
-	float FontSize = 12.0f;
+	float FontSize = 14.0f;
 	std::vector<ImWchar> GlyphRangesPayload;
 };
 
@@ -169,10 +169,9 @@ public:
 	/// Device pixels per logical pixel the editor is drawn at. Everything is authored at 1.0 and
 	/// stretched from there, so the UI keeps the same physical size on every monitor.
 	///
-	/// The glyphs are rasterized again for the new density - scaling the atlas of another one would
-	/// leave the text blurry - which means the GPU side has to be rebuilt afterwards, see
-	/// VulkanImGuiRenderer::RebuildFontAtlas(). The texture itself is *not* touched here: this class
-	/// knows nothing about any backend.
+	/// The font sources and style are rebuilt for the new density. ImGui's dynamic atlas rasterizes
+	/// glyphs at the size they are drawn at and the renderer handles the resulting ImTextureData
+	/// updates; this class does not need to know anything about the GPU backend.
 	float GetDisplayScale() const { return DisplayScale; }
 	bool SetDisplayScale(float DisplayScale);
 

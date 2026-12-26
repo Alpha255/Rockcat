@@ -1,41 +1,46 @@
 #include "Editor/ImGuiExtensions.h"
 #include "Editor/ImGuiConfiguration.h"
 #include "Editor/ImGuiDrawing.h"
+#include "Editor/ImGuiUIStyle.h"
 
 namespace ImGui
 {
-	void DrawItemActivityOutline(float Rounding, bool DrawWhenInactive, const Math::Color& ColorWhenActive)
+	void DrawItemActivityOutline(float Rounding, bool DrawWhenInactive)
 	{
+		const ImGuiUIStyle& Ui = ImGuiUIStyle::Get();
 		IImGuiDrawList& DrawList = ImGuiDrawList::Get();
-		const ImRect ExpandedRect(ImGui::GetItemRectMin() - 1.0f, ImGui::GetItemRectMax() + 1.0f);
+		const ImRect ExpandedRect(
+			ImGui::GetItemRectMin() - Ui.Chrome.OutlineExpand,
+			ImGui::GetItemRectMax() + Ui.Chrome.OutlineExpand);
 		
 		if (ImGui::IsItemHovered() && !ImGui::IsItemActive())
 		{
 			DrawList.StrokeRect(
 				ExpandedRect.Min,
 				ExpandedRect.Max,
-				static_cast<ImU32>(ImColor(60, 60, 60)),
+				ImGui::GetColorU32(Ui.Palette.OutlineHover),
 				Rounding,
-				1.5f);
+				Ui.Chrome.OutlineThickness);
 		}
 		
 		if (ImGui::IsItemActive())
 		{
-			DrawList.StrokeRect(ExpandedRect.Min, ExpandedRect.Max, ColorWhenActive.RGBA8(), Rounding);
+			DrawList.StrokeRect(ExpandedRect.Min, ExpandedRect.Max, ImGui::GetColorU32(Ui.Palette.OutlineActive), Rounding);
 		}
 		else if (!ImGui::IsItemHovered() && DrawWhenInactive)
 		{
 			DrawList.StrokeRect(
 				ExpandedRect.Min,
 				ExpandedRect.Max,
-				static_cast<ImU32>(ImColor(50, 50, 50)),
+				ImGui::GetColorU32(Ui.Palette.OutlineInactive),
 				Rounding);
 		}
 	}
 
 	void DrawToolTip(const char* Tip)
 	{
-		IMGUI_SCOPED_STYLE(ImGuiStyleVar_WindowPadding, Math::Vector2(5.0f, 5.0f));
+		const float Padding = ImGuiUIStyle::Get().Chrome.TooltipPadding;
+		IMGUI_SCOPED_STYLE(ImGuiStyleVar_WindowPadding, Math::Vector2(Padding, Padding));
 
 		if (ImGui::IsItemHovered())
 		{
@@ -71,11 +76,12 @@ namespace ImGui
 
 					const ImVec4& LineColor = ImGui::IsItemActivated() ? Context.Style.Colors[ImGuiCol_Text] : Context.Style.Colors[ImGuiCol_TextDisabled];
 					float LineY = TextSize.y + Pos.y;
+					const ImGuiChromeStyle& Chrome = ImGuiUIStyle::Get().Chrome;
 					ImGuiDrawList::Get().DrawLine(
 						ImVec2(Pos.x + TextSize.x, LineY),
-						ImVec2(Pos.x + TextSize.x + CharSize.x * 0.6f, LineY),
+						ImVec2(Pos.x + TextSize.x + CharSize.x * Chrome.StressLineWidthFactor, LineY),
 						ImGui::GetColorU32(LineColor),
-						1.0f);
+						Chrome.StressLineThickness);
 				}
 			}
 			else

@@ -2,6 +2,7 @@
 #include "Editor/Icons/Icons.h"
 #include "Editor/Icons/ViewportToolAtlas.h"
 #include "Editor/ImGuiDrawing.h"
+#include "Editor/ImGuiUIStyle.h"
 #include "Paths.h"
 
 #include <algorithm>
@@ -16,8 +17,17 @@
 
 namespace
 {
-	const Math::Color ViewportBackgroundColor(0.2392157f, 0.2392157f, 0.2392157f, 1.0f);
 	constexpr int32_t ViewportToolCount = 4;
+
+	const ImGuiUIStyle& UIStyle()
+	{
+		return ImGuiUIStyle::Get();
+	}
+
+	Math::Color ToColor(const ImVec4& Color)
+	{
+		return Math::Color(Color.x, Color.y, Color.z, Color.w);
+	}
 
 	struct BlenderToolIconTriangle
 	{
@@ -81,15 +91,18 @@ namespace
 	/// 1.25x the icon size, a tool button is UI_UNIT_Y * 1.75 high, and the region is 56 units wide.
 	ViewportToolLayout GetViewportToolLayout(const ImVec2& ViewportMin)
 	{
+		const ImGuiSceneViewStyle& ToolStyle = UIStyle().SceneView;
 		ViewportToolLayout Layout;
-		Layout.UiScale = ImGui::GetFontSize() / 12.0f;
-		Layout.IconSize = 32.0f * Layout.UiScale;
-		Layout.ButtonWidth = 40.0f * Layout.UiScale;
-		Layout.ButtonHeight = 35.0f * Layout.UiScale;
-		Layout.Spacing = 0.0f;
-		Layout.HorizontalPadding = 8.0f * Layout.UiScale;
-		Layout.VerticalPadding = 4.0f * Layout.UiScale;
-		Layout.StripMin = ImVec2(ViewportMin.x + 6.0f * Layout.UiScale, ViewportMin.y + 8.0f * Layout.UiScale);
+		Layout.UiScale = ImGui::GetFontSize() / UIStyle().UiScaleReferenceFontSize;
+		Layout.IconSize = ToolStyle.ToolIconSizeScale * Layout.UiScale;
+		Layout.ButtonWidth = ToolStyle.ToolButtonWidthScale * Layout.UiScale;
+		Layout.ButtonHeight = ToolStyle.ToolButtonHeightScale * Layout.UiScale;
+		Layout.Spacing = ToolStyle.ToolButtonSpacingScale * Layout.UiScale;
+		Layout.HorizontalPadding = ToolStyle.ToolStripPaddingXScale * Layout.UiScale;
+		Layout.VerticalPadding = ToolStyle.ToolStripPaddingYScale * Layout.UiScale;
+		Layout.StripMin = ImVec2(
+			ViewportMin.x + ToolStyle.ToolStripOffsetXScale * Layout.UiScale,
+			ViewportMin.y + ToolStyle.ToolStripOffsetYScale * Layout.UiScale);
 		Layout.StripMax = ImVec2(
 			Layout.StripMin.x + Layout.ButtonWidth + 2.0f * Layout.HorizontalPadding,
 			Layout.StripMin.y + ViewportToolCount * Layout.ButtonHeight + (ViewportToolCount - 1) * Layout.Spacing + 2.0f * Layout.VerticalPadding);
@@ -215,46 +228,50 @@ SceneViewPanel::SceneViewPanel(std::shared_ptr<RHISceneViewport> ViewportRendere
 
 void SceneViewPanel::OnDraw()
 {
-	DrawViewHeader();
+	const ImVec2 ContentMin = ImGui::GetCursorScreenPos();
+	const ImVec2 ContentSize = ImGui::GetContentRegionAvail();
 	DrawViewport();
+	ImGui::SetCursorScreenPos(ContentMin);
+	DrawViewHeader();
+	ImGui::SetCursorScreenPos(ImVec2(ContentMin.x, ContentMin.y + ContentSize.y));
 }
 
 void SceneViewPanel::DrawViewHeader()
 {
-	const float UiScale = ImGui::GetFontSize() / 12.0f;
+	const float UiScale = ImGui::GetFontSize() / UIStyle().UiScaleReferenceFontSize;
 	const float FrameHeight = ImGui::GetFrameHeight();
-	const float HeaderHeight = FrameHeight + 4.0f * UiScale;
+	const float HeaderHeight = FrameHeight + UIStyle().SceneView.HeaderExtraHeightScale * UiScale;
 	const ImVec2 HeaderMin = ImGui::GetCursorScreenPos();
 	const float HeaderWidth = ImGui::GetContentRegionAvail().x;
 	const ImVec2 HeaderMax(HeaderMin.x + HeaderWidth, HeaderMin.y + HeaderHeight);
 
 	IImGuiDrawList& DrawList = ImGuiDrawList::Get();
-	DrawList.FillRect(HeaderMin, HeaderMax, IM_COL32(48, 48, 48, 255));
+	DrawList.FillRect(HeaderMin, HeaderMax, ImGui::GetColorU32(UIStyle().Palette.SceneHeaderBackground));
 	DrawList.DrawLine(
-		ImVec2(HeaderMin.x, HeaderMax.y - 0.5f),
-		ImVec2(HeaderMax.x, HeaderMax.y - 0.5f),
-		IM_COL32(24, 24, 24, 255),
-		1.0f);
+		ImVec2(HeaderMin.x, HeaderMax.y - UIStyle().SceneView.HeaderBorderThickness * 0.5f),
+		ImVec2(HeaderMax.x, HeaderMax.y - UIStyle().SceneView.HeaderBorderThickness * 0.5f),
+		ImGui::GetColorU32(UIStyle().Palette.SceneHeaderBorder),
+		UIStyle().SceneView.HeaderBorderThickness);
 
-	IMGUI_SCOPED_COLOR(ImGuiCol_Text, Math::Color(0.9019608f, 0.9019608f, 0.9019608f, 1.0f));
-	IMGUI_SCOPED_COLOR(ImGuiCol_TextDisabled, Math::Color(0.5019608f, 0.5019608f, 0.5019608f, 1.0f));
-	IMGUI_SCOPED_COLOR(ImGuiCol_Button, Math::Color(0.1450980f, 0.1450980f, 0.1450980f, 1.0f));
-	IMGUI_SCOPED_COLOR(ImGuiCol_ButtonHovered, Math::Color(0.1882353f, 0.1882353f, 0.1882353f, 1.0f));
-	IMGUI_SCOPED_COLOR(ImGuiCol_ButtonActive, Math::Color(0.2392157f, 0.2392157f, 0.2392157f, 1.0f));
-	IMGUI_SCOPED_COLOR(ImGuiCol_Header, Math::Color(0.1882353f, 0.1882353f, 0.1882353f, 1.0f));
-	IMGUI_SCOPED_COLOR(ImGuiCol_HeaderHovered, Math::Color(0.2784314f, 0.4470588f, 0.7019608f, 1.0f));
-	IMGUI_SCOPED_COLOR(ImGuiCol_HeaderActive, Math::Color(0.2156863f, 0.3529412f, 0.5529412f, 1.0f));
-	IMGUI_SCOPED_COLOR(ImGuiCol_PopupBg, Math::Color(0.1372549f, 0.1372549f, 0.1372549f, 0.9803922f));
-	IMGUI_SCOPED_COLOR(ImGuiCol_FrameBg, Math::Color(0.1450980f, 0.1450980f, 0.1450980f, 1.0f));
-	IMGUI_SCOPED_COLOR(ImGuiCol_FrameBgHovered, Math::Color(0.1882353f, 0.1882353f, 0.1882353f, 1.0f));
-	IMGUI_SCOPED_COLOR(ImGuiCol_FrameBgActive, Math::Color(0.2392157f, 0.2392157f, 0.2392157f, 1.0f));
-	IMGUI_SCOPED_COLOR(ImGuiCol_Border, Math::Color(0.0705882f, 0.0705882f, 0.0705882f, 1.0f));
-	IMGUI_SCOPED_COLOR(ImGuiCol_Separator, Math::Color(0.2392157f, 0.2392157f, 0.2392157f, 1.0f));
-	IMGUI_SCOPED_STYLE(ImGuiStyleVar_FrameRounding, 4.0f * UiScale);
+	IMGUI_SCOPED_COLOR(ImGuiCol_Text, ToColor(UIStyle().Palette.Text));
+	IMGUI_SCOPED_COLOR(ImGuiCol_TextDisabled, ToColor(UIStyle().Palette.TextDisabled));
+	IMGUI_SCOPED_COLOR(ImGuiCol_Button, ToColor(UIStyle().Palette.SceneButton));
+	IMGUI_SCOPED_COLOR(ImGuiCol_ButtonHovered, ToColor(UIStyle().Palette.SceneButtonHovered));
+	IMGUI_SCOPED_COLOR(ImGuiCol_ButtonActive, ToColor(UIStyle().Palette.SceneButtonActive));
+	IMGUI_SCOPED_COLOR(ImGuiCol_Header, ToColor(UIStyle().Palette.SceneHeader));
+	IMGUI_SCOPED_COLOR(ImGuiCol_HeaderHovered, ToColor(UIStyle().Palette.ToolHover));
+	IMGUI_SCOPED_COLOR(ImGuiCol_HeaderActive, ToColor(UIStyle().Palette.ToolActive));
+	IMGUI_SCOPED_COLOR(ImGuiCol_PopupBg, ToColor(UIStyle().Palette.ScenePopup));
+	IMGUI_SCOPED_COLOR(ImGuiCol_FrameBg, ToColor(UIStyle().Palette.SceneFrame));
+	IMGUI_SCOPED_COLOR(ImGuiCol_FrameBgHovered, ToColor(UIStyle().Palette.SceneFrameHovered));
+	IMGUI_SCOPED_COLOR(ImGuiCol_FrameBgActive, ToColor(UIStyle().Palette.SceneFrameActive));
+	IMGUI_SCOPED_COLOR(ImGuiCol_Border, ToColor(UIStyle().Palette.SceneBorder));
+	IMGUI_SCOPED_COLOR(ImGuiCol_Separator, ToColor(UIStyle().Palette.SceneSeparator));
+	IMGUI_SCOPED_STYLE(ImGuiStyleVar_FrameRounding, UIStyle().SceneView.FrameRoundingScale * UiScale);
 
 	const float ItemY = HeaderMin.y + (HeaderHeight - FrameHeight) * 0.5f;
 
-	ImGui::SetCursorScreenPos(ImVec2(HeaderMin.x + 4.0f * UiScale, ItemY));
+	ImGui::SetCursorScreenPos(ImVec2(HeaderMin.x + UIStyle().SceneView.HeaderPaddingXScale * UiScale, ItemY));
 
 	if (ImGui::BeginCombo("##ViewportMode", ICON_SCENE_OBJECT_MODE " Object Mode", ImGuiComboFlags_WidthFitPreview))
 	{
@@ -263,11 +280,11 @@ void SceneViewPanel::DrawViewHeader()
 		}
 		ImGui::EndCombo();
 	}
-	ImGui::SameLine(0.0f, 6.0f * UiScale);
+	ImGui::SameLine(0.0f, UIStyle().SceneView.HeaderModeGapScale * UiScale);
 
-	const float ModelWidth = ImGui::GetFontSize() * 10.0f;
-	const float ModelStartX = HeaderMax.x - 4.0f * UiScale - ModelWidth;
-	if (ModelStartX > ImGui::GetCursorScreenPos().x + 6.0f * UiScale)
+	const float ModelWidth = ImGui::GetFontSize() * UIStyle().SceneView.ModelWidthScale;
+	const float ModelStartX = HeaderMax.x - UIStyle().SceneView.HeaderPaddingXScale * UiScale - ModelWidth;
+	if (ModelStartX > ImGui::GetCursorScreenPos().x + UIStyle().SceneView.ModelMinGapScale * UiScale)
 	{
 		ImGui::SetCursorScreenPos(ImVec2(ModelStartX, ItemY));
 		DrawModelSelector(ModelWidth);
@@ -343,10 +360,10 @@ void SceneViewPanel::DrawViewportTools(const ImVec2& ViewportMin)
 	};
 
 	IImGuiDrawList& DrawList = ImGuiDrawList::Get();
-	DrawList.FillRect(Layout.StripMin, Layout.StripMax, IM_COL32(42, 42, 42, 215), 4.0f * Layout.UiScale);
+	DrawList.FillRect(Layout.StripMin, Layout.StripMax, ImGui::GetColorU32(UIStyle().Palette.ToolStripBackground), UIStyle().SceneView.ToolStripRoundingScale * Layout.UiScale);
 
-	const ImU32 ButtonHoverColor = IM_COL32(71, 114, 179, 255);
-	const ImU32 ButtonActiveColor = IM_COL32(55, 90, 141, 255);
+	const ImU32 ButtonHoverColor = ImGui::GetColorU32(UIStyle().Palette.ToolHover);
+	const ImU32 ButtonActiveColor = ImGui::GetColorU32(UIStyle().Palette.ToolActive);
 	for (int32_t Index = 0; Index < ViewportToolCount; ++Index)
 	{
 		const bool Active = GizmoMode == Tools[Index].Mode;
@@ -365,11 +382,11 @@ void SceneViewPanel::DrawViewportTools(const ImVec2& ViewportMin)
 
 		if (Active || Held)
 		{
-			DrawList.FillRect(ButtonMin, ButtonMax, ButtonActiveColor, 4.0f * Layout.UiScale);
+			DrawList.FillRect(ButtonMin, ButtonMax, ButtonActiveColor, UIStyle().SceneView.ToolButtonRoundingScale * Layout.UiScale);
 		}
 		else if (Hovered)
 		{
-			DrawList.FillRect(ButtonMin, ButtonMax, ButtonHoverColor, 4.0f * Layout.UiScale);
+			DrawList.FillRect(ButtonMin, ButtonMax, ButtonHoverColor, UIStyle().SceneView.ToolButtonRoundingScale * Layout.UiScale);
 		}
 
 		if (Pressed)
@@ -431,26 +448,30 @@ void SceneViewPanel::DrawViewport()
 		else
 		{
 			const ImVec2 ViewportMax = ViewportMin + ViewportSize;
-			DrawList.FillRect(ViewportMin, ViewportMax, ViewportBackgroundColor.RGBA8());
+			DrawList.FillRect(ViewportMin, ViewportMax, ImGui::GetColorU32(UIStyle().Palette.ViewportBackground));
 		}
 	}
 	else
 	{
 		const ImVec2 ViewportMax = ViewportMin + ViewportSize;
-		DrawList.FillRect(ViewportMin, ViewportMax, ViewportBackgroundColor.RGBA8());
+		DrawList.FillRect(ViewportMin, ViewportMax, ImGui::GetColorU32(UIStyle().Palette.ViewportBackground));
 	}
 
-	const float UiScale = ImGui::GetFontSize() / 12.0f;
-	const ViewportToolLayout ToolLayout = GetViewportToolLayout(ViewportMin);
+	const float UiScale = ImGui::GetFontSize() / UIStyle().UiScaleReferenceFontSize;
+	const float HeaderHeight = ImGui::GetFrameHeight() + UIStyle().SceneView.HeaderExtraHeightScale * UiScale;
+	const ImVec2 ContentMin(ViewportMin.x, ViewportMin.y + HeaderHeight);
+	const ImVec2 ViewContentSize(ViewportSize.x, std::max(1.0f, ViewportSize.y - HeaderHeight));
+	const ViewportToolLayout ToolLayout = GetViewportToolLayout(ContentMin);
 	const ImVec2 ToolStripMax = ToolLayout.StripMax;
 	const bool MouseOverTools = ImGui::IsMouseHoveringRect(ToolLayout.StripMin, ToolLayout.StripMax);
 
 	/// The image is display-only; this invisible button gives the viewport a stable hover/active
-	/// item for orbit and zoom input. The tools are submitted afterwards and are allowed to overlap
-	/// it so they can take the mouse first.
-	ImGui::SetCursorScreenPos(ViewportMin);
+	/// item for orbit and zoom input. It starts below the translucent header so header controls keep
+	/// their own hit area. The tools are submitted afterwards and are allowed to overlap the button
+	/// so they can take the mouse first.
+	ImGui::SetCursorScreenPos(ContentMin);
 	ImGui::SetNextItemAllowOverlap();
-	ImGui::InvisibleButton("##SceneViewport", ViewportSize, ImGuiButtonFlags_MouseButtonLeft);
+	ImGui::InvisibleButton("##SceneViewport", ViewContentSize, ImGuiButtonFlags_MouseButtonLeft);
 
 	if (ViewportRenderer)
 	{
@@ -473,18 +494,18 @@ void SceneViewPanel::DrawViewport()
 		}
 	}
 
-	DrawViewportTools(ViewportMin);
+	DrawViewportTools(ContentMin);
 
 	if (ModelIndex >= 0 && static_cast<size_t>(ModelIndex) < Models.size())
 	{
 		const std::string SceneLabel = string::format("(1) Scene Collection | {}", Models[static_cast<size_t>(ModelIndex)].Name);
 		const ImVec2 ViewLabelPos(
-			ToolStripMax.x + 10.0f * UiScale,
-			ViewportMin.y + 12.0f * UiScale);
-		DrawList.DrawText(ImVec2(ViewLabelPos.x + 1.0f, ViewLabelPos.y + 1.0f), IM_COL32(0, 0, 0, 180), "User Perspective");
-		DrawList.DrawText(ViewLabelPos, IM_COL32(230, 230, 230, 255), "User Perspective");
-		DrawList.DrawText(ImVec2(ViewLabelPos.x + 1.0f, ViewLabelPos.y + ImGui::GetFontSize() + 3.0f * UiScale + 1.0f), IM_COL32(0, 0, 0, 180), SceneLabel.c_str());
-		DrawList.DrawText(ImVec2(ViewLabelPos.x, ViewLabelPos.y + ImGui::GetFontSize() + 3.0f * UiScale), IM_COL32(200, 200, 200, 255), SceneLabel.c_str());
+			ToolStripMax.x + UIStyle().SceneView.ViewLabelOffsetXScale * UiScale,
+			ContentMin.y + UIStyle().SceneView.ViewLabelOffsetYScale * UiScale);
+		DrawList.DrawText(ImVec2(ViewLabelPos.x + UIStyle().SceneView.ViewLabelShadowOffset, ViewLabelPos.y + UIStyle().SceneView.ViewLabelShadowOffset), ImGui::GetColorU32(UIStyle().Palette.ViewLabelShadow), "User Perspective");
+		DrawList.DrawText(ViewLabelPos, ImGui::GetColorU32(UIStyle().Palette.Text), "User Perspective");
+		DrawList.DrawText(ImVec2(ViewLabelPos.x + UIStyle().SceneView.ViewLabelShadowOffset, ViewLabelPos.y + ImGui::GetFontSize() + UIStyle().SceneView.ViewLabelLineGapScale * UiScale + UIStyle().SceneView.ViewLabelShadowOffset), ImGui::GetColorU32(UIStyle().Palette.ViewLabelShadow), SceneLabel.c_str());
+		DrawList.DrawText(ImVec2(ViewLabelPos.x, ViewLabelPos.y + ImGui::GetFontSize() + UIStyle().SceneView.ViewLabelLineGapScale * UiScale), ImGui::GetColorU32(UIStyle().Palette.SceneSecondaryText), SceneLabel.c_str());
 	}
 
 	if (ViewportRenderer)
@@ -506,19 +527,19 @@ void SceneViewPanel::DrawViewport()
 		/// Blender's navigation gizmo: WIDGET_RADIUS is half of gizmo_size_navigate_v3d (80
 		/// logical pixels), balls use 20% of that radius, and the widget sits 50 logical pixels
 		/// from the visible top-right corner.
-		const float WidgetRadius = 40.0f * UiScale;
-		const float AxisHandleSize = 0.20f;
+		const float WidgetRadius = UIStyle().SceneView.GizmoWidgetRadiusScale * UiScale;
+		const float AxisHandleSize = UIStyle().SceneView.GizmoAxisHandleSize;
 		const float AxisHandleOffset = (1.0f - AxisHandleSize) * WidgetRadius;
 		const ImVec2 GizmoCenter(
-			ViewportMin.x + ViewportSize.x - 50.0f * UiScale,
-			ViewportMin.y + 50.0f * UiScale);
+			ViewportMin.x + ViewportSize.x - UIStyle().SceneView.GizmoCornerInsetScale * UiScale,
+			ContentMin.y + UIStyle().SceneView.GizmoCornerInsetScale * UiScale);
 
 		const ImVec2 MousePosition = ImGui::GetIO().MousePos;
 		const float MouseDeltaX = MousePosition.x - GizmoCenter.x;
 		const float MouseDeltaY = MousePosition.y - GizmoCenter.y;
 		if (MouseDeltaX * MouseDeltaX + MouseDeltaY * MouseDeltaY <= WidgetRadius * WidgetRadius)
 		{
-			DrawList.FillCircle(GizmoCenter, WidgetRadius, IM_COL32(128, 128, 128, 128), 48);
+			DrawList.FillCircle(GizmoCenter, WidgetRadius, ImGui::GetColorU32(UIStyle().Palette.NavigatorHoverFill), 48);
 		}
 
 		const float AxisVectors[3][3] =
@@ -528,23 +549,30 @@ void SceneViewPanel::DrawViewport()
 			{ 0.0f, 0.0f, 1.0f },
 		};
 		const char* const AxisLabels[3] = { "X", "Y", "Z" };
+		const ImGuiUIPalette& Palette = UIStyle().Palette;
 		const ImU32 AxisColors[3] =
 		{
-			IM_COL32(255, 51, 82, 255),
-			IM_COL32(139, 220, 0, 255),
-			IM_COL32(40, 144, 255, 255),
+			ImGui::GetColorU32(Palette.GizmoAxisX),
+			ImGui::GetColorU32(Palette.GizmoAxisY),
+			ImGui::GetColorU32(Palette.GizmoAxisZ),
 		};
+		const auto WithAlpha = [](const ImVec4& Color, float Alpha)
+		{
+			return ImVec4(Color.x, Color.y, Color.z, Alpha);
+		};
+		const float RingAlpha = UIStyle().SceneView.GizmoAxisRingAlpha;
+		const float FillAlpha = UIStyle().SceneView.GizmoAxisFillAlpha;
 		const ImU32 AxisRingColors[3] =
 		{
-			IM_COL32(255, 51, 82, 230),
-			IM_COL32(139, 220, 0, 230),
-			IM_COL32(40, 144, 255, 230),
+			ImGui::GetColorU32(WithAlpha(Palette.GizmoAxisX, RingAlpha)),
+			ImGui::GetColorU32(WithAlpha(Palette.GizmoAxisY, RingAlpha)),
+			ImGui::GetColorU32(WithAlpha(Palette.GizmoAxisZ, RingAlpha)),
 		};
 		const ImU32 AxisFillColors[3] =
 		{
-			IM_COL32(255, 51, 82, 64),
-			IM_COL32(139, 220, 0, 64),
-			IM_COL32(40, 144, 255, 64),
+			ImGui::GetColorU32(WithAlpha(Palette.GizmoAxisX, FillAlpha)),
+			ImGui::GetColorU32(WithAlpha(Palette.GizmoAxisY, FillAlpha)),
+			ImGui::GetColorU32(WithAlpha(Palette.GizmoAxisZ, FillAlpha)),
 		};
 
 		struct AxisHandle
@@ -585,18 +613,18 @@ void SceneViewPanel::DrawViewport()
 
 		for (const AxisHandle& Handle : Handles)
 		{
-			const float DepthScale = 0.92f + (Handle.Depth + 1.0f) * 0.08f;
+			const float DepthScale = UIStyle().SceneView.GizmoDepthScaleMin + (Handle.Depth + 1.0f) * UIStyle().SceneView.GizmoDepthScaleRange;
 			const float BallRadius = WidgetRadius * AxisHandleSize * DepthScale;
 			if (Handle.Positive)
 			{
-				DrawList.DrawLine(GizmoCenter, Handle.Position, AxisColors[Handle.Axis], 2.0f * UiScale);
+				DrawList.DrawLine(GizmoCenter, Handle.Position, AxisColors[Handle.Axis], UIStyle().SceneView.GizmoLineThicknessScale * UiScale);
 				DrawList.FillCircle(Handle.Position, BallRadius, AxisColors[Handle.Axis], 32);
 
 				const char Label[2] = { AxisLabels[Handle.Axis][0], '\0' };
 				const ImVec2 LabelSize = ImGui::CalcTextSize(Label);
 				DrawList.DrawText(
 					ImVec2(Handle.Position.x - LabelSize.x * 0.5f, Handle.Position.y - LabelSize.y * 0.5f),
-					IM_COL32(0, 0, 0, 230),
+					ImGui::GetColorU32(UIStyle().Palette.GizmoLabelShadow),
 					Label);
 			}
 			else
@@ -607,7 +635,7 @@ void SceneViewPanel::DrawViewport()
 					BallRadius,
 					AxisRingColors[Handle.Axis],
 					32,
-					1.333f * UiScale);
+					UIStyle().SceneView.GizmoNegativeRingThicknessScale * UiScale);
 			}
 		}
 	}
