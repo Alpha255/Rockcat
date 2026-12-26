@@ -280,6 +280,7 @@ VulkanSceneViewport::~VulkanSceneViewport()
 		DefaultTextureView = nullptr;
 	}
 	DefaultTexture.reset();
+	DefaultMaterialBuffer.reset();
 	Sampler.reset();
 	GridVertexBuffer.reset();
 
@@ -292,6 +293,11 @@ VulkanSceneViewport::~VulkanSceneViewport()
 	{
 		NativeDevice.destroy(GridPipeline, VK_ALLOCATION_CALLBACKS);
 		GridPipeline = nullptr;
+	}
+	if (SkyPipeline)
+	{
+		NativeDevice.destroy(SkyPipeline, VK_ALLOCATION_CALLBACKS);
+		SkyPipeline = nullptr;
 	}
 	if (PipelineLayout)
 	{
@@ -309,7 +315,7 @@ VulkanSceneViewport::~VulkanSceneViewport()
 		RenderPassHandle = nullptr;
 	}
 
-	for (vk::ShaderModule* Module : {&ModelVertexShader, &ModelFragmentShader, &GridVertexShader, &GridFragmentShader})
+	for (vk::ShaderModule* Module : {&ModelVertexShader, &ModelFragmentShader, &GridVertexShader, &GridFragmentShader, &SkyVertexShader, &SkyFragmentShader})
 	{
 		if (*Module)
 		{
@@ -389,7 +395,9 @@ bool VulkanSceneViewport::CreateShaderModules()
 	return CreateShaderModule(ShaderPath / "SceneModel.vert.spv", ModelVertexShader) &&
 		CreateShaderModule(ShaderPath / "SceneModel.frag.spv", ModelFragmentShader) &&
 		CreateShaderModule(ShaderPath / "SceneGrid.vert.spv", GridVertexShader) &&
-		CreateShaderModule(ShaderPath / "SceneGrid.frag.spv", GridFragmentShader);
+		CreateShaderModule(ShaderPath / "SceneGrid.frag.spv", GridFragmentShader) &&
+		CreateShaderModule(ShaderPath / "SceneSky.vert.spv", SkyVertexShader) &&
+		CreateShaderModule(ShaderPath / "SceneSky.frag.spv", SkyFragmentShader);
 }
 
 bool VulkanSceneViewport::CreateRenderPass()
@@ -457,7 +465,12 @@ bool VulkanSceneViewport::CreateDescriptorSetLayout()
 	const vk::DescriptorSetLayoutBinding Bindings[]
 	{
 		vk::DescriptorSetLayoutBinding(0u, vk::DescriptorType::eSampledImage, 1u, vk::ShaderStageFlagBits::eFragment),
-		vk::DescriptorSetLayoutBinding(1u, vk::DescriptorType::eSampler, 1u, vk::ShaderStageFlagBits::eFragment)
+		vk::DescriptorSetLayoutBinding(1u, vk::DescriptorType::eSampler, 1u, vk::ShaderStageFlagBits::eFragment),
+		vk::DescriptorSetLayoutBinding(2u, vk::DescriptorType::eSampledImage, 1u, vk::ShaderStageFlagBits::eFragment),
+		vk::DescriptorSetLayoutBinding(3u, vk::DescriptorType::eSampledImage, 1u, vk::ShaderStageFlagBits::eFragment),
+		vk::DescriptorSetLayoutBinding(4u, vk::DescriptorType::eSampledImage, 1u, vk::ShaderStageFlagBits::eFragment),
+		vk::DescriptorSetLayoutBinding(5u, vk::DescriptorType::eSampledImage, 1u, vk::ShaderStageFlagBits::eFragment),
+		vk::DescriptorSetLayoutBinding(6u, vk::DescriptorType::eUniformBuffer, 1u, vk::ShaderStageFlagBits::eFragment)
 	};
 
 	vk::DescriptorSetLayoutCreateInfo CreateInfo;
@@ -485,12 +498,20 @@ bool VulkanSceneViewport::CreatePipelineLayout()
 	return true;
 }
 
-bool VulkanSceneViewport::CreatePipeline(vk::Pipeline& OutPipeline, vk::ShaderModule VertexShader, vk::ShaderModule FragmentShader, bool IsGrid)
+bool VulkanSceneViewport::CreatePipeline(
+	vk::Pipeline& OutPipeline,
+	vk::ShaderModule VertexShader,
+	vk::ShaderModule FragmentShader,
+	bool IsGrid,
+	bool IsSky)
 {
 	vk::VertexInputBindingDescription VertexBinding;
 	std::vector<vk::VertexInputAttributeDescription> VertexAttributes;
 
-	if (IsGrid)
+	if (IsSky)
+	{
+	}
+	else if (IsGrid)
 	{
 		VertexBinding.setBinding(0u)
 			.setStride(sizeof(float) * 2u)
@@ -509,10 +530,10 @@ bool VulkanSceneViewport::CreatePipeline(vk::Pipeline& OutPipeline, vk::ShaderMo
 	}
 
 	vk::PipelineVertexInputStateCreateInfo VertexInputState;
-	VertexInputState.setVertexBindingDescriptionCount(1u)
-		.setPVertexBindingDescriptions(&VertexBinding)
+	VertexInputState.setVertexBindingDescriptionCount(IsSky ? 0u : 1u)
+		.setPVertexBindingDescriptions(IsSky ? nullptr : &VertexBinding)
 		.setVertexAttributeDescriptionCount(static_cast<uint32_t>(VertexAttributes.size()))
-		.setPVertexAttributeDescriptions(VertexAttributes.data());
+		.setPVertexAttributeDescriptions(VertexAttributes.empty() ? nullptr : VertexAttributes.data());
 
 	vk::PipelineInputAssemblyStateCreateInfo InputAssemblyState;
 	InputAssemblyState.setTopology(vk::PrimitiveTopology::eTriangleList)
@@ -532,8 +553,8 @@ bool VulkanSceneViewport::CreatePipeline(vk::Pipeline& OutPipeline, vk::ShaderMo
 	MultisampleState.setRasterizationSamples(vk::SampleCountFlagBits::e1);
 
 	vk::PipelineDepthStencilStateCreateInfo DepthStencilState;
-	DepthStencilState.setDepthTestEnable(true)
-		.setDepthWriteEnable(!IsGrid)
+	DepthStencilState.setDepthTestEnable(!IsSky)
+		.setDepthWriteEnable(!IsGrid && !IsSky)
 		.setDepthCompareOp(vk::CompareOp::eLessOrEqual)
 		.setDepthBoundsTestEnable(false)
 		.setStencilTestEnable(false);
@@ -589,21 +610,75 @@ bool VulkanSceneViewport::CreatePipeline(vk::Pipeline& OutPipeline, vk::ShaderMo
 
 bool VulkanSceneViewport::CreatePipelines()
 {
-	return CreatePipeline(ModelPipeline, ModelVertexShader, ModelFragmentShader, false) &&
-		CreatePipeline(GridPipeline, GridVertexShader, GridFragmentShader, true);
+	return CreatePipeline(ModelPipeline, ModelVertexShader, ModelFragmentShader, false, false) &&
+		CreatePipeline(GridPipeline, GridVertexShader, GridFragmentShader, true, false) &&
+		CreatePipeline(SkyPipeline, SkyVertexShader, SkyFragmentShader, false, true);
 }
 
-void VulkanSceneViewport::WriteMaterialDescriptor(vk::DescriptorSet Set, vk::ImageView View) const
+void VulkanSceneViewport::WriteMaterialDescriptor(
+	vk::DescriptorSet Set,
+	const std::array<vk::ImageView, ModelMaterialTextureSlotCount>& Views,
+	vk::Buffer ConstantsBuffer) const
 {
 	const vk::Sampler NativeSampler = static_cast<const VulkanSampler*>(this->Sampler.get())->GetNative();
-	const vk::DescriptorImageInfo ImageInfo(NativeSampler, View, vk::ImageLayout::eShaderReadOnlyOptimal);
-	const vk::WriteDescriptorSet Writes[]
+	vk::DescriptorImageInfo ImageInfos[ModelMaterialTextureSlotCount];
+	vk::WriteDescriptorSet Writes[ModelMaterialTextureSlotCount + 2u];
+	uint32_t WriteCount = 0u;
+	const uint32_t ImageBindings[ModelMaterialTextureSlotCount] = {0u, 2u, 3u, 4u, 5u};
+	for (uint32_t Slot = 0u; Slot < ModelMaterialTextureSlotCount; ++Slot)
 	{
-		vk::WriteDescriptorSet(Set, 0u, 0u, 1u, vk::DescriptorType::eSampledImage, &ImageInfo, nullptr, nullptr),
-		vk::WriteDescriptorSet(Set, 1u, 0u, 1u, vk::DescriptorType::eSampler, &ImageInfo, nullptr, nullptr)
-	};
+		ImageInfos[Slot] = vk::DescriptorImageInfo(NativeSampler, Views[Slot], vk::ImageLayout::eShaderReadOnlyOptimal);
+		Writes[WriteCount++] = vk::WriteDescriptorSet(
+			Set,
+			ImageBindings[Slot],
+			0u,
+			1u,
+			vk::DescriptorType::eSampledImage,
+			&ImageInfos[Slot],
+			nullptr,
+			nullptr);
+	}
 
-	Device.GetNative().updateDescriptorSets(static_cast<uint32_t>(std::size(Writes)), Writes, 0u, nullptr);
+	const vk::DescriptorImageInfo SamplerInfo(NativeSampler, vk::ImageView{}, vk::ImageLayout::eUndefined);
+	Writes[WriteCount++] = vk::WriteDescriptorSet(
+		Set,
+		1u,
+		0u,
+		1u,
+		vk::DescriptorType::eSampler,
+		&SamplerInfo,
+		nullptr,
+		nullptr);
+
+	const vk::DescriptorBufferInfo BufferInfo(ConstantsBuffer, 0ull, sizeof(ModelMaterialConstants));
+	Writes[WriteCount++] = vk::WriteDescriptorSet(
+		Set,
+		6u,
+		0u,
+		1u,
+		vk::DescriptorType::eUniformBuffer,
+		nullptr,
+		&BufferInfo,
+		nullptr);
+
+	Device.GetNative().updateDescriptorSets(WriteCount, Writes, 0u, nullptr);
+}
+
+bool VulkanSceneViewport::CreateMaterialConstantBuffer(const ModelMaterialConstants& Constants, RHIBufferPtr& OutBuffer)
+{
+	RHIBufferDesc BufferDesc;
+	BufferDesc.SetSize(sizeof(ModelMaterialConstants))
+		.SetUsages(ERHIBufferUsageFlags::UniformBuffer)
+		.SetAccessFlags(ERHIDeviceAccessFlags::GpuRead)
+		.SetInitialData(&Constants)
+		.SetName("SceneViewportMaterialConstants");
+	OutBuffer = Device.CreateBuffer(BufferDesc);
+	if (!OutBuffer)
+	{
+		LOG_ERROR(LogVulkan, "SceneViewport: failed to create a material constant buffer.");
+		return false;
+	}
+	return true;
 }
 
 bool VulkanSceneViewport::CreateDefaultMaterialDescriptor()
@@ -617,8 +692,9 @@ bool VulkanSceneViewport::CreateDefaultMaterialDescriptor()
 
 	const vk::DescriptorPoolSize PoolSizes[]
 	{
-		vk::DescriptorPoolSize(vk::DescriptorType::eSampledImage, 1u),
-		vk::DescriptorPoolSize(vk::DescriptorType::eSampler, 1u)
+		vk::DescriptorPoolSize(vk::DescriptorType::eSampledImage, ModelMaterialTextureSlotCount),
+		vk::DescriptorPoolSize(vk::DescriptorType::eSampler, 1u),
+		vk::DescriptorPoolSize(vk::DescriptorType::eUniformBuffer, 1u)
 	};
 
 	vk::DescriptorPoolCreateInfo PoolCreateInfo;
@@ -633,7 +709,14 @@ bool VulkanSceneViewport::CreateDefaultMaterialDescriptor()
 		.setPSetLayouts(&MaterialSetLayout);
 	VERIFY_VK(Device.GetNative().allocateDescriptorSets(&AllocateInfo, &DefaultMaterialSet));
 
-	WriteMaterialDescriptor(DefaultMaterialSet, DefaultTextureView);
+	if (!DefaultMaterialBuffer)
+	{
+		return false;
+	}
+	std::array<vk::ImageView, ModelMaterialTextureSlotCount> DefaultViews;
+	DefaultViews.fill(DefaultTextureView);
+	const vk::Buffer NativeConstantsBuffer = static_cast<const VulkanBuffer*>(DefaultMaterialBuffer.get())->GetNative();
+	WriteMaterialDescriptor(DefaultMaterialSet, DefaultViews, NativeConstantsBuffer);
 	return true;
 }
 
@@ -677,6 +760,12 @@ bool VulkanSceneViewport::CreateDefaultResources()
 
 	DefaultTextureView = CreateTextureView(*DefaultTexture, vk::Format::eR8G8B8A8Unorm, vk::ImageAspectFlagBits::eColor);
 	if (!DefaultTextureView)
+	{
+		return false;
+	}
+
+	const ModelMaterialConstants DefaultConstants;
+	if (!CreateMaterialConstantBuffer(DefaultConstants, DefaultMaterialBuffer))
 	{
 		return false;
 	}
@@ -744,8 +833,9 @@ bool VulkanSceneViewport::CreateModelDescriptorPool(uint32_t MaterialCount)
 
 	const vk::DescriptorPoolSize PoolSizes[]
 	{
-		vk::DescriptorPoolSize(vk::DescriptorType::eSampledImage, MaterialCount),
-		vk::DescriptorPoolSize(vk::DescriptorType::eSampler, MaterialCount)
+		vk::DescriptorPoolSize(vk::DescriptorType::eSampledImage, MaterialCount * ModelMaterialTextureSlotCount),
+		vk::DescriptorPoolSize(vk::DescriptorType::eSampler, MaterialCount),
+		vk::DescriptorPoolSize(vk::DescriptorType::eUniformBuffer, MaterialCount)
 	};
 
 	vk::DescriptorPoolCreateInfo PoolCreateInfo;
@@ -868,6 +958,22 @@ bool VulkanSceneViewport::LoadScene(AssimpScene& Scene)
 		return Material ? Material->Factors.BaseColor : Math::Color::White;
 	};
 
+	auto GetTextureAsset = [](const MaterialProperty* Material, std::initializer_list<MaterialProperty::ETextureType> Types) -> std::shared_ptr<TextureAsset>
+	{
+		if (!Material)
+		{
+			return {};
+		}
+		for (const MaterialProperty::ETextureType Type : Types)
+		{
+			if (Material->Textures[Type])
+			{
+				return Material->Textures[Type];
+			}
+		}
+		return {};
+	};
+
 	auto GetMaterialIndex = [&](const MaterialProperty* Material) -> uint32_t
 	{
 		const auto It = MaterialIndices.find(Material);
@@ -885,17 +991,66 @@ bool VulkanSceneViewport::LoadScene(AssimpScene& Scene)
 		ViewportMaterial.BaseColor[2] = BaseColor.z;
 		ViewportMaterial.BaseColor[3] = BaseColor.w;
 		ViewportMaterial.MaterialName = Material ? Material->Name : std::string();
-		Materials.push_back(std::move(ViewportMaterial));
 
 		MaterialTextureState TextureState;
-		if (Material)
+		TextureState.Assets[static_cast<size_t>(EModelMaterialTextureSlot::BaseColor)] =
+			GetTextureAsset(Material, { MaterialProperty::ETextureType::BaseColor, MaterialProperty::ETextureType::Diffuse });
+		const bool IsPbrMaterial = Material && Material->ShadingMode == EShadingMode::StandardPBR;
+		if (IsPbrMaterial)
 		{
-			TextureState.Asset = Material->Textures[MaterialProperty::ETextureType::BaseColor];
-			if (!TextureState.Asset)
+			ModelMaterialConstants& Constants = ViewportMaterial.Constants;
+			Constants.Params0[0] = Clamp(Material->Factors.Roughness, 0.045f, 1.0f);
+			Constants.Params0[1] = Clamp(Material->Factors.Metalness, 0.0f, 1.0f);
+			Constants.Params0[2] = 1.0f;
+			Constants.Params0[3] = 1.0f;
+			Constants.Params1[0] = Material->Factors.EmissiveColor.x;
+			Constants.Params1[1] = Material->Factors.EmissiveColor.y;
+			Constants.Params1[2] = Material->Factors.EmissiveColor.z;
+			Constants.Params1[3] = std::max(0.0f, Material->AlphaCutoff);
+
+			std::array<std::shared_ptr<TextureAsset>, ModelMaterialTextureSlotCount>& Assets = TextureState.Assets;
+			Assets[static_cast<size_t>(EModelMaterialTextureSlot::Normal)] =
+				GetTextureAsset(Material, { MaterialProperty::ETextureType::Normal });
+			Assets[static_cast<size_t>(EModelMaterialTextureSlot::MetalRoughness)] =
+				GetTextureAsset(Material, { MaterialProperty::ETextureType::Metalness, MaterialProperty::ETextureType::DiffuseRoughness });
+			Assets[static_cast<size_t>(EModelMaterialTextureSlot::Emissive)] =
+				GetTextureAsset(Material, { MaterialProperty::ETextureType::EmissionColor, MaterialProperty::ETextureType::Emissive });
+			Assets[static_cast<size_t>(EModelMaterialTextureSlot::AmbientOcclusion)] =
+				GetTextureAsset(Material, { MaterialProperty::ETextureType::AmbientOcclusion });
+
+			uint32_t Flags = 0u;
+			if (Assets[static_cast<size_t>(EModelMaterialTextureSlot::Normal)])
 			{
-				TextureState.Asset = Material->Textures[MaterialProperty::ETextureType::Diffuse];
+				Flags |= 1u << 0u;
 			}
+			if (Assets[static_cast<size_t>(EModelMaterialTextureSlot::MetalRoughness)])
+			{
+				Flags |= 1u << 1u;
+			}
+			if (Assets[static_cast<size_t>(EModelMaterialTextureSlot::Emissive)])
+			{
+				Flags |= 1u << 2u;
+			}
+			if (Assets[static_cast<size_t>(EModelMaterialTextureSlot::AmbientOcclusion)])
+			{
+				Flags |= 1u << 3u;
+			}
+			Constants.Flags[0] = Flags;
 		}
+		else
+		{
+			/// Non-PBR imported materials keep a neutral diffuse response instead of inheriting the
+			/// glTF metallic-factor default (which is 1.0 for omitted metallicFactor).
+			ViewportMaterial.Constants.Params0[0] = 0.55f;
+			ViewportMaterial.Constants.Params0[1] = 0.0f;
+			ViewportMaterial.Constants.Params0[2] = 1.0f;
+			ViewportMaterial.Constants.Params0[3] = 1.0f;
+			ViewportMaterial.Constants.Params1[0] = 0.0f;
+			ViewportMaterial.Constants.Params1[1] = 0.0f;
+			ViewportMaterial.Constants.Params1[2] = 0.0f;
+			ViewportMaterial.Constants.Params1[3] = 0.0f;
+		}
+		Materials.push_back(std::move(ViewportMaterial));
 		MaterialTextureStates.push_back(std::move(TextureState));
 
 		MaterialIndices.emplace(Material, Index);
@@ -1076,10 +1231,25 @@ bool VulkanSceneViewport::LoadScene(AssimpScene& Scene)
 		return false;
 	}
 
-	MaterialTextureViews.assign(Materials.size(), DefaultTextureView);
+	MaterialTextureViews.resize(Materials.size());
+	for (std::array<vk::ImageView, ModelMaterialTextureSlotCount>& Views : MaterialTextureViews)
+	{
+		Views.fill(DefaultTextureView);
+	}
+	MaterialConstantBuffers.clear();
+	MaterialConstantBuffers.reserve(Materials.size());
 	for (uint32_t MaterialIndex = 0u; MaterialIndex < static_cast<uint32_t>(Materials.size()); ++MaterialIndex)
 	{
-		WriteMaterialDescriptor(MaterialSets[MaterialIndex], DefaultTextureView);
+		RHIBufferPtr ConstantBuffer;
+		if (!CreateMaterialConstantBuffer(Materials[MaterialIndex].Constants, ConstantBuffer))
+		{
+			DestroyModel();
+			return false;
+		}
+		MaterialConstantBuffers.push_back(std::move(ConstantBuffer));
+		const vk::Buffer NativeConstantsBuffer =
+			static_cast<const VulkanBuffer*>(MaterialConstantBuffers.back().get())->GetNative();
+		WriteMaterialDescriptor(MaterialSets[MaterialIndex], MaterialTextureViews[MaterialIndex], NativeConstantsBuffer);
 	}
 
 	float Min[3] = {std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
@@ -1175,9 +1345,16 @@ void VulkanSceneViewport::UpdateMaterialTextures()
 	bool AnyReady = false;
 	for (const MaterialTextureState& State : MaterialTextureStates)
 	{
-		if (State.Asset && !State.Uploaded && !State.Failed && State.Asset->IsReady())
+		for (uint32_t Slot = 0u; Slot < ModelMaterialTextureSlotCount; ++Slot)
 		{
-			AnyReady = true;
+			if (State.Assets[Slot] && !State.Uploaded[Slot] && !State.Failed[Slot] && State.Assets[Slot]->IsReady())
+			{
+				AnyReady = true;
+				break;
+			}
+		}
+		if (AnyReady)
+		{
 			break;
 		}
 	}
@@ -1187,44 +1364,76 @@ void VulkanSceneViewport::UpdateMaterialTextures()
 		Device.WaitIdle();
 	}
 
+	std::unordered_map<const TextureAsset*, vk::ImageView> UploadedViews;
+	for (uint32_t MaterialIndex = 0u; MaterialIndex < static_cast<uint32_t>(MaterialTextureStates.size()); ++MaterialIndex)
+	{
+		for (uint32_t Slot = 0u; Slot < ModelMaterialTextureSlotCount; ++Slot)
+		{
+			if (MaterialTextureStates[MaterialIndex].Uploaded[Slot] && MaterialTextureStates[MaterialIndex].Assets[Slot])
+			{
+				UploadedViews.emplace(MaterialTextureStates[MaterialIndex].Assets[Slot].get(), MaterialTextureViews[MaterialIndex][Slot]);
+			}
+		}
+	}
+
 	for (uint32_t MaterialIndex = 0u; MaterialIndex < static_cast<uint32_t>(MaterialTextureStates.size()); ++MaterialIndex)
 	{
 		MaterialTextureState& State = MaterialTextureStates[MaterialIndex];
-		if (!State.Asset || State.Uploaded || State.Failed)
+		bool DescriptorChanged = false;
+		for (uint32_t Slot = 0u; Slot < ModelMaterialTextureSlotCount; ++Slot)
 		{
-			continue;
+			const std::shared_ptr<TextureAsset>& Asset = State.Assets[Slot];
+			if (!Asset || State.Uploaded[Slot] || State.Failed[Slot])
+			{
+				continue;
+			}
+
+			if (Asset->IsLoadFailed() || Asset->IsCanceled())
+			{
+				State.Failed[Slot] = true;
+				LOG_WARNING(LogDefault, "SceneViewport: failed to load texture \"{}\".", PathToUtf8(Asset->GetPath()));
+				continue;
+			}
+
+			if (!Asset->IsReady())
+			{
+				continue;
+			}
+
+			vk::ImageView UploadedView = DefaultTextureView;
+			const auto Cached = UploadedViews.find(Asset.get());
+			if (Cached != UploadedViews.end())
+			{
+				UploadedView = Cached->second;
+			}
+			else
+			{
+				RHITexturePtr UploadedTexture;
+				if (!UploadTexture(*Asset, UploadedTexture, UploadedView))
+				{
+					State.Failed[Slot] = true;
+					continue;
+				}
+				ModelTextures.push_back(std::move(UploadedTexture));
+				ModelTextureViews.push_back(UploadedView);
+				UploadedViews.emplace(Asset.get(), UploadedView);
+				LOG_DEBUG(LogDefault, "SceneViewport: uploaded texture \"{}\" for material {} slot {}.",
+					PathToUtf8(Asset->GetPath()), MaterialIndex, Slot);
+			}
+
+			MaterialTextureViews[MaterialIndex][Slot] = UploadedView;
+			State.Uploaded[Slot] = true;
+			DescriptorChanged = true;
 		}
 
-		if (State.Asset->IsLoadFailed() || State.Asset->IsCanceled())
+		if (DescriptorChanged &&
+			MaterialIndex < MaterialSets.size() &&
+			MaterialIndex < MaterialConstantBuffers.size())
 		{
-			State.Failed = true;
-			LOG_WARNING(LogDefault, "SceneViewport: failed to load texture \"{}\".", PathToUtf8(State.Asset->GetPath()));
-			continue;
+			const vk::Buffer NativeConstantsBuffer =
+				static_cast<const VulkanBuffer*>(MaterialConstantBuffers[MaterialIndex].get())->GetNative();
+			WriteMaterialDescriptor(MaterialSets[MaterialIndex], MaterialTextureViews[MaterialIndex], NativeConstantsBuffer);
 		}
-
-		if (!State.Asset->IsReady())
-		{
-			continue;
-		}
-
-		RHITexturePtr UploadedTexture;
-		vk::ImageView UploadedView = nullptr;
-		if (!UploadTexture(*State.Asset, UploadedTexture, UploadedView))
-		{
-			State.Failed = true;
-			continue;
-		}
-
-		ModelTextures.push_back(std::move(UploadedTexture));
-		ModelTextureViews.push_back(UploadedView);
-		MaterialTextureViews[MaterialIndex] = UploadedView;
-		if (MaterialIndex < MaterialSets.size())
-		{
-			WriteMaterialDescriptor(MaterialSets[MaterialIndex], UploadedView);
-		}
-		State.Uploaded = true;
-		LOG_DEBUG(LogDefault, "SceneViewport: uploaded texture \"{}\" for material {}.",
-			PathToUtf8(State.Asset->GetPath()), MaterialIndex);
 	}
 }
 
@@ -1282,6 +1491,7 @@ void VulkanSceneViewport::DestroyModel()
 	}
 	MaterialSets.clear();
 	Materials.clear();
+	MaterialConstantBuffers.clear();
 	MaterialTextureStates.clear();
 	MaterialTextureViews.clear();
 	Draws.clear();
@@ -1516,6 +1726,46 @@ void VulkanSceneViewport::RecordScene(vk::CommandBuffer Command, uint32_t Width,
 
 	const vk::DeviceSize BufferOffset = 0ull;
 
+	if (SkyPipeline)
+	{
+		const Math::Vector3 CameraPosition(EyeX, EyeY, EyeZ);
+		const Math::Vector3 TargetPosition(TargetX, TargetY, TargetZ);
+		const Math::Vector3 Forward = Math::Normalize(TargetPosition - CameraPosition);
+		const Math::Vector3 Backward = Math::Normalize(CameraPosition - TargetPosition);
+		const Math::Vector3 Right = Math::Normalize(Math::Cross(Math::Vector3(0.0f, 1.0f, 0.0f), Backward));
+		const Math::Vector3 Up = Math::Cross(Backward, Right);
+		const float TanHalfFov = std::tan(CameraFovRadians * 0.5f);
+		const float AspectRatio = static_cast<float>(Width) / static_cast<float>(Height);
+		PushConstants SkyConstants{};
+		SkyConstants.Col0[0] = Right.x * TanHalfFov * AspectRatio;
+		SkyConstants.Col0[1] = Right.y * TanHalfFov * AspectRatio;
+		SkyConstants.Col0[2] = Right.z * TanHalfFov * AspectRatio;
+		SkyConstants.Col1[0] = Up.x * TanHalfFov;
+		SkyConstants.Col1[1] = Up.y * TanHalfFov;
+		SkyConstants.Col1[2] = Up.z * TanHalfFov;
+		SkyConstants.Col2[0] = Forward.x;
+		SkyConstants.Col2[1] = Forward.y;
+		SkyConstants.Col2[2] = Forward.z;
+
+		Command.bindPipeline(vk::PipelineBindPoint::eGraphics, SkyPipeline);
+		Command.pushConstants(
+			PipelineLayout,
+			vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment,
+			0u,
+			sizeof(SkyConstants),
+			&SkyConstants);
+		const vk::DescriptorSet SkyDescriptorSet = DefaultMaterialSet;
+		Command.bindDescriptorSets(
+			vk::PipelineBindPoint::eGraphics,
+			PipelineLayout,
+			0u,
+			1u,
+			&SkyDescriptorSet,
+			0u,
+			nullptr);
+		Command.draw(3u, 1u, 0u, 0u);
+	}
+
 	if (HasModel && this->VertexBuffer && this->IndexBuffer && !Draws.empty() &&
 		!Materials.empty() && !MaterialSets.empty())
 	{
@@ -1548,10 +1798,12 @@ void VulkanSceneViewport::RecordScene(vk::CommandBuffer Command, uint32_t Width,
 			Constants.Model2[1] = ModelMatrix._23;
 			Constants.Model2[2] = ModelMatrix._33;
 			Constants.Model2[3] = ModelMatrix._43;
-			Constants.Model3[0] = ModelMatrix._14;
-			Constants.Model3[1] = ModelMatrix._24;
-			Constants.Model3[2] = ModelMatrix._34;
-			Constants.Model3[3] = ModelMatrix._44;
+			/// The model vertex shader assumes affine transforms (row/column W == 1), leaving these
+			/// four floats free to carry the camera position for the PBR view vector.
+			Constants.Model3[0] = EyeX;
+			Constants.Model3[1] = EyeY;
+			Constants.Model3[2] = EyeZ;
+			Constants.Model3[3] = 0.0f;
 
 			Command.pushConstants(
 				PipelineLayout,

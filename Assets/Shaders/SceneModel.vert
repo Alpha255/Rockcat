@@ -34,11 +34,13 @@ struct VSOutput
 VSOutput main(VSInput input)
 {
     const float4 LocalPosition = float4(input.Position, 1.0f);
+    // C.Model3 carries the camera position for the fragment shader. Model transforms are affine,
+    // so the W component is always 1.0.
     const float4 WorldPosition = float4(
         dot(LocalPosition, C.Model0),
         dot(LocalPosition, C.Model1),
         dot(LocalPosition, C.Model2),
-        dot(LocalPosition, C.Model3));
+        1.0f);
 
     const float3 WorldNormal = float3(
         dot(input.Normal, C.Model0.xyz),

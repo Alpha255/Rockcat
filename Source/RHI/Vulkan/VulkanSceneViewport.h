@@ -9,6 +9,7 @@
 
 #include "Core/Math/Matrix.h"
 
+#include <array>
 #include <chrono>
 #include <filesystem>
 #include <memory>
@@ -65,9 +66,9 @@ private:
 
 	struct MaterialTextureState
 	{
-		std::shared_ptr<TextureAsset> Asset;
-		bool Uploaded = false;
-		bool Failed = false;
+		std::array<std::shared_ptr<TextureAsset>, ModelMaterialTextureSlotCount> Assets{};
+		std::array<bool, ModelMaterialTextureSlotCount> Uploaded{};
+		std::array<bool, ModelMaterialTextureSlotCount> Failed{};
 	};
 
 	bool CreateShaderModules();
@@ -76,10 +77,14 @@ private:
 	bool CreateDescriptorSetLayout();
 	bool CreatePipelineLayout();
 	bool CreatePipelines();
-	bool CreatePipeline(vk::Pipeline& OutPipeline, vk::ShaderModule VertexShader, vk::ShaderModule FragmentShader, bool IsGrid);
+	bool CreatePipeline(vk::Pipeline& OutPipeline, vk::ShaderModule VertexShader, vk::ShaderModule FragmentShader, bool IsGrid, bool IsSky);
 	bool CreateDefaultResources();
 	bool CreateDefaultMaterialDescriptor();
-	void WriteMaterialDescriptor(vk::DescriptorSet Set, vk::ImageView View) const;
+	bool CreateMaterialConstantBuffer(const ModelMaterialConstants& Constants, RHIBufferPtr& OutBuffer);
+	void WriteMaterialDescriptor(
+		vk::DescriptorSet Set,
+		const std::array<vk::ImageView, ModelMaterialTextureSlotCount>& Views,
+		vk::Buffer ConstantsBuffer) const;
 	bool CreateGridVertexBuffer();
 	bool LoadScene(AssimpScene& Scene);
 	void DestroyModel();
@@ -105,27 +110,32 @@ private:
 	vk::ShaderModule ModelFragmentShader;
 	vk::ShaderModule GridVertexShader;
 	vk::ShaderModule GridFragmentShader;
+	vk::ShaderModule SkyVertexShader;
+	vk::ShaderModule SkyFragmentShader;
 
 	vk::DescriptorSetLayout MaterialSetLayout;
 	vk::PipelineLayout PipelineLayout;
 	vk::RenderPass RenderPassHandle;
 	vk::Pipeline ModelPipeline;
 	vk::Pipeline GridPipeline;
+	vk::Pipeline SkyPipeline;
 
 	RHISamplerPtr Sampler;
 	RHITexturePtr DefaultTexture;
 	vk::ImageView DefaultTextureView;
+	RHIBufferPtr DefaultMaterialBuffer;
 
 	vk::DescriptorPool DefaultMaterialPool;
 	vk::DescriptorSet DefaultMaterialSet;
 	vk::DescriptorPool ModelMaterialPool;
 	std::vector<vk::DescriptorSet> MaterialSets;
 	std::vector<ModelMaterial> Materials;
+	std::vector<RHIBufferPtr> MaterialConstantBuffers;
 	std::vector<ModelDraw> Draws;
 	std::vector<ModelNode> Nodes;
 	std::vector<ModelAnimation> Animations;
 	std::vector<MaterialTextureState> MaterialTextureStates;
-	std::vector<vk::ImageView> MaterialTextureViews;
+	std::vector<std::array<vk::ImageView, ModelMaterialTextureSlotCount>> MaterialTextureViews;
 	std::vector<Math::Matrix> NodeWorldMatrices;
 	std::vector<RHITexturePtr> ModelTextures;
 	std::vector<vk::ImageView> ModelTextureViews;
