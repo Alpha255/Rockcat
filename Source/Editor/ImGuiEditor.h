@@ -42,6 +42,7 @@ private:
 	void DrawMenuBar();
 	void DrawWorkspaceTabs(float MaxScreenX);
 	void DrawIconWindow();
+	void DrawUnrealIconWindow();
 	void DrawFontTestWindow();
 	const ImGuiEditorStyle& GetEditorStyle() const;
 
@@ -52,6 +53,7 @@ private:
 	bool ShowThemeEditor = false;
 	bool ShowAboutWindow = false;
 	bool ShowIconWindow = false;
+	bool ShowUnrealIconWindow = false;
 	bool ShowFontTestWindow = false;
 	int32_t ActiveWorkspace = 0;
 };

@@ -97,6 +97,8 @@ namespace ImGui
 
     void DrawToolTip(const char* Tip);
 
+    bool SearchInputWithIcon(const char* Id, const char* Hint, const char* Icon, char* Buffer, int BufferSize, float Width);
+
     bool BeginMenuWithStress(const char* Label, bool Enabled = true);
 
     bool MenuItemWithStress(const char* Label, const char* Shortcut = nullptr, bool Selected = false, bool Enabled = true);

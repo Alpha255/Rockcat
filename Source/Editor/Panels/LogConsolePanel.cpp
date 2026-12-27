@@ -17,8 +17,10 @@ namespace
 
 	bool BlenderCheckbox(const char* Label, bool& Value)
 	{
+		const ImGuiUIStyle& UiStyle = UIStyle();
+		const ImGuiUIPalette& Palette = UiStyle.Palette;
 		const float FrameHeight = ImGui::GetFrameHeight();
-		const float BoxSize = ImGui::GetFontSize() * UIStyle().Checkbox.BoxSizeScale;
+		const float BoxSize = ImGui::GetFontSize() * UiStyle.Checkbox.BoxSizeScale;
 		const float LabelSpacing = ImGui::GetStyle().ItemInnerSpacing.x;
 		const ImVec2 LabelSize = ImGui::CalcTextSize(Label);
 		const ImVec2 Start = ImGui::GetCursorScreenPos();
@@ -34,27 +36,33 @@ namespace
 		const ImVec2 BoxMin(Start.x, Start.y + (FrameHeight - BoxSize) * 0.5f);
 		const ImVec2 BoxMax(BoxMin.x + BoxSize, BoxMin.y + BoxSize);
 		IImGuiDrawList& DrawList = ImGuiDrawList::Get();
-		const ImU32 BoxColor = Hovered
-			? ImGui::GetColorU32(ImGuiCol_FrameBgHovered)
-			: ImGui::GetColorU32(ImGuiCol_FrameBg);
-		DrawList.FillRect(BoxMin, BoxMax, BoxColor, UIStyle().Checkbox.Rounding);
+		const bool Held = ImGui::IsItemActive();
+		const ImU32 BoxColor = ImGui::GetColorU32(
+			Held
+				? (Value ? Palette.AccentActive : Palette.WidgetDark)
+				: (Hovered
+					? (Value ? Palette.AccentHovered : Palette.WidgetHovered)
+					: (Value ? Palette.Accent : Palette.WidgetBackground)));
+		DrawList.FillRect(BoxMin, BoxMax, BoxColor, UiStyle.Checkbox.Rounding);
+		DrawList.StrokeRect(BoxMin, BoxMax, ImGui::GetColorU32(Palette.WidgetDark), UiStyle.Checkbox.Rounding);
 
 		if (Value)
 		{
 			ImFont* Font = ImGui::GetFont();
-			const float CheckSize = BoxSize * UIStyle().Checkbox.CheckScale;
+			const float CheckSize = BoxSize * UiStyle.Checkbox.CheckScale;
 			const ImVec2 CheckTextSize = Font->CalcTextSizeA(CheckSize, FLT_MAX, 0.0f, ICON_BLENDER_CHECKMARK);
 			DrawList.DrawText(
 				Font,
 				CheckSize,
 				ImVec2(BoxMin.x + (BoxSize - CheckTextSize.x) * 0.5f, BoxMin.y + (BoxSize - CheckTextSize.y) * 0.5f),
-				ImGui::GetColorU32(ImGuiCol_CheckMark),
+				ImGui::GetColorU32(Palette.White),
 				ICON_BLENDER_CHECKMARK);
 		}
 
+		const ImVec4 UncheckedLabelColor(0.6f, 0.6f, 0.6f, 1.0f);
 		DrawList.DrawText(
 			ImVec2(Start.x + BoxSize + LabelSpacing, Start.y + (FrameHeight - LabelSize.y) * 0.5f),
-			ImGui::GetColorU32(ImGuiCol_Text),
+			ImGui::GetColorU32(Value ? Palette.White : UncheckedLabelColor),
 			Label);
 		return Pressed;
 	}
@@ -62,6 +70,7 @@ namespace
 
 LogConsolePanel::LogMessage::LogMessage(const spdlog::details::log_msg& Message, int32_t MessageID)
 	: Level(Message.level)
+	, Category(Message.logger_name.data(), Message.logger_name.size())
 	, Text(Message.payload.data(), Message.payload.size())
 	, Time(Message.time)
 	, ID(MessageID)
@@ -69,7 +78,7 @@ LogConsolePanel::LogMessage::LogMessage(const spdlog::details::log_msg& Message,
 }
 
 LogConsolePanel::LogConsolePanel()
-	: ImGuiPanel("Log", ICON_LOG_CONSOLE)
+	: ImGuiPanel("Output Log", ICON_LOG_CONSOLE, nullptr, 0, "log")
 {
 	LogLevelConfigs.resize(spdlog::level::level_enum::off);
 	LogLevelConfigs[spdlog::level::level_enum::trace] =
@@ -124,23 +133,42 @@ void LogConsolePanel::DrawHeader()
 {
 	const ImGuiStyle& Style = ImGui::GetStyle();
 	const float UiScale = ImGui::GetFontSize() / UIStyle().UiScaleReferenceFontSize;
-	const float FiltersWidth = ImGui::CalcTextSize("Filters").x + Style.FramePadding.x * 2.0f;
-	const float SearchWidth = std::max(
+	const float TopGapAdjustment = std::max(
+		0.0f,
+		ImGui::GetStyle().ItemSpacing.y + UIStyle().AssetBrowser.PathBorderThickness - ImGui::GetStyle().WindowPadding.y - 1.0f);
+	ImGui::SetCursorPosY(ImGui::GetCursorPosY() + TopGapAdjustment);
+	const float FiltersWidth = ImGui::CalcTextSize(ICON_FILTER " Filters " ICON_ASSET_VIEW_OPTIONS).x + Style.FramePadding.x * 2.0f;
+	const float SearchLeftInset = UIStyle().Log.WindowPaddingXScale * UiScale;
+	ImGui::SetCursorPosX(ImGui::GetCursorPosX() + SearchLeftInset);
+	const float FullSearchWidth = std::max(
 		ImGui::GetFontSize() * UIStyle().Log.SearchMinWidthScale,
 		ImGui::GetContentRegionAvail().x - FiltersWidth - Style.ItemSpacing.x);
+	const float SearchWidth = std::max(
+		ImGui::GetFontSize() * UIStyle().Log.SearchMinWidthScale,
+		FullSearchWidth * 0.5f);
+	const float SearchHeight = std::max(UIStyle().AssetBrowser.ViewControlButtonSize, UIStyle().AssetBrowser.TextBarHeight) * UiScale;
 
-	ImGui::AlignTextToFramePadding();
-	ImGui::PushStyleColor(ImGuiCol_FrameBg, UIStyle().Palette.FieldBackground);
-	IMGUI_SCOPED_STYLE(ImGuiStyleVar_FrameBorderSize, 0.0f);
-	ImGui::SetNextItemWidth(SearchWidth);
-	TextFilter.DrawWithHint("###LogFilter", "Search Log");
-	ImGui::DrawItemActivityOutline(UIStyle().Log.ActivityOutlineRounding, true);
+	if (ImGui::SearchInputWithIcon(
+		"###LogFilter",
+		"Search Log",
+		ICON_LOG_SEARCH,
+		TextFilter.InputBuf,
+		static_cast<int>(sizeof(TextFilter.InputBuf)),
+		SearchWidth))
+	{
+		TextFilter.Build();
+	}
 
 	ImGui::SameLine();
-	if (ImGui::Button("Filters"))
+	ImGui::SetCursorPosY(ImGui::GetCursorPosY() + std::max(0.0f, (SearchHeight - ImGui::GetFrameHeight()) * 0.5f));
+	ImGui::PushStyleColor(ImGuiCol_Button, UIStyle().Palette.TableHeader);
+	ImGui::PushStyleColor(ImGuiCol_ButtonHovered, UIStyle().Palette.WidgetDark);
+	ImGui::PushStyleColor(ImGuiCol_ButtonActive, UIStyle().Palette.WidgetDark);
+	if (ImGui::Button(ICON_FILTER " Filters " ICON_ASSET_VIEW_OPTIONS))
 	{
 		ImGui::OpenPopup("##LogFilters");
 	}
+	ImGui::PopStyleColor(3);
 
 	ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, UIStyle().Log.PopupRoundingScale * UiScale);
 	ImGui::PushStyleColor(ImGuiCol_Text, UIStyle().Palette.Text);
@@ -175,188 +203,113 @@ void LogConsolePanel::DrawHeader()
 	}
 	ImGui::PopStyleColor(15);
 	ImGui::PopStyleVar();
-	ImGui::PopStyleColor();
 }
 
 void LogConsolePanel::DrawLogs()
 {
 	const ImGuiStyle& Style = ImGui::GetStyle();
 	const float UiScale = ImGui::GetFontSize() / UIStyle().UiScaleReferenceFontSize;
-	ImGui::PushStyleColor(ImGuiCol_ChildBg, UIStyle().Palette.LogBackground);
+	ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, ImGui::GetStyle().ScrollbarSize * UIStyle().AssetBrowser.ScrollbarWidthFactor);
+	ImGui::PushStyleColor(ImGuiCol_ScrollbarBg, UIStyle().Palette.ScrollbarBackground);
+	ImGui::PushStyleColor(ImGuiCol_ScrollbarGrab, UIStyle().Palette.Accent);
+	ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabHovered, UIStyle().Palette.AccentHovered);
+	ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabActive, UIStyle().Palette.AccentActive);
+	ImGui::PushStyleColor(ImGuiCol_ChildBg, UIStyle().Palette.FieldBackground);
 	ImGui::PushStyleColor(ImGuiCol_Border, UIStyle().Palette.Border);
+	ImGui::PushStyleColor(ImGuiCol_FrameBg, UIStyle().Palette.FieldBackground);
+	ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, UIStyle().Palette.FieldBackground);
+	ImGui::PushStyleColor(ImGuiCol_FrameBgActive, UIStyle().Palette.FieldBackground);
+	ImGui::PushStyleColor(ImGuiCol_Text, UIStyle().Palette.Text);
+	ImGui::PushStyleColor(ImGuiCol_TextSelectedBg, UIStyle().Palette.Accent);
 	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(UIStyle().Log.WindowPaddingXScale * UiScale, UIStyle().Log.WindowPaddingYScale * UiScale));
 	ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(Style.ItemSpacing.x, UIStyle().Log.ItemSpacingYScale));
+	ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 0.0f);
+	ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
 	if (ImGui::BeginChild(
 		"##LogEntries",
 		ImVec2(0.0f, 0.0f),
-		ImGuiChildFlags_Borders,
-		ImGuiWindowFlags_HorizontalScrollbar))
+		ImGuiChildFlags_None,
+		ImGuiWindowFlags_None))
 	{
-		std::vector<const LogMessage*> VisibleMessages;
-		VisibleMessages.reserve(LogMessages.size());
+		std::string VisibleText;
 		for (const LogMessage& Message : LogMessages)
 		{
-			if (TextFilter.IsActive() && !TextFilter.PassFilter(Message.Text.c_str()))
+			if (!(LogLevelFilter & (1u << Message.Level)))
 			{
 				continue;
 			}
 
-			if (!(LogLevelFilter & (1 << Message.Level)))
+			const char* LevelName = "Log";
+			if (Message.Level >= 0 && static_cast<size_t>(Message.Level) < LogLevelConfigs.size() && LogLevelConfigs[Message.Level].Name)
+			{
+				LevelName = LogLevelConfigs[Message.Level].Name;
+			}
+
+			std::string Line = Message.Category;
+			if (!Line.empty())
+			{
+				Line += ": ";
+			}
+			Line += LevelName;
+			Line += ": ";
+			Line += Message.Text;
+
+			if (TextFilter.IsActive() && !TextFilter.PassFilter(Line.c_str()))
 			{
 				continue;
 			}
 
-			VisibleMessages.push_back(&Message);
+			VisibleText += Line;
+			VisibleText.push_back('\n');
 		}
+		VisibleText.push_back('\0');
 
-		bool ClearRequested = false;
-		auto IsMessageSelected = [this](int32_t MessageID)
-		{
-			return std::find(SelectedMessageIDs.begin(), SelectedMessageIDs.end(), MessageID) != SelectedMessageIDs.end();
-		};
-		auto SelectSingle = [this](int32_t MessageID)
-		{
-			SelectedMessageIDs.assign(1, MessageID);
-			SelectionAnchorID = MessageID;
-		};
-		auto SelectRange = [&](int32_t StartID, int32_t EndID)
-		{
-			int32_t StartIndex = -1;
-			int32_t EndIndex = -1;
-			for (size_t Index = 0; Index < VisibleMessages.size(); ++Index)
-			{
-				if (VisibleMessages[Index]->ID == StartID)
-				{
-					StartIndex = static_cast<int32_t>(Index);
-				}
-				if (VisibleMessages[Index]->ID == EndID)
-				{
-					EndIndex = static_cast<int32_t>(Index);
-				}
-			}
-			if (StartIndex < 0 || EndIndex < 0)
-			{
-				SelectSingle(EndID);
-				return;
-			}
-			SelectedMessageIDs.clear();
-			const int32_t First = std::min(StartIndex, EndIndex);
-			const int32_t Last = std::max(StartIndex, EndIndex);
-			for (int32_t Index = First; Index <= Last; ++Index)
-			{
-				SelectedMessageIDs.push_back(VisibleMessages[Index]->ID);
-			}
-		};
+		/// Align the visible first glyph with the search field's left border (the text control adds
+		/// its own frame padding inside the widget).
+		const float TextLeftInset = std::max(0.0f, UIStyle().Log.WindowPaddingXScale * UiScale - Style.FramePadding.x);
+		ImGui::SetCursorPosX(ImGui::GetCursorPosX() + TextLeftInset);
 
-		const float RowWidth = std::max(1.0f, ImGui::GetContentRegionAvail().x);
-		ImGui::PushStyleColor(ImGuiCol_Header, UIStyle().Palette.Accent);
-		ImGui::PushStyleColor(ImGuiCol_HeaderHovered, UIStyle().Palette.WidgetDark);
-		ImGui::PushStyleColor(ImGuiCol_HeaderActive, UIStyle().Palette.Accent);
-		for (const LogMessage* Message : VisibleMessages)
-		{
-			const int32_t MessageID = Message->ID;
-			const bool IsSelected = IsMessageSelected(MessageID);
-			ImGui::PushID(MessageID);
-			if (IsSelected)
-			{
-				ImGui::PushStyleColor(ImGuiCol_HeaderHovered, UIStyle().Palette.Accent);
-			}
-			IMGUI_SCOPED_COLOR(ImGuiCol_Text, LogLevelConfigs[Message->Level].TextColor);
-			const bool Pressed = ImGui::Selectable(
-				Message->Text.c_str(),
-				IsSelected,
-				ImGuiSelectableFlags_NoPadWithHalfSpacing,
-				ImVec2(RowWidth, 0.0f));
-			if (IsSelected)
-			{
-				ImGui::PopStyleColor();
-			}
+		/// One read-only editor provides continuous drag selection, Shift/Ctrl shortcuts and copying
+		/// across wrapped lines, while each line still carries its logger Category and verbosity.
+		ImGui::InputTextMultiline(
+			"##LogText",
+			VisibleText.data(),
+			VisibleText.size(),
+			ImVec2(-1.0f, -1.0f),
+			ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_WordWrap);
 
-			if (Pressed)
+		/// Follow the newest line unless the user is holding a text selection. After the selection
+		/// is cleared (or the editor loses focus), following resumes on the same frame.
+		const ImGuiID LogTextID = ImGui::GetItemID();
+		ImGuiInputTextState* LogTextState = ImGui::GetInputTextState(LogTextID);
+		const bool HasLogSelection = LogTextState && ImGui::GetActiveID() == LogTextID && LogTextState->HasSelection();
+		if (!HasLogSelection)
+		{
+			ImGuiWindow* LogTextView = nullptr;
+			ImGuiWindow* ParentWindow = ImGui::GetCurrentWindow();
+			ImGuiContext& Context = *ImGui::GetCurrentContext();
+			for (ImGuiWindow* Window : Context.Windows)
 			{
-				if (ImGui::GetIO().KeyCtrl)
+				if (Window->ParentWindow == ParentWindow && Window->ChildId == LogTextID)
 				{
-					const auto It = std::find(SelectedMessageIDs.begin(), SelectedMessageIDs.end(), MessageID);
-					if (It != SelectedMessageIDs.end())
-					{
-						SelectedMessageIDs.erase(It);
-					}
-					else
-					{
-						SelectedMessageIDs.push_back(MessageID);
-					}
-					SelectionAnchorID = MessageID;
-				}
-				else if (ImGui::GetIO().KeyShift && SelectionAnchorID != -1)
-				{
-					SelectRange(SelectionAnchorID, MessageID);
-				}
-				else
-				{
-					SelectSingle(MessageID);
+					LogTextView = Window;
+					break;
 				}
 			}
-
-			if (ImGui::IsItemClicked(ImGuiMouseButton_Right) && !IsSelected)
+			if (LogTextView)
 			{
-				SelectSingle(MessageID);
+				ImGui::SetScrollY(LogTextView, LogTextView->ScrollMax.y);
 			}
-			if (ImGui::BeginPopupContextItem("##LogItemContext"))
-			{
-				if (ImGui::MenuItem("Copy", "Ctrl+C", false, !SelectedMessageIDs.empty()))
-				{
-					CopySelectedMessages();
-				}
-				ImGui::Separator();
-				if (ImGui::MenuItem("Clear"))
-				{
-					ClearRequested = true;
-				}
-				ImGui::EndPopup();
-			}
-			ImGui::PopID();
-		}
-		ImGui::PopStyleColor(3);
-
-		if (ImGui::BeginPopupContextWindow(
-			"##LogWindowContext",
-			ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems))
-		{
-			if (ImGui::MenuItem("Copy", "Ctrl+C", false, !SelectedMessageIDs.empty()))
-			{
-				CopySelectedMessages();
-			}
-			ImGui::Separator();
-			if (ImGui::MenuItem("Clear"))
-			{
-				ClearRequested = true;
-			}
-			ImGui::EndPopup();
-		}
-
-		if (!ImGui::GetIO().WantTextInput &&
-			ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) &&
-			ImGui::GetIO().KeyCtrl &&
-			ImGui::IsKeyPressed(ImGuiKey_C))
-		{
-			CopySelectedMessages();
-		}
-
-		if (ClearRequested)
-		{
-			ClearLogs();
 		}
 	}
 	ImGui::EndChild();
-	ImGui::PopStyleVar(2);
-	ImGui::PopStyleColor(2);
+	ImGui::PopStyleVar(5);
+	ImGui::PopStyleColor(11);
 }
-
 void LogConsolePanel::OnDraw()
 {
 	DrainLogs();
 	DrawHeader();
-	ImGui::Separator();
 	DrawLogs();
 }
 

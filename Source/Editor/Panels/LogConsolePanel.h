@@ -22,6 +22,7 @@ private:
 		LogMessage(const spdlog::details::log_msg& Message, int32_t MessageID);
 
 		spdlog::level::level_enum Level;
+		std::string Category;
 		std::string Text;
 		std::chrono::system_clock::time_point Time;
 		int32_t ID;

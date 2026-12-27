@@ -25,7 +25,8 @@ ImGuiPanel::ImGuiPanel(const char* Title, const char* Icon, const ImGuiWidget* P
 
 void ImGuiPanel::Draw()
 {
-	if (ImGui::Begin(TitleWithIcon.c_str(), &Show, WindowFlags))
+	/// Panels are managed by the editor layout; do not expose a per-tab close button.
+	if (ImGui::Begin(TitleWithIcon.c_str(), nullptr, WindowFlags))
 	{
 		OnDraw();
 	}

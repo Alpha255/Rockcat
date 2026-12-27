@@ -95,6 +95,9 @@ void ImGuiConfiguration::LoadDefaultFonts()
 		{
 			AddFont(Paths::FontPath() / ICON_FONT);
 			AddFont(Paths::FontPath() / ICON_FONT_BLENDER);
+			/// The generated Unreal font has its private-use codepoints remapped to Plane 15
+			/// U+F2000..U+F32E3 so it can be merged after the Blender/MDI sources without overlap.
+			AddFont(Paths::FontPath() / ICON_FONT_UNREAL);
 		}
 	}
 

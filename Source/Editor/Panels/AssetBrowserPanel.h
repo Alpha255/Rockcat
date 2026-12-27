@@ -13,10 +13,12 @@ class AssetBrowserPanel : public ImGuiPanel
 {
 public:
 	using FOnSelectionChanged = std::function<void(const std::filesystem::path&)>;
+	using FOnTreeWidthChanged = std::function<void(float)>;
 
-	explicit AssetBrowserPanel(FAssetThumbnailProvider InThumbnailProvider = {});
+	explicit AssetBrowserPanel(FAssetThumbnailProvider InThumbnailProvider = {}, float InSavedTreeWidthFraction = 0.0f);
 
 	void SetOnSelectionChanged(FOnSelectionChanged&& Callback);
+	void SetOnTreeWidthChanged(FOnTreeWidthChanged&& Callback);
 protected:
 	void OnDraw() override final;
 private:
@@ -49,7 +51,7 @@ private:
 	void DrawToolBar();
 	void DrawViewControls();
 	void DrawViewOptionsMenu();
-	void DrawBreadcrumb();
+	void DrawBreadcrumb(float ReservedRightWidth);
 	void DrawDirectoryTree();
 	void DrawDirectoryNode(const std::filesystem::path& Directory);
 	void DrawContent();
@@ -78,6 +80,7 @@ private:
 	bool CreateDirectoryEntry(const std::filesystem::directory_entry& Entry, DirectoryEntry& Result) const;
 
 	FOnSelectionChanged OnSelectionChanged;
+	FOnTreeWidthChanged OnTreeWidthChanged;
 	FAssetThumbnailProvider ThumbnailProvider;
 	AssetThumbnail FolderLargeIcon;
 	AssetThumbnail FolderSmallIcon;
@@ -106,6 +109,7 @@ private:
 	std::filesystem::path RecursiveCacheDirectory;
 	int32_t RecursiveCacheDepth = -1;
 	float DirectoryTreeWidth = 0.0f;
+	float SavedTreeWidthFraction = 0.0f;
 	bool DirectoryDirty = true;
 	bool RecursiveCacheDirty = true;
 };

@@ -3,12 +3,13 @@
         "class JsonAsset<class ImGuiConfiguration>": {
             "class Asset": {
                 "class File": {
-                    "LastWriteTime": 1798306580
+                    "LastWriteTime": 1798390078
                 }
             }
         },
         "DefaultTheme": "Classic",
         "DefaultFont": "Inter",
+        "AssetBrowserTreeWidthFraction": 0.2001820206642151,
         "Fonts": [
             {
                 "key": "BlenderIconFont",
@@ -252,6 +253,38 @@
                         "OversampleV": 0,
                         "EllipsisChar": 0,
                         "SizePixels": 0.0,
+                        "GlyphOffset": {
+                            "Vec2.x": 0.0,
+                            "Vec2.y": 0.0
+                        },
+                        "GlyphMinAdvanceX": 0.0,
+                        "GlyphMaxAdvanceX": 3.4028234663852887e38,
+                        "GlyphExtraAdvanceX": 0.0,
+                        "FontNo": 0,
+                        "FontLoaderFlags": 0,
+                        "RasterizerMultiply": 1.0,
+                        "RasterizerDensity": 1.0,
+                        "Flags": 0,
+                        "GlyphRangesPayload": [],
+                        "MergeIconFont": false,
+                        "FontSize": 14.0
+                    }
+                }
+            },
+            {
+                "key": "UEIconFont",
+                "value": {
+                    "Configs": {
+                        "Name": "UEIconFont",
+                        "FontDataSize": 0,
+                        "FontDataOwnedByAtlas": true,
+                        "MergeMode": true,
+                        "PixelSnapH": false,
+                        "PixelSnapV": false,
+                        "OversampleH": 0,
+                        "OversampleV": 0,
+                        "EllipsisChar": 0,
+                        "SizePixels": 14.0,
                         "GlyphOffset": {
                             "Vec2.x": 0.0,
                             "Vec2.y": 0.0

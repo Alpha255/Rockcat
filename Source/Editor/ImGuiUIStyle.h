@@ -12,6 +12,7 @@ struct ImGuiUIPalette
 	ImVec4 Accent = ImVec4(0.278431f, 0.447059f, 0.701961f, 1.0f);
 	ImVec4 AccentHovered = ImVec4(0.337255f, 0.521569f, 0.768627f, 1.0f);
 	ImVec4 AccentActive = ImVec4(0.250980f, 0.368627f, 0.549020f, 1.0f);
+	ImVec4 PanelHeaderBackground = ImVec4(0.1882353f, 0.1882353f, 0.1882353f, 1.0f);
 	ImVec4 MenuBackground = ImVec4(0.094118f, 0.094118f, 0.094118f, 1.0f);
 	ImVec4 WidgetBackground = ImVec4(0.329412f, 0.329412f, 0.329412f, 1.0f);
 	ImVec4 WidgetHovered = ImVec4(0.411765f, 0.411765f, 0.411765f, 1.0f);
@@ -27,7 +28,7 @@ struct ImGuiUIPalette
 	ImVec4 ListRowB = ImVec4(0.168627f, 0.168627f, 0.168627f, 1.0f);
 	ImVec4 TableHeader = ImVec4(0.200000f, 0.200000f, 0.200000f, 1.0f);
 	ImVec4 FolderTint = ImVec4(0.800000f, 0.678431f, 0.388235f, 1.0f);
-	ImVec4 FieldBackground = ImVec4(0.086275f, 0.086275f, 0.086275f, 1.0f);
+	ImVec4 FieldBackground = ImVec4(0.113725f, 0.113725f, 0.113725f, 1.0f);
 	ImVec4 LogBackground = ImVec4(0.117647f, 0.117647f, 0.117647f, 1.0f);
 	ImVec4 White = ImVec4(1.0f, 1.0f, 1.0f, 1.0f);
 	ImVec4 ScrollbarBackground = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
@@ -65,7 +66,7 @@ struct ImGuiUIPalette
 	void serialize(Archive& Ar)
 	{
 		Ar(
-			CEREAL_NVP(Accent), CEREAL_NVP(AccentHovered), CEREAL_NVP(AccentActive),
+			CEREAL_NVP(Accent), CEREAL_NVP(AccentHovered), CEREAL_NVP(AccentActive), CEREAL_NVP(PanelHeaderBackground),
 			CEREAL_NVP(MenuBackground), CEREAL_NVP(WidgetBackground), CEREAL_NVP(WidgetHovered),
 			CEREAL_NVP(WidgetDark), CEREAL_NVP(Text), CEREAL_NVP(TextMuted), CEREAL_NVP(TextDisabled), CEREAL_NVP(NavigationDisabled),
 			CEREAL_NVP(Border), CEREAL_NVP(Separator), CEREAL_NVP(ListBackground), CEREAL_NVP(ListRowA),
@@ -107,20 +108,22 @@ struct ImGuiAssetBrowserStyle
 	float SplitterActiveLineWidth = 2.0f;
 	float SplitterLineWidth = 1.0f;
 	float SearchMinWidthScale = 6.0f;
-	float ViewControlButtonSize = 24.0f;
+	float SearchWidthFraction = 0.24f;
+	float ViewControlButtonSize = 28.0f;
+	float TextBarHeight = 26.0f;
 	float ViewControlIconSizeScale = 1.3f;
 	float ViewControlRoundingFactor = 0.125f;
 	float ViewControlDividerInset = 1.0f;
 	float ViewControlBorderThickness = 1.0f;
 	float PopupRoundingScale = 4.0f;
-	float ViewOptionsLabelWidthScale = 7.0f;
+	float ViewOptionsLabelWidthScale = 6.0f;
 	float ViewOptionsItemSpacingY = 1.0f;
 	float ViewOptionsPadding = 8.0f;
-	float ViewOptionsWidth = 214.0f;
+	float ViewOptionsWidth = 280.0f;
 	float ViewOptionsPopupGap = 4.0f;
 	float SelectionRoundingScale = 2.0f;
-	float SearchRoundingScale = 4.0f;
-	float PathRoundingScale = 3.0f;
+	float SearchRoundingScale = 5.0f;
+	float PathRoundingScale = 5.0f;
 	float NavigationGapScale = 4.0f;
 	float NavigationGlyphScale = 0.78f;
 	float PathTextPaddingXScale = 8.0f;
@@ -142,8 +145,9 @@ struct ImGuiAssetBrowserStyle
 	float ListDateWidthScale = 8.5f;
 	float ListSizeWidthScale = 4.5f;
 	float ListNameRightPaddingScale = 4.0f;
-	float VerticalOuterPaddingX = 5.0f;
+	float VerticalOuterPaddingX = 7.0f;
 	float VerticalOuterPaddingTop = 0.0f;
+	float ContentIndent = 8.0f;
 	float VerticalHeaderPaddingYScale = 3.75f;
 	float HorizontalCellPaddingYScale = 2.0f;
 	float HorizontalTileWidth = 500.0f;
@@ -157,8 +161,8 @@ struct ImGuiAssetBrowserStyle
 	float HorizontalNameClipGapScale = 3.0f;
 	float ThumbnailGapScale = 1.0f;
 	float ThumbnailTargetWidthScale = 8.1f;
-	float ThumbnailOuterPaddingXScale = 1.5f;
-	float ThumbnailOuterPaddingTopScale = 1.0f;
+	float ThumbnailOuterPaddingXScale = 0.5f;
+	float ThumbnailOuterPaddingTopScale = 0.1f;
 	float ThumbnailTextLines = 2.0f;
 	float ThumbnailPreviewPaddingFraction = 0.05f;
 	float ThumbnailLabelInsetScale = 4.0f;
@@ -174,7 +178,8 @@ struct ImGuiAssetBrowserStyle
 			CEREAL_NVP(MinTreeWidthScale), CEREAL_NVP(MinContentWidthScale),
 			CEREAL_NVP(DefaultTreeWidthScale), CEREAL_NVP(DefaultTreeWidthFraction),
 			CEREAL_NVP(SplitterActiveLineWidth), CEREAL_NVP(SplitterLineWidth),
-			CEREAL_NVP(SearchMinWidthScale), CEREAL_NVP(ViewControlButtonSize),
+			CEREAL_NVP(SearchMinWidthScale), CEREAL_NVP(SearchWidthFraction),
+			CEREAL_NVP(ViewControlButtonSize), CEREAL_NVP(TextBarHeight),
 			CEREAL_NVP(ViewControlIconSizeScale), CEREAL_NVP(ViewControlRoundingFactor),
 			CEREAL_NVP(ViewControlDividerInset), CEREAL_NVP(ViewControlBorderThickness),
 			CEREAL_NVP(PopupRoundingScale), CEREAL_NVP(ViewOptionsLabelWidthScale),
@@ -193,6 +198,7 @@ struct ImGuiAssetBrowserStyle
 			CEREAL_NVP(ListRowPaddingXScale), CEREAL_NVP(ListDateWidthScale),
 			CEREAL_NVP(ListSizeWidthScale), CEREAL_NVP(ListNameRightPaddingScale),
 			CEREAL_NVP(VerticalOuterPaddingX), CEREAL_NVP(VerticalOuterPaddingTop),
+			CEREAL_NVP(ContentIndent),
 			CEREAL_NVP(VerticalHeaderPaddingYScale), CEREAL_NVP(HorizontalCellPaddingYScale),
 			CEREAL_NVP(HorizontalTileWidth), CEREAL_NVP(HorizontalColumnPaddingXScale),
 			CEREAL_NVP(HorizontalSizeWidthScale), CEREAL_NVP(HorizontalDateGapScale),
@@ -213,7 +219,7 @@ struct ImGuiLogStyle
 	float PopupRoundingScale = 4.0f;
 	float FilterFramePaddingYScale = 1.25f;
 	float ItemSpacingYScale = 0.0f;
-	float WindowPaddingXScale = 6.0f;
+	float WindowPaddingXScale = 12.0f;
 	float WindowPaddingYScale = 4.0f;
 	float ActivityOutlineRounding = 2.0f;
 
@@ -333,6 +339,9 @@ struct ImGuiUIStyle : public JsonAsset<ImGuiUIStyle>
 	using BaseClass::BaseClass;
 
 	float UiScaleReferenceFontSize = 18.0f;
+	float PanelHeaderHeight = 34.0f;
+	float BottomTabWidth = 160.0f;
+	float BottomTabSpacing = 2.0f;
 	ImGuiUIPalette Palette;
 	ImGuiCheckboxStyle Checkbox;
 	ImGuiAssetBrowserStyle AssetBrowser;
@@ -348,6 +357,9 @@ struct ImGuiUIStyle : public JsonAsset<ImGuiUIStyle>
 		Ar(
 			CEREAL_BASE(BaseClass),
 			CEREAL_NVP(UiScaleReferenceFontSize),
+			CEREAL_NVP(PanelHeaderHeight),
+			CEREAL_NVP(BottomTabWidth),
+			CEREAL_NVP(BottomTabSpacing),
 			CEREAL_NVP(Palette),
 			CEREAL_NVP(Checkbox),
 			CEREAL_NVP(AssetBrowser),

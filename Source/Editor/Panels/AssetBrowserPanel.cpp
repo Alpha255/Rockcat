@@ -202,8 +202,10 @@ namespace
 
 	bool BlenderCheckbox(const char* Label, bool& Value)
 	{
+		const ImGuiUIStyle& UiStyle = UIStyle();
+		const ImGuiUIPalette& Palette = UiStyle.Palette;
 		const float FrameHeight = ImGui::GetFrameHeight();
-		const float BoxSize = ImGui::GetFontSize() * UIStyle().Checkbox.BoxSizeScale;
+		const float BoxSize = ImGui::GetFontSize() * UiStyle.Checkbox.BoxSizeScale;
 		const float LabelSpacing = ImGui::GetStyle().ItemInnerSpacing.x;
 		const ImVec2 LabelSize = ImGui::CalcTextSize(Label);
 		const ImVec2 Start = ImGui::GetCursorScreenPos();
@@ -219,27 +221,33 @@ namespace
 		const ImVec2 BoxMin(Start.x, Start.y + (FrameHeight - BoxSize) * 0.5f);
 		const ImVec2 BoxMax(BoxMin.x + BoxSize, BoxMin.y + BoxSize);
 		IImGuiDrawList& DrawList = ImGuiDrawList::Get();
-		const ImU32 BoxColor = Hovered
-			? ImGui::GetColorU32(ImGuiCol_FrameBgHovered)
-			: ImGui::GetColorU32(ImGuiCol_FrameBg);
-		DrawList.FillRect(BoxMin, BoxMax, BoxColor, UIStyle().Checkbox.Rounding);
+		const bool Held = ImGui::IsItemActive();
+		const ImU32 BoxColor = ImGui::GetColorU32(
+			Held
+				? (Value ? Palette.AccentActive : Palette.WidgetDark)
+				: (Hovered
+					? (Value ? Palette.AccentHovered : Palette.WidgetHovered)
+					: (Value ? Palette.Accent : Palette.WidgetBackground)));
+		DrawList.FillRect(BoxMin, BoxMax, BoxColor, UiStyle.Checkbox.Rounding);
+		DrawList.StrokeRect(BoxMin, BoxMax, ImGui::GetColorU32(Palette.WidgetDark), UiStyle.Checkbox.Rounding);
 
 		if (Value)
 		{
 			ImFont* Font = ImGui::GetFont();
-			const float CheckSize = BoxSize * UIStyle().Checkbox.CheckScale;
+			const float CheckSize = BoxSize * UiStyle.Checkbox.CheckScale;
 			const ImVec2 CheckTextSize = Font->CalcTextSizeA(CheckSize, FLT_MAX, 0.0f, ICON_BLENDER_CHECKMARK);
 			DrawList.DrawText(
 				Font,
 				CheckSize,
 				ImVec2(BoxMin.x + (BoxSize - CheckTextSize.x) * 0.5f, BoxMin.y + (BoxSize - CheckTextSize.y) * 0.5f),
-				ImGui::GetColorU32(ImGuiCol_CheckMark),
+				ImGui::GetColorU32(Palette.White),
 				ICON_BLENDER_CHECKMARK);
 		}
 
+		const ImVec4 UncheckedLabelColor(0.6f, 0.6f, 0.6f, 1.0f);
 		DrawList.DrawText(
 			ImVec2(Start.x + BoxSize + LabelSpacing, Start.y + (FrameHeight - LabelSize.y) * 0.5f),
-			ImGui::GetColorU32(ImGuiCol_Text),
+			ImGui::GetColorU32(Value ? Palette.White : UncheckedLabelColor),
 			Label);
 		return Pressed;
 	}
@@ -339,11 +347,12 @@ namespace
 	}
 }
 
-AssetBrowserPanel::AssetBrowserPanel(FAssetThumbnailProvider InThumbnailProvider)
-	: ImGuiPanel("Assets", ICON_ASSET_BROWSER)
+AssetBrowserPanel::AssetBrowserPanel(FAssetThumbnailProvider InThumbnailProvider, float InSavedTreeWidthFraction)
+	: ImGuiPanel("Asset Browser", ICON_ASSET_BROWSER, nullptr, 0, "assets")
 	, ThumbnailProvider(std::move(InThumbnailProvider))
 	, RootDirectory(Paths::AssetPath().lexically_normal())
 	, CurrentDirectory(RootDirectory)
+	, SavedTreeWidthFraction(std::clamp(InSavedTreeWidthFraction, 0.0f, 1.0f))
 {
 	RememberNavigationPath(CurrentDirectory);
 }
@@ -439,6 +448,11 @@ void AssetBrowserPanel::SetOnSelectionChanged(FOnSelectionChanged&& Callback)
 	OnSelectionChanged = std::move(Callback);
 }
 
+void AssetBrowserPanel::SetOnTreeWidthChanged(FOnTreeWidthChanged&& Callback)
+{
+	OnTreeWidthChanged = std::move(Callback);
+}
+
 void AssetBrowserPanel::OnDraw()
 {
 	if (DirectoryDirty)
@@ -453,7 +467,25 @@ void AssetBrowserPanel::OnDraw()
 	ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabHovered, UIStyle().Palette.AccentHovered);
 	ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabActive, UIStyle().Palette.AccentActive);
 
-	DrawBreadcrumb();
+	/// Match the vertical gap used below the toolbar row at the top.
+	const float TopGapAdjustment = std::max(
+		0.0f,
+		ImGui::GetStyle().ItemSpacing.y + UIStyle().AssetBrowser.PathBorderThickness - ImGui::GetStyle().WindowPadding.y - 1.0f);
+	ImGui::SetCursorPosY(ImGui::GetCursorPosY() + TopGapAdjustment);
+
+	const ImGuiStyle& Style = ImGui::GetStyle();
+	const float FontSize = ImGui::GetFontSize();
+	const float UiScale = FontSize / UIStyle().UiScaleReferenceFontSize;
+	const float ControlsWidth = UIStyle().AssetBrowser.ViewControlButtonSize * UiScale * static_cast<float>(AssetViewControlCount);
+	const float SearchLeftInset = std::max(2.0f, Style.FramePadding.x * 0.5f) * UiScale;
+	const float ToolbarGap = Style.ItemSpacing.x;
+	const float FullRowWidth = std::max(1.0f, ImGui::GetContentRegionAvail().x);
+	const float DesiredSearchWidth = std::max(
+		FontSize * UIStyle().AssetBrowser.SearchMinWidthScale,
+		FullRowWidth * UIStyle().AssetBrowser.SearchWidthFraction);
+	const float ReservedRightWidth = ToolbarGap + SearchLeftInset + DesiredSearchWidth + Style.ItemSpacing.x + ControlsWidth;
+	DrawBreadcrumb(ReservedRightWidth);
+	ImGui::SameLine(0.0f, ToolbarGap);
 	DrawToolBar();
 	ImGui::Separator();
 
@@ -462,15 +494,28 @@ void AssetBrowserPanel::OnDraw()
 	const float MinTreeWidth = ImGui::GetFontSize() * UIStyle().AssetBrowser.MinTreeWidthScale;
 	const float MinContentWidth = ImGui::GetFontSize() * UIStyle().AssetBrowser.MinContentWidthScale;
 	const float MaxTreeWidth = std::max(MinTreeWidth, AvailableWidth - SplitterWidth - MinContentWidth);
-	if (DirectoryTreeWidth <= 0.0f)
+	const bool TreeLayoutValid = AvailableWidth >= (MinTreeWidth + SplitterWidth + MinContentWidth);
+	if (TreeLayoutValid)
 	{
-		DirectoryTreeWidth = std::min(ImGui::GetFontSize() * UIStyle().AssetBrowser.DefaultTreeWidthScale, AvailableWidth * UIStyle().AssetBrowser.DefaultTreeWidthFraction);
+		if (SavedTreeWidthFraction <= 0.0f)
+		{
+			const float DefaultTreeWidth = std::min(
+				ImGui::GetFontSize() * UIStyle().AssetBrowser.DefaultTreeWidthScale,
+				AvailableWidth * UIStyle().AssetBrowser.DefaultTreeWidthFraction);
+			SavedTreeWidthFraction = DefaultTreeWidth / AvailableWidth;
+		}
+		DirectoryTreeWidth = std::clamp(AvailableWidth * SavedTreeWidthFraction, MinTreeWidth, MaxTreeWidth);
 	}
-	DirectoryTreeWidth = std::clamp(DirectoryTreeWidth, std::min(MinTreeWidth, MaxTreeWidth), MaxTreeWidth);
+	else
+	{
+		/// Docking layout can be smaller during the first frame. Do not turn that transient
+		/// width into the persisted splitter ratio.
+		DirectoryTreeWidth = std::clamp(DirectoryTreeWidth, 1.0f, std::max(1.0f, AvailableWidth));
+	}
 
-	ImGui::PushStyleColor(ImGuiCol_ChildBg, UIStyle().Palette.ListBackground);
+	ImGui::PushStyleColor(ImGuiCol_ChildBg, UIStyle().Palette.TableHeader);
 	ImGui::PushStyleColor(ImGuiCol_Border, UIStyle().Palette.Border);
-	if (ImGui::BeginChild("AssetBrowserTree", ImVec2(DirectoryTreeWidth, 0.0f), ImGuiChildFlags_Borders))
+	if (ImGui::BeginChild("AssetBrowserTree", ImVec2(DirectoryTreeWidth, 0.0f), ImGuiChildFlags_None))
 	{
 		DrawDirectoryTree();
 	}
@@ -479,6 +524,21 @@ void AssetBrowserPanel::OnDraw()
 	ImGui::SameLine(0.0f, 0.0f);
 	DrawSplitter(DirectoryTreeWidth, MinTreeWidth, MaxTreeWidth);
 	ImGui::SameLine(0.0f, 0.0f);
+
+	/// Persist the splitter as a fraction of the available width so it survives restarts and
+	/// scales with the window/font size instead of being reset to the default every launch.
+	if (TreeLayoutValid && AvailableWidth > 0.0f)
+	{
+		const float TreeWidthFraction = DirectoryTreeWidth / AvailableWidth;
+		if (std::fabs(TreeWidthFraction - SavedTreeWidthFraction) > 0.0001f)
+		{
+			SavedTreeWidthFraction = TreeWidthFraction;
+			if (OnTreeWidthChanged)
+			{
+				OnTreeWidthChanged(TreeWidthFraction);
+			}
+		}
+	}
 
 	if (ImGui::BeginChild("AssetBrowserContent", ImVec2(0.0f, 0.0f)))
 	{
@@ -525,24 +585,29 @@ void AssetBrowserPanel::DrawToolBar()
 {
 	const ImGuiStyle& Style = ImGui::GetStyle();
 	const float UiScale = ImGui::GetFontSize() / UIStyle().UiScaleReferenceFontSize;
-	const float ControlsWidth = UIStyle().AssetBrowser.ViewControlButtonSize * UiScale * static_cast<float>(AssetViewControlCount);
+	const float ControlsHeight = UIStyle().AssetBrowser.ViewControlButtonSize * UiScale;
+	const float ControlsWidth = ControlsHeight * static_cast<float>(AssetViewControlCount);
+	const float FontSize = ImGui::GetFontSize();
+	const float SearchLeftInset = std::max(2.0f, Style.FramePadding.x * 0.5f) * UiScale;
+	ImGui::SetCursorPosX(ImGui::GetCursorPosX() + SearchLeftInset);
 
 	const float SearchWidth = std::max(
-		ImGui::GetFontSize() * UIStyle().AssetBrowser.SearchMinWidthScale,
+		FontSize * UIStyle().AssetBrowser.SearchMinWidthScale,
 		ImGui::GetContentRegionAvail().x - ControlsWidth - Style.ItemSpacing.x);
-	const float SearchHeight = UIStyle().AssetBrowser.ViewControlButtonSize * UiScale;
-	const float SearchPaddingY = std::max(0.0f, (SearchHeight - ImGui::GetFontSize()) * 0.5f);
-	ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(Style.FramePadding.x, SearchPaddingY));
-	ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, UIStyle().AssetBrowser.SearchRoundingScale * UiScale);
-	ImGui::SetNextItemWidth(SearchWidth);
-	const bool SearchChanged = ImGui::InputTextWithHint("###AssetSearch", "Search...", SearchFilter.InputBuf, sizeof(SearchFilter.InputBuf));
-	ImGui::PopStyleVar(2);
-	if (SearchChanged)
+	const float SearchHeight = std::max(ControlsHeight, UIStyle().AssetBrowser.TextBarHeight * UiScale);
+	if (ImGui::SearchInputWithIcon(
+		"###AssetSearch",
+		"Search Content",
+		ICON_ASSET_SEARCH,
+		SearchFilter.InputBuf,
+		static_cast<int>(sizeof(SearchFilter.InputBuf)),
+		SearchWidth))
 	{
 		SearchFilter.Build();
 	}
 
 	ImGui::SameLine();
+	ImGui::SetCursorPosY(ImGui::GetCursorPosY() + std::max(0.0f, (SearchHeight - ControlsHeight) * 0.5f));
 	DrawViewControls();
 }
 
@@ -551,7 +616,7 @@ void AssetBrowserPanel::DrawViewControls()
 	const float UiScale = ImGui::GetFontSize() / UIStyle().UiScaleReferenceFontSize;
 	const float ButtonExtent = UIStyle().AssetBrowser.ViewControlButtonSize * UiScale;
 	const ImVec2 ButtonSize(ButtonExtent, ButtonExtent);
-	const float Rounding = ButtonSize.y * UIStyle().AssetBrowser.ViewControlRoundingFactor;
+	const float Rounding = UIStyle().AssetBrowser.PathRoundingScale * UiScale;
 
 	struct ViewButton
 	{
@@ -664,6 +729,7 @@ void AssetBrowserPanel::DrawViewControls()
 	const float PopupGap = UIStyle().AssetBrowser.ViewOptionsPopupGap * UiScale;
 	ImGui::SetNextWindowPos(ImVec2(OptionsButtonMax.x, OptionsButtonMax.y + PopupGap), ImGuiCond_Always, ImVec2(1.0f, 0.0f));
 	ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, UIStyle().AssetBrowser.PopupRoundingScale * UiScale);
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, UIStyle().AssetBrowser.PopupRoundingScale * UiScale);
 	ImGui::PushStyleColor(ImGuiCol_Text, UIStyle().Palette.Text);
 	ImGui::PushStyleColor(ImGuiCol_PopupBg, UIStyle().Palette.MenuBackground);
 	ImGui::PushStyleColor(ImGuiCol_Border, UIStyle().Palette.Border);
@@ -689,7 +755,7 @@ void AssetBrowserPanel::DrawViewControls()
 		ImGui::EndPopup();
 	}
 	ImGui::PopStyleColor(15);
-	ImGui::PopStyleVar(2);
+	ImGui::PopStyleVar(3);
 }
 
 void AssetBrowserPanel::DrawViewOptionsMenu()
@@ -751,14 +817,14 @@ void AssetBrowserPanel::DrawViewOptionsMenu()
 			}
 			ImGui::EndCombo();
 		}
-		const ImVec2 ArrowTextSize = ImGui::CalcTextSize(ICON_BLENDER_DISCLOSURE_TRI_DOWN);
+		const ImVec2 ArrowTextSize = ImGui::CalcTextSize(ICON_BLENDER_DOWNARROW_HLT);
 		const ImVec2 ArrowPos(
 			ComboMin.x + ComboWidth - ArrowTextSize.x - Style.FramePadding.x,
 			ComboMin.y + (ImGui::GetFrameHeight() - ArrowTextSize.y) * 0.5f);
 		ImGuiDrawList::Get().DrawText(
 			ArrowPos,
 			ImGui::GetColorU32(ImGuiCol_Text),
-			ICON_BLENDER_DISCLOSURE_TRI_DOWN);
+			ICON_BLENDER_DOWNARROW_HLT);
 
 		NextRow("Sort By", false);
 		struct SortOption
@@ -773,15 +839,79 @@ void AssetBrowserPanel::DrawViewOptionsMenu()
 			{ ESortField::ModifiedDate, ICON_BLENDER_SORTTIME " Modified Date" },
 			{ ESortField::Size, ICON_BLENDER_SORTSIZE " Size" },
 		};
-		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(Style.ItemSpacing.x, UIStyle().AssetBrowser.ViewOptionsItemSpacingY));
-		for (const SortOption& Option : SortOptions)
+		const float SortRowHeight = ImGui::GetFrameHeight();
+		const float SortListX = ComboMin.x;
+		const float SortListWidth = ComboWidth;
+		const float SortListY = ImGui::GetCursorScreenPos().y;
+		const float SortRounding = Style.FrameRounding;
+		ImDrawList* SortDrawList = ImGui::GetWindowDrawList();
+		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(Style.ItemSpacing.x, 0.0f));
+		for (int32_t OptionIndex = 0; OptionIndex < static_cast<int32_t>(std::size(SortOptions)); ++OptionIndex)
 		{
-			if (ImGui::Selectable(Option.Label, SortField == Option.Field))
+			const SortOption& Option = SortOptions[OptionIndex];
+			const ImVec2 RowMin(SortListX, SortListY + SortRowHeight * static_cast<float>(OptionIndex));
+			const ImVec2 RowMax(RowMin.x + SortListWidth, RowMin.y + SortRowHeight);
+			ImGui::PushID(OptionIndex);
+			ImGui::SetCursorScreenPos(RowMin);
+			const bool SortOptionClicked = ImGui::InvisibleButton("##SortOption", ImVec2(SortListWidth, SortRowHeight));
+			const bool IsSelected = SortField == Option.Field;
+			const bool SortOptionHovered = ImGui::IsItemHovered();
+			const bool SortOptionHeld = ImGui::IsItemActive();
+			ImGui::PopID();
+
+			ImVec4 FillColor;
+			if (IsSelected)
+			{
+				FillColor = SortOptionHeld ? UIStyle().Palette.AccentActive
+					: (SortOptionHovered ? UIStyle().Palette.AccentHovered : UIStyle().Palette.Accent);
+			}
+			else
+			{
+				FillColor = SortOptionHeld ? UIStyle().Palette.WidgetDark
+					: (SortOptionHovered ? UIStyle().Palette.WidgetHovered : UIStyle().Palette.WidgetBackground);
+			}
+			ImDrawFlags RoundFlags = ImDrawFlags_None;
+			if (OptionIndex == 0)
+			{
+				RoundFlags |= ImDrawFlags_RoundTopLeft | ImDrawFlags_RoundTopRight;
+			}
+			if (OptionIndex == static_cast<int32_t>(std::size(SortOptions)) - 1)
+			{
+				RoundFlags |= ImDrawFlags_RoundBottomLeft | ImDrawFlags_RoundBottomRight;
+			}
+			SortDrawList->AddRectFilled(RowMin, RowMax, ImGui::GetColorU32(FillColor), SortRounding, RoundFlags);
+			const ImVec2 OptionTextSize = ImGui::CalcTextSize(Option.Label);
+			const ImVec2 OptionTextPos(
+				RowMin.x + Style.FramePadding.x,
+				RowMin.y + (SortRowHeight - OptionTextSize.y) * 0.5f);
+			SortDrawList->AddText(
+				ImGui::GetFont(),
+				ImGui::GetFontSize(),
+				OptionTextPos,
+				ImGui::GetColorU32(IsSelected ? UIStyle().Palette.White : UIStyle().Palette.Text),
+				Option.Label);
+			if (SortOptionClicked)
 			{
 				SortField = Option.Field;
 			}
 		}
 		ImGui::PopStyleVar();
+		for (int32_t OptionIndex = 1; OptionIndex < static_cast<int32_t>(std::size(SortOptions)); ++OptionIndex)
+		{
+			const float SeparatorY = std::floor(SortListY + SortRowHeight * static_cast<float>(OptionIndex));
+			/// A 1px filled strip avoids the double-pixel anti-aliased footprint of AddLine.
+			SortDrawList->AddRectFilled(
+				ImVec2(SortListX + 1.0f, SeparatorY),
+				ImVec2(SortListX + SortListWidth - 1.0f, SeparatorY + 1.0f),
+				ImGui::GetColorU32(UIStyle().Palette.Border));
+		}
+		SortDrawList->AddRect(
+			ImVec2(SortListX, SortListY),
+			ImVec2(SortListX + SortListWidth, SortListY + SortRowHeight * static_cast<float>(std::size(SortOptions))),
+			ImGui::GetColorU32(UIStyle().Palette.Border),
+			SortRounding,
+			0,
+			1.0f);
 
 		NextRow("", false);
 		BlenderCheckbox("Reverse Sorting", ReverseSorting);
@@ -789,34 +919,69 @@ void AssetBrowserPanel::DrawViewOptionsMenu()
 	}
 }
 
-void AssetBrowserPanel::DrawBreadcrumb()
+void AssetBrowserPanel::DrawBreadcrumb(float ReservedRightWidth)
 {
 	const ImGuiStyle& Style = ImGui::GetStyle();
 	const float FontSize = ImGui::GetFontSize();
 	const float UiScale = FontSize / UIStyle().UiScaleReferenceFontSize;
-	const float FrameHeight = ImGui::GetFrameHeight();
+	const float FrameHeight = std::max(ImGui::GetFrameHeight(), UIStyle().AssetBrowser.TextBarHeight * UiScale);
 	const float Rounding = UIStyle().AssetBrowser.PathRoundingScale * UiScale;
+	const float PathBorderThickness = UIStyle().AssetBrowser.PathBorderThickness;
 	ImFont* Font = ImGui::GetFont();
 	IImGuiDrawList& DrawList = ImGuiDrawList::Get();
 
-	const float NavigationGap = UIStyle().AssetBrowser.NavigationGapScale * UiScale;
+	const float NavigationLeftInset = Style.ItemSpacing.x;
+	ImGui::SetCursorPosX(ImGui::GetCursorPosX() + NavigationLeftInset);
+	/// The search field adds its own left inset inside DrawToolBar; include it so both visible gaps match.
+	const float NavigationGap = Style.ItemSpacing.x + std::max(2.0f, Style.FramePadding.x * 0.5f) * UiScale;
 	const float NavigationButtonSize = FrameHeight;
-	const auto DrawNavigationButton = [&](const char* WidgetID, const char* Icon, bool CanNavigate) -> bool
+	const float NavigationRounding = UIStyle().AssetBrowser.PathRoundingScale * UiScale;
+	const ImVec4& NavigationBorderColor = UIStyle().Palette.WidgetDark;
+	const ImVec2 NavigationGroupMin = ImGui::GetCursorScreenPos();
+	const ImVec2 NavigationGroupMax(NavigationGroupMin.x + NavigationButtonSize * 2.0f, NavigationGroupMin.y + FrameHeight);
+	const auto DrawNavigationButton = [&](const char* WidgetID, const char* Icon, bool CanNavigate, int32_t Index) -> bool
 	{
 		const ImVec2 ButtonMin = ImGui::GetCursorScreenPos();
 		const bool Pressed = ImGui::InvisibleButton(WidgetID, ImVec2(NavigationButtonSize, FrameHeight)) && CanNavigate;
 		const bool Hovered = CanNavigate && ImGui::IsItemHovered();
 		const bool Held = CanNavigate && ImGui::IsItemActive();
 		const ImVec2 ButtonMax(ButtonMin.x + NavigationButtonSize, ButtonMin.y + FrameHeight);
+		ImVec4 FillColor = UIStyle().Palette.WidgetBackground;
+		if (CanNavigate)
+		{
+			FillColor = Held ? UIStyle().Palette.WidgetDark
+				: (Hovered ? UIStyle().Palette.WidgetHovered : UIStyle().Palette.WidgetBackground);
+		}
+		ImDrawFlags RoundFlags = ImDrawFlags_None;
+		if (Index == 0)
+		{
+			RoundFlags |= ImDrawFlags_RoundTopLeft | ImDrawFlags_RoundBottomLeft;
+		}
+		if (Index == 1)
+		{
+			RoundFlags |= ImDrawFlags_RoundTopRight | ImDrawFlags_RoundBottomRight;
+		}
+		DrawList.FillRect(ButtonMin, ButtonMax, ImGui::GetColorU32(FillColor), NavigationRounding, RoundFlags);
 		const ImVec4 GlyphColor = CanNavigate
 			? ((Hovered || Held) ? UIStyle().Palette.White : UIStyle().Palette.Text)
 			: UIStyle().Palette.NavigationDisabled;
 		DrawCenteredGlyph(DrawList, Font, FontSize * UIStyle().AssetBrowser.NavigationGlyphScale, Icon, ButtonMin, ButtonMax, ImGui::GetColorU32(GlyphColor));
 		return Pressed;
 	};
-	const bool BackPressed = DrawNavigationButton("##AssetHistoryBack", ICON_BLENDER_BACK, !BackHistory.empty());
-	ImGui::SameLine(0.0f, NavigationGap);
-	const bool ForwardPressed = DrawNavigationButton("##AssetHistoryForward", ICON_BLENDER_FORWARD, !ForwardHistory.empty());
+	const bool BackPressed = DrawNavigationButton("##AssetHistoryBack", ICON_BLENDER_TRIA_LEFT, !BackHistory.empty(), 0);
+	ImGui::SameLine(0.0f, 0.0f);
+	const bool ForwardPressed = DrawNavigationButton("##AssetHistoryForward", ICON_BLENDER_TRIA_RIGHT, !ForwardHistory.empty(), 1);
+	const float NavigationDividerX = std::floor(NavigationGroupMin.x + NavigationButtonSize);
+	DrawList.FillRect(
+		ImVec2(NavigationDividerX, NavigationGroupMin.y + UIStyle().AssetBrowser.ViewControlDividerInset),
+		ImVec2(NavigationDividerX + UIStyle().AssetBrowser.ViewControlBorderThickness, NavigationGroupMax.y - UIStyle().AssetBrowser.ViewControlDividerInset),
+		ImGui::GetColorU32(NavigationBorderColor));
+	DrawList.StrokeRect(
+		NavigationGroupMin,
+		NavigationGroupMax,
+		ImGui::GetColorU32(NavigationBorderColor),
+		NavigationRounding,
+		UIStyle().AssetBrowser.ViewControlBorderThickness);
 	ImGui::SameLine(0.0f, NavigationGap);
 	if (BackPressed)
 	{
@@ -827,7 +992,7 @@ void AssetBrowserPanel::DrawBreadcrumb()
 		GoForward();
 	}
 
-	const float FullWidth = std::max(1.0f, ImGui::GetContentRegionAvail().x);
+	const float FullWidth = std::max(1.0f, ImGui::GetContentRegionAvail().x - ReservedRightWidth);
 	const ImVec2 BarMin = ImGui::GetCursorScreenPos();
 	const ImVec2 BarMax(BarMin.x + FullWidth, BarMin.y + FrameHeight);
 
@@ -838,12 +1003,20 @@ void AssetBrowserPanel::DrawBreadcrumb()
 			ImGui::SetKeyboardFocusHere();
 			PathEditFocusRequested = false;
 		}
+		ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, Rounding);
+		ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, PathBorderThickness);
+	ImGui::PushStyleColor(ImGuiCol_FrameBg, UIStyle().Palette.FieldBackground);
+	ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, UIStyle().Palette.FieldBackground);
+	ImGui::PushStyleColor(ImGuiCol_FrameBgActive, UIStyle().Palette.FieldBackground);
+		ImGui::PushStyleColor(ImGuiCol_Border, UIStyle().Palette.AccentHovered);
+		ImGui::PushStyleColor(ImGuiCol_TextSelectedBg, UIStyle().Palette.Accent);
 		ImGui::SetNextItemWidth(FullWidth);
 		const bool Committed = ImGui::InputText(
 			"##AssetPathEditor",
 			PathEditBuffer.data(),
 			PathEditBuffer.size(),
 			ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
+		const bool Deactivated = ImGui::IsItemDeactivated();
 		if (Committed)
 		{
 			const string EnteredText = TrimAscii(string(PathEditBuffer.data()));
@@ -887,19 +1060,22 @@ void AssetBrowserPanel::DrawBreadcrumb()
 			}
 		}
 
-		if (!Committed && ImGui::IsItemDeactivated())
+		ImGui::PopStyleColor(5);
+		ImGui::PopStyleVar(2);
+		if (!Committed && Deactivated)
 		{
 			PathEditing = false;
 		}
 		return;
 	}
 
-	DrawList.FillRect(BarMin, BarMax, ImGui::GetColorU32(UIStyle().Palette.MenuBackground), Rounding);
+	DrawList.FillRect(BarMin, BarMax, ImGui::GetColorU32(UIStyle().Palette.FieldBackground), Rounding);
 
 	const float ArrowWidth = FrameHeight;
 	const float PathAreaWidth = std::max(1.0f, FullWidth - ArrowWidth);
 	const bool PathPressed = ImGui::InvisibleButton("##AssetPathField", ImVec2(PathAreaWidth, FrameHeight));
 	const bool PathHovered = ImGui::IsItemHovered();
+	const bool PathHeld = ImGui::IsItemActive();
 	const ImVec2 MousePosition = ImGui::GetIO().MousePos;
 
 	std::vector<string> BreadcrumbLabels;
@@ -1020,7 +1196,9 @@ void AssetBrowserPanel::DrawBreadcrumb()
 		ArrowMin,
 		BarMax,
 		ImGui::GetColorU32((ArrowHovered || ArrowHeld) ? UIStyle().Palette.White : UIStyle().Palette.Text));
-	DrawList.StrokeRect(BarMin, BarMax, ImGui::GetColorU32(UIStyle().Palette.WidgetBackground), Rounding, UIStyle().AssetBrowser.PathBorderThickness);
+	const bool BarHighlighted = PathHovered || PathHeld || ArrowHovered || ArrowHeld;
+	const ImVec4& BarBorderColor = BarHighlighted ? UIStyle().Palette.Accent : UIStyle().Palette.WidgetBackground;
+	DrawList.StrokeRect(BarMin, BarMax, ImGui::GetColorU32(BarBorderColor), Rounding, PathBorderThickness);
 
 	if (ArrowPressed)
 	{
@@ -1075,11 +1253,14 @@ void AssetBrowserPanel::DrawBreadcrumb()
 void AssetBrowserPanel::DrawDirectoryTree()
 {
 	ResolveFolderIcons();
+	const float UiScale = ImGui::GetFontSize() / UIStyle().UiScaleReferenceFontSize;
 	ImGui::PushStyleColor(ImGuiCol_Text, UIStyle().Palette.Text);
 	ImGui::PushStyleColor(ImGuiCol_Header, UIStyle().Palette.Accent);
 	ImGui::PushStyleColor(ImGuiCol_HeaderHovered, UIStyle().Palette.WidgetDark);
 	ImGui::PushStyleColor(ImGuiCol_HeaderActive, UIStyle().Palette.Accent);
+	ImGui::PushStyleVar(ImGuiStyleVar_SelectableRounding, UIStyle().AssetBrowser.SelectionRoundingScale * UiScale);
 	DrawDirectoryNode(RootDirectory);
+	ImGui::PopStyleVar();
 	ImGui::PopStyleColor(4);
 }
 
@@ -1232,7 +1413,7 @@ void AssetBrowserPanel::DrawVerticalList(const std::vector<const DirectoryEntry*
 
 	const ImVec2 StartPosition = ImGui::GetCursorScreenPos();
 	const float FullWidth = std::max(1.0f, ImGui::GetContentRegionAvail().x);
-	const float BodyRegionWidth = std::max(1.0f, FullWidth - OuterPaddingX);
+	const float BodyRegionWidth = std::max(1.0f, FullWidth);
 	const float HeaderPaddingY = UIStyle().AssetBrowser.VerticalHeaderPaddingYScale * UiScale;
 	const float HeaderHeight = std::round(TextLineHeight + 2.0f * HeaderPaddingY);
 	const float BodyTop = StartPosition.y + HeaderHeight + std::max(0.0f, ImGui::GetStyle().ItemSpacing.y + OuterPaddingTop);
@@ -1297,7 +1478,7 @@ void AssetBrowserPanel::DrawVerticalList(const std::vector<const DirectoryEntry*
 				{
 					ImGui::PopStyleColor();
 				}
-				const ImVec2 RowMin = ImGui::GetItemRectMin();
+				const ImVec2 RowMin = ImGui::GetItemRectMin() + ImVec2(UIStyle().AssetBrowser.ContentIndent, 0.0f);
 				const ImVec2 RowMax = ImGui::GetItemRectMax();
 				const ImU32 TextColor = ImGui::GetColorU32(ImGuiCol_Text);
 
@@ -1377,21 +1558,125 @@ void AssetBrowserPanel::DrawVerticalList(const std::vector<const DirectoryEntry*
 
 	/// The header stays flush with the top-left corner; only the item rows below it are inset.
 	const float HeaderWidth = std::max(1.0f, BodyContentWidth);
-	ImGui::SetCursorScreenPos(StartPosition);
+	/// The body rows are inset and reserve their left slot for the icon. Inset the header by
+	/// the same amount so the Name label starts at the folder icon's left edge.
+	const float HeaderIndent = OuterPaddingX + RowPaddingX;
+	ImGui::SetCursorScreenPos(ImVec2(StartPosition.x + HeaderIndent, StartPosition.y));
 	if (ImGui::BeginTable("AssetBrowserEntriesHeader", ColumnCount,
 		ImGuiTableFlags_NoSavedSettings |
 		ImGuiTableFlags_SizingStretchProp,
-		ImVec2(HeaderWidth, 0.0f)))
+		ImVec2(std::max(1.0f, HeaderWidth - HeaderIndent), 0.0f)))
 	{
 		SetupColumns();
 		ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(ImGui::GetStyle().CellPadding.x, HeaderPaddingY));
-		ImGui::TableHeadersRow();
+		struct SortableHeader
+		{
+			const char* Label;
+			ESortField Field;
+		};
+		SortableHeader SortableHeaders[3];
+		int32_t SortableHeaderCount = 0;
+		SortableHeaders[SortableHeaderCount++] = { "Name", ESortField::Name };
+		if (ShowDateColumn)
+		{
+			SortableHeaders[SortableHeaderCount++] = { "Date Modified", ESortField::ModifiedDate };
+		}
+		if (ShowSizeColumn)
+		{
+			SortableHeaders[SortableHeaderCount++] = { "Size", ESortField::Size };
+		}
+
+		/// Draw a neutral header ourselves: no hover/click highlight, only an arrow on the active sort column.
+		const float HeaderRowHeight = TextLineHeight + HeaderPaddingY * 2.0f;
+		const float ColumnDividerOffset = 8.0f * UiScale;
+		ImGui::TableNextRow(ImGuiTableRowFlags_Headers, HeaderRowHeight);
+		ImDrawList* HeaderTableDrawList = ImGui::GetWindowDrawList();
+		const ImU32 HeaderTextColor = ImGui::GetColorU32(ImGuiCol_Text);
+		bool SortHeaderClicked = false;
+		ESortField ClickedSortField = SortField;
+		float HeaderTextTop = 0.0f;
+		for (int32_t ColumnIndex = 0; ColumnIndex < SortableHeaderCount; ++ColumnIndex)
+		{
+			ImGui::TableSetColumnIndex(ColumnIndex);
+			const SortableHeader& Header = SortableHeaders[ColumnIndex];
+			ImGui::PushID(ColumnIndex);
+
+			const ImVec2 LabelPos = ImGui::GetCursorScreenPos();
+			if (ColumnIndex == 0)
+			{
+				HeaderTextTop = LabelPos.y;
+			}
+			/// Align the Name heading with the row contents after the +8px row indent.
+			const ImVec2 LabelTextPos = LabelPos + (ColumnIndex == 0 ? ImVec2(UIStyle().AssetBrowser.ContentIndent, 0.0f) : ImVec2(0.0f, 0.0f));
+			const float ContentWidth = std::max(0.0f, ImGui::GetContentRegionAvail().x);
+			const float CellRight = LabelPos.x + ContentWidth;
+			const float LabelRight = CellRight - ColumnDividerOffset;
+			ImGui::SetCursorScreenPos(ImVec2(LabelPos.x, LabelPos.y - HeaderPaddingY));
+			const bool Pressed = ImGui::InvisibleButton("##AssetSortHeader", ImVec2(ContentWidth, HeaderRowHeight));
+			ImGui::PopID();
+
+			if (Pressed)
+			{
+				ClickedSortField = Header.Field;
+				SortHeaderClicked = true;
+			}
+
+			const bool IsActiveSort = SortField == Header.Field;
+			const float ArrowScale = 0.65f;
+			const float ArrowWidth = FontSize * ArrowScale;
+			const float EllipsisMax = IsActiveSort ? std::max(LabelTextPos.x, LabelRight - ArrowWidth) : LabelRight;
+			ImGui::RenderTextEllipsis(
+				HeaderTableDrawList,
+				LabelTextPos,
+				ImVec2(EllipsisMax, LabelTextPos.y + TextLineHeight),
+				EllipsisMax,
+				Header.Label,
+				nullptr,
+				nullptr);
+			if (IsActiveSort)
+			{
+				DrawCenteredGlyph(
+					ImGuiDrawList::Get(),
+					ImGui::GetFont(),
+					ArrowWidth,
+					ReverseSorting ? ICON_BLENDER_TRIA_DOWN : ICON_BLENDER_TRIA_UP,
+					ImVec2(LabelRight - ArrowWidth, LabelPos.y),
+					ImVec2(LabelRight, LabelPos.y + TextLineHeight),
+					HeaderTextColor);
+			}
+		}
+		/// Thin dark dividers between the three header columns, matching Blender's file list.
+		ImGuiTable* HeaderTable = ImGui::GetCurrentTable();
+		for (int32_t ColumnIndex = 0; ColumnIndex + 1 < SortableHeaderCount; ++ColumnIndex)
+		{
+			const float DividerX = std::floor(HeaderTable->Columns[ColumnIndex].MaxX - ColumnDividerOffset);
+			HeaderTableDrawList->AddRectFilled(
+				ImVec2(DividerX, HeaderTextTop),
+				ImVec2(DividerX + 1.0f, HeaderTextTop + TextLineHeight),
+				ImGui::GetColorU32(UIStyle().Palette.FieldBackground));
+		}
 		ImGui::PopStyleVar();
+		if (SortHeaderClicked)
+		{
+			if (SortField == ClickedSortField)
+			{
+				ReverseSorting = !ReverseSorting;
+			}
+			else
+			{
+				SortField = ClickedSortField;
+				ReverseSorting = false;
+			}
+		}
 		ImGui::EndTable();
 
 		/// Extend the header background across the scrollbar gutter so the band is full-bleed.
 		const float HeaderBottom = ImGui::GetCursorScreenPos().y - ImGui::GetStyle().ItemSpacing.y;
 		IImGuiDrawList& HeaderDrawList = ImGuiDrawList::Get();
+		HeaderDrawList.FillRect(
+			ImVec2(StartPosition.x, StartPosition.y),
+			ImVec2(StartPosition.x + HeaderIndent, HeaderBottom),
+			ImGui::GetColorU32(ImGuiCol_TableHeaderBg));
 		HeaderDrawList.FillRect(
 			ImVec2(StartPosition.x + HeaderWidth, StartPosition.y),
 			ImVec2(StartPosition.x + FullWidth, HeaderBottom),
@@ -1427,7 +1712,7 @@ void AssetBrowserPanel::DrawHorizontalList(const std::vector<const DirectoryEntr
 	const float OuterPaddingX = std::max(UIStyle().AssetBrowser.HorizontalMinOuterPadding, std::round(FontSize * UIStyle().AssetBrowser.HorizontalOuterPaddingXScale));
 	const float OuterPaddingTop = std::max(UIStyle().AssetBrowser.HorizontalMinOuterPadding, std::round(FontSize * UIStyle().AssetBrowser.HorizontalOuterPaddingTopScale));
 	const float AvailableHeight = std::max(1.0f, ImGui::GetContentRegionAvail().y - OuterPaddingTop);
-	const float AvailableWidth = std::max(1.0f, ImGui::GetContentRegionAvail().x - 2.0f * OuterPaddingX);
+	const float AvailableWidth = std::max(1.0f, ImGui::GetContentRegionAvail().x - OuterPaddingX);
 	const int32_t RowCount = std::max(1, static_cast<int32_t>(std::floor(AvailableHeight / RowPitch)));
 	const int32_t ColumnCount = std::max(1, static_cast<int32_t>((VisibleEntries.size() + RowCount - 1) / RowCount));
 
@@ -1482,7 +1767,7 @@ void AssetBrowserPanel::DrawHorizontalList(const std::vector<const DirectoryEntr
 				ImGui::PopStyleColor();
 			}
 
-			const ImVec2 RowMin = ImGui::GetItemRectMin();
+			const ImVec2 RowMin = ImGui::GetItemRectMin() + ImVec2(UIStyle().AssetBrowser.ContentIndent, 0.0f);
 			const ImVec2 RowMax = ImGui::GetItemRectMax();
 			const ImU32 TextColor = ImGui::GetColorU32(ImGuiCol_Text);
 			const ImVec2 IconMin(RowMin.x + RowPaddingX, RowMin.y);
@@ -1576,7 +1861,10 @@ void AssetBrowserPanel::DrawThumbnails(const std::vector<const DirectoryEntry*>&
 	const float PreviewTop = PreviewPadding;
 
 	const ImVec2 TableOrigin = ImGui::GetCursorScreenPos();
-	ImGui::SetCursorScreenPos(ImVec2(TableOrigin.x + OuterPaddingX, TableOrigin.y + OuterPaddingTop));
+	/// This offset leaves the first thumbnail's visible left edge 13px from the pane divider.
+	ImGui::SetCursorScreenPos(ImVec2(
+		TableOrigin.x + OuterPaddingX + UIStyle().AssetBrowser.ContentIndent,
+		TableOrigin.y + OuterPaddingTop + UIStyle().AssetBrowser.ContentIndent));
 	ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(Gap * UIStyle().AssetBrowser.ThumbnailCellPaddingFactor, Gap * UIStyle().AssetBrowser.ThumbnailCellPaddingFactor));
 	if (!ImGui::BeginTable("AssetBrowserThumbnails", ColumnCount,
 		ImGuiTableFlags_NoSavedSettings |

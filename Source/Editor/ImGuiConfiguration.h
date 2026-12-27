@@ -175,6 +175,9 @@ public:
 	float GetDisplayScale() const { return DisplayScale; }
 	bool SetDisplayScale(float DisplayScale);
 
+	float GetAssetBrowserTreeWidthFraction() const { return AssetBrowserTreeWidthFraction; }
+	void SetAssetBrowserTreeWidthFraction(float Fraction) { AssetBrowserTreeWidthFraction = Fraction; }
+
 	template<class Archive>
 	void serialize(Archive& Ar)
 	{
@@ -182,6 +185,7 @@ public:
 			CEREAL_BASE(BaseClass),
 			CEREAL_NVP(DefaultTheme),
 			CEREAL_NVP(DefaultFont),
+			CEREAL_NVP(AssetBrowserTreeWidthFraction),
 			CEREAL_NVP(Fonts)
 		);
 	}
@@ -205,6 +209,10 @@ private:
 	/// at 1.0 and only multiplied by this when they are handed to ImGui, so switching densities
 	/// rebuilds from the same source instead of compounding onto the previous scale.
 	float DisplayScale = 1.0f;
+
+	/// Fraction of the Asset Browser content width occupied by its directory tree. Zero means
+	/// automatic: derive the initial width from the current font metrics and available space.
+	float AssetBrowserTreeWidthFraction = 0.0f;
 
 	std::unordered_map<std::string, std::shared_ptr<ImGuiTheme>> Themes;
 	std::map<std::string, ImGuiFont> Fonts;
