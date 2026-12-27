@@ -218,7 +218,8 @@ bool ImGuiEditor::SetDisplayScale(float DisplayScale)
 void ImGuiEditor::Draw()
 {
     const ImGuiEditorStyle& EditorStyle = GetEditorStyle();
-    const ImGuiUIPalette& Palette = ImGuiUIStyle::Get().Palette;
+    const ImGuiUIStyle& UiStyle = ImGuiUIStyle::Get();
+    const ImGuiUIPalette& Palette = UiStyle.Palette;
     DrawMenuBar();
     
     ImGui::PushStyleColor(ImGuiCol_TitleBg, Palette.FieldBackground);
@@ -821,9 +822,17 @@ ImGuiEditor::ScopedDockSpace::ScopedDockSpace(const char* const DockSpaceName, c
     {
         const ImGuiID DockSpaceId = ImGui::GetID(Name);
         const ImVec2 InnerSpacing = ImGui::GetStyle().ItemInnerSpacing;
+        const ImGuiUIStyle& UiStyle = ImGuiUIStyle::Get();
+        const float UiScale = ImGui::GetFontSize() / UiStyle.UiScaleReferenceFontSize;
+        const float TabHeight = UiStyle.PanelHeaderHeight * UiScale;
+        const float TabPaddingY = std::max(0.0f, (TabHeight - ImGui::GetFontSize()) * 0.5f);
+        /// DockNodeUpdateTabBar reads these stock style values during DockSpace(); restore the
+        /// regular widget padding immediately afterwards so only dock tabs use the custom layout.
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, TabPaddingY));
+        ImGui::PushStyleVar(ImGuiStyleVar_TabMinWidthBase, UiStyle.BottomTabWidth * UiScale);
         ImGui::PushStyleVar(ImGuiStyleVar_ItemInnerSpacing, ImVec2(ImGuiUIStyle::Get().BottomTabSpacing, InnerSpacing.y));
         ImGui::DockSpace(DockSpaceId, ImVec2(0.0f, 0.0f), DockNodeFlags);
-        ImGui::PopStyleVar();
+        ImGui::PopStyleVar(3);
 
         /// On the first run there is no saved layout to restore: a fresh dock space has a single
         /// node. Build the default arrangement once, after that the persisted imgui.ini layout
