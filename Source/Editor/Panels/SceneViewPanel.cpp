@@ -1,4 +1,5 @@
 #include "Editor/Panels/SceneViewPanel.h"
+#include "Editor/Icons/BlenderIconDat.h"
 #include "Editor/Icons/Icons.h"
 #include "Editor/Icons/ViewportToolAtlas.h"
 #include "Editor/ImGuiDrawing.h"
@@ -27,51 +28,6 @@ namespace
 	Math::Color ToColor(const ImVec4& Color)
 	{
 		return Math::Color(Color.x, Color.y, Color.z, Color.w);
-	}
-
-	struct BlenderToolIconTriangle
-	{
-		ImVec2 Points[3];
-		ImU32 Color;
-	};
-
-	/// Blender stores its vector toolbar icons as triangle strips in a small ".dat" file. The
-	/// format is: 8-byte "VCO" header, then per triangle 6 bytes of XY coordinates followed by
-	/// 12 bytes of RGBA colors. The files are copied from Blender's datafiles/icons directory.
-	std::vector<BlenderToolIconTriangle> LoadBlenderToolIcon(const std::filesystem::path& Path)
-	{
-		std::ifstream Stream(Path, std::ios::binary);
-		if (!Stream)
-		{
-			return {};
-		}
-
-		std::vector<uint8_t> Bytes((std::istreambuf_iterator<char>(Stream)), std::istreambuf_iterator<char>());
-		if (Bytes.size() < 8u || std::memcmp(Bytes.data(), "VCO\0", 4u) != 0)
-		{
-			return {};
-		}
-
-		const size_t TriangleCount = (Bytes.size() - 8u) / 18u;
-		const size_t ColorOffset = 8u + TriangleCount * 6u;
-		std::vector<BlenderToolIconTriangle> Triangles;
-		Triangles.reserve(TriangleCount);
-		for (size_t Index = 0u; Index < TriangleCount; ++Index)
-		{
-			const uint8_t* Coordinates = Bytes.data() + 8u + Index * 6u;
-			const uint8_t* Color = Bytes.data() + ColorOffset + Index * 12u;
-			BlenderToolIconTriangle Triangle;
-			for (int32_t Vertex = 0; Vertex < 3; ++Vertex)
-			{
-				Triangle.Points[Vertex] = ImVec2(
-					static_cast<float>(Coordinates[Vertex * 2]),
-					255.0f - static_cast<float>(Coordinates[Vertex * 2 + 1]));
-			}
-			/// The tool icons use one flat color per triangle.
-			Triangle.Color = IM_COL32(Color[0], Color[1], Color[2], Color[3]);
-			Triangles.push_back(Triangle);
-		}
-		return Triangles;
 	}
 
 	struct ViewportToolLayout
@@ -351,12 +307,12 @@ void SceneViewPanel::DrawViewportTools(const ImVec2& ViewportMin)
 	static_assert(sizeof(Tools) / sizeof(Tools[0]) == ViewportToolCount);
 
 	/// These are Blender's own geometry icons, copied from release/datafiles/icons.
-	static const std::array<std::vector<BlenderToolIconTriangle>, ViewportToolCount> ToolIcons =
+	static const std::array<std::vector<BlenderIconDat::Triangle>, ViewportToolCount> ToolIcons =
 	{
-		LoadBlenderToolIcon(Paths::AssetPath() / "Icons" / "ViewportTools" / Tools[0].File),
-		LoadBlenderToolIcon(Paths::AssetPath() / "Icons" / "ViewportTools" / Tools[1].File),
-		LoadBlenderToolIcon(Paths::AssetPath() / "Icons" / "ViewportTools" / Tools[2].File),
-		LoadBlenderToolIcon(Paths::AssetPath() / "Icons" / "ViewportTools" / Tools[3].File),
+		BlenderIconDat::Load(Paths::AssetPath() / "Icons" / "ViewportTools" / Tools[0].File),
+		BlenderIconDat::Load(Paths::AssetPath() / "Icons" / "ViewportTools" / Tools[1].File),
+		BlenderIconDat::Load(Paths::AssetPath() / "Icons" / "ViewportTools" / Tools[2].File),
+		BlenderIconDat::Load(Paths::AssetPath() / "Icons" / "ViewportTools" / Tools[3].File),
 	};
 
 	IImGuiDrawList& DrawList = ImGuiDrawList::Get();
@@ -410,7 +366,7 @@ void SceneViewPanel::DrawViewportTools(const ImVec2& ViewportMin)
 		}
 		else
 		{
-			for (const BlenderToolIconTriangle& Triangle : ToolIcons[Index])
+			for (const BlenderIconDat::Triangle& Triangle : ToolIcons[Index])
 			{
 				const ImVec2 Points[3] =
 				{

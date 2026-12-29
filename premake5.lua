@@ -189,6 +189,7 @@ workspace "Rockcat"
 				"./Submodules/assimp/build/include",
 				"./Submodules/assimp/include",
 				"./Submodules/magic_enum/include",
+				"./Submodules/nanosvg/src",
 			}
 			links {
 				"Runtime",

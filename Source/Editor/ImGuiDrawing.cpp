@@ -37,9 +37,10 @@ void ImGuiDrawList::DrawImage(
 	const ImVec2& Min,
 	const ImVec2& Max,
 	const ImVec2& UvMin,
-	const ImVec2& UvMax)
+	const ImVec2& UvMax,
+	ImU32 Tint)
 {
-	GetDrawList().AddImage(Texture, Min, Max, UvMin, UvMax);
+	GetDrawList().AddImage(Texture, Min, Max, UvMin, UvMax, Tint);
 }
 
 void ImGuiDrawList::DrawText(const ImVec2& Position, ImU32 Color, const char* Text)
@@ -62,6 +63,11 @@ void ImGuiDrawList::DrawText(
 void ImGuiDrawList::FillTriangle(const ImVec2& Point0, const ImVec2& Point1, const ImVec2& Point2, ImU32 Color)
 {
 	GetDrawList().AddTriangleFilled(Point0, Point1, Point2, Color);
+}
+
+void ImGuiDrawList::FillConcavePolygon(const ImVec2* Points, int32_t PointCount, ImU32 Color)
+{
+	GetDrawList().AddConcavePolyFilled(Points, PointCount, Color);
 }
 
 void ImGuiDrawList::FillCircle(const ImVec2& Center, float Radius, ImU32 Color, int32_t Segments)

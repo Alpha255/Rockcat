@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="128mm"
+   height="128mm"
+   viewBox="0 0 128 128"
+   version="1.1"
+   id="svg1"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs1" />
+  <g
+     id="layer1"
+     style="display:none">
+    <circle
+       style="fill:#000000;fill-opacity:0;stroke:#bfbfbf;stroke-width:13;stroke-dasharray:none;stroke-opacity:1"
+       id="path1"
+       cx="64.063461"
+       cy="56.223957"
+       r="34.052856" />
+    <circle
+       style="fill:#000000;fill-opacity:0;stroke:#ffffff;stroke-width:11;stroke-dasharray:none;stroke-opacity:1"
+       id="path1-6"
+       cx="32.065895"
+       cy="81.62838"
+       r="26.25577" />
+    <circle
+       style="fill:#000000;fill-opacity:0;stroke:#ffffff;stroke-width:11;stroke-dasharray:none;stroke-opacity:1"
+       id="path1-1"
+       cx="96.408646"
+       cy="80.806633"
+       r="25.721724" />
+    <path
+       style="fill:#b7b7b7;fill-opacity:1;stroke:#bfbfbf;stroke-width:13;stroke-dasharray:none;stroke-opacity:1"
+       d="m 30.955337,47.954021 c -1.407452,6.130163 -1.483281,15.027926 1.783392,21.300213"
+       id="path2" />
+    <path
+       style="fill:#b7b7b7;fill-opacity:1;stroke:#bfbfbf;stroke-width:13;stroke-dasharray:none;stroke-opacity:1"
+       d="m 64.794299,90.281651 c 7.138312,-0.540677 9.0018,-1.282737 14.278555,-3.534474"
+       id="path3" />
+  </g>
+  <g
+     id="layer3">
+    <circle
+       style="fill:#000000;fill-opacity:0;stroke:#bfbfbf;stroke-width:15;stroke-dasharray:none;stroke-opacity:1"
+       id="path1-9"
+       cx="43.573715"
+       cy="59.519588"
+       r="34.990692" />
+    <circle
+       style="fill:#000000;fill-opacity:0;stroke:#ffffff;stroke-width:15;stroke-dasharray:none;stroke-opacity:1"
+       id="path1-9-1"
+       cx="83.785988"
+       cy="66.521484"
+       r="34.840641" />
+    <path
+       style="fill:#b7b7b7;fill-opacity:1;stroke:#bfbfbf;stroke-width:15;stroke-dasharray:none;stroke-opacity:1"
+       d="M 36.794439,93.884836 C 51.674264,96.430965 62.607393,90.703079 69.868522,82.645207"
+       id="path3-1" />
+  </g>
+</svg>

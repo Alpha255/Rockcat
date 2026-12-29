@@ -29,7 +29,8 @@ public:
 		const ImVec2& Min,
 		const ImVec2& Max,
 		const ImVec2& UvMin = ImVec2(0.0f, 0.0f),
-		const ImVec2& UvMax = ImVec2(1.0f, 1.0f)) = 0;
+		const ImVec2& UvMax = ImVec2(1.0f, 1.0f),
+		ImU32 Tint = IM_COL32_WHITE) = 0;
 	virtual void DrawText(const ImVec2& Position, ImU32 Color, const char* Text) = 0;
 	virtual void DrawText(
 		ImFont* Font,
@@ -40,6 +41,7 @@ public:
 		float WrapWidth = 0.0f,
 		const ImVec4* ClipRect = nullptr) = 0;
 	virtual void FillTriangle(const ImVec2& Point0, const ImVec2& Point1, const ImVec2& Point2, ImU32 Color) = 0;
+	virtual void FillConcavePolygon(const ImVec2* Points, int32_t PointCount, ImU32 Color) = 0;
 	virtual void FillCircle(const ImVec2& Center, float Radius, ImU32 Color, int32_t Segments = 0) = 0;
 	virtual void StrokeCircle(
 		const ImVec2& Center,
@@ -76,7 +78,8 @@ public:
 		const ImVec2& Min,
 		const ImVec2& Max,
 		const ImVec2& UvMin = ImVec2(0.0f, 0.0f),
-		const ImVec2& UvMax = ImVec2(1.0f, 1.0f)) override;
+		const ImVec2& UvMax = ImVec2(1.0f, 1.0f),
+		ImU32 Tint = IM_COL32_WHITE) override;
 	void DrawText(const ImVec2& Position, ImU32 Color, const char* Text) override;
 	void DrawText(
 		ImFont* Font,
@@ -87,6 +90,7 @@ public:
 		float WrapWidth = 0.0f,
 		const ImVec4* ClipRect = nullptr) override;
 	void FillTriangle(const ImVec2& Point0, const ImVec2& Point1, const ImVec2& Point2, ImU32 Color) override;
+	void FillConcavePolygon(const ImVec2* Points, int32_t PointCount, ImU32 Color) override;
 	void FillCircle(const ImVec2& Center, float Radius, ImU32 Color, int32_t Segments = 0) override;
 	void StrokeCircle(
 		const ImVec2& Center,

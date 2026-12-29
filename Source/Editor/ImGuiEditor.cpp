@@ -3,21 +3,170 @@
 #include "Editor/Panels/SceneViewPanel.h"
 #include "Editor/Panels/AssetBrowserPanel.h"
 #include "Editor/Panels/SceneOutlinerPanel.h"
+#include "Editor/Icons/BlenderIconDat.h"
 #include "Editor/Icons/Icons.h"
 #include "Editor/ImGuiDrawing.h"
+#include "Editor/ImGuiExtensions.h"
 #include "Editor/BlfPrototypeText.h"
 #include "Editor/ImGuiUIStyle.h"
 #include "Core/SpdLogging.h"
 #include "Paths.h"
 
 #include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstring>
 #include <fstream>
+#include <filesystem>
+#include <iterator>
+#include <mutex>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
+
+#define NANOSVG_IMPLEMENTATION
+#include <nanosvg.h>
+#define NANOSVGRAST_IMPLEMENTATION
+#include <nanosvgrast.h>
 
 namespace
 {
+	constexpr int32_t BlenderSvgIconColumns = 16;
+	constexpr int32_t BlenderSvgIconCellSize = 64;
+	constexpr int32_t DatIconColumns = 16;
+	constexpr int32_t DatIconCellSize = 64;
+
+	void RasterizeDatIcon(
+		const std::vector<BlenderIconDat::Triangle>& Triangles,
+		int32_t CellSize,
+		std::vector<uint8_t>& CellPixels)
+	{
+		constexpr int32_t Supersample = 4;
+		constexpr float Padding = 2.0f;
+		constexpr float SourceSize = 256.0f;
+		const int32_t RasterSize = CellSize * Supersample;
+		const float Scale =
+			(static_cast<float>(CellSize) - Padding * 2.0f) / SourceSize * static_cast<float>(Supersample);
+		const float Offset = Padding * static_cast<float>(Supersample);
+		std::vector<float> Samples(
+			static_cast<size_t>(RasterSize) * static_cast<size_t>(RasterSize) * 4u,
+			0.0f);
+
+		for (const BlenderIconDat::Triangle& Triangle : Triangles)
+		{
+			const ImVec2 P0(
+				Offset + Triangle.Points[0].x * Scale,
+				Offset + Triangle.Points[0].y * Scale);
+			const ImVec2 P1(
+				Offset + Triangle.Points[1].x * Scale,
+				Offset + Triangle.Points[1].y * Scale);
+			const ImVec2 P2(
+				Offset + Triangle.Points[2].x * Scale,
+				Offset + Triangle.Points[2].y * Scale);
+
+			const float Denom = (P1.y - P2.y) * (P0.x - P2.x) + (P2.x - P1.x) * (P0.y - P2.y);
+			if (std::abs(Denom) < 1e-6f)
+			{
+				continue;
+			}
+			const float InvDenom = 1.0f / Denom;
+
+			const float MinPointX = std::min(P0.x, std::min(P1.x, P2.x));
+			const float MaxPointX = std::max(P0.x, std::max(P1.x, P2.x));
+			const float MinPointY = std::min(P0.y, std::min(P1.y, P2.y));
+			const float MaxPointY = std::max(P0.y, std::max(P1.y, P2.y));
+			const int32_t MinX = std::max(0, static_cast<int32_t>(std::floor(MinPointX)));
+			const int32_t MaxX = std::min(RasterSize - 1, static_cast<int32_t>(std::ceil(MaxPointX)));
+			const int32_t MinY = std::max(0, static_cast<int32_t>(std::floor(MinPointY)));
+			const int32_t MaxY = std::min(RasterSize - 1, static_cast<int32_t>(std::ceil(MaxPointY)));
+
+			const ImU32 Color = Triangle.Color;
+			const uint8_t Red = static_cast<uint8_t>((Color >> IM_COL32_R_SHIFT) & 0xFFu);
+			const uint8_t Green = static_cast<uint8_t>((Color >> IM_COL32_G_SHIFT) & 0xFFu);
+			const uint8_t Blue = static_cast<uint8_t>((Color >> IM_COL32_B_SHIFT) & 0xFFu);
+			const uint8_t AlphaByte = static_cast<uint8_t>((Color >> IM_COL32_A_SHIFT) & 0xFFu);
+			const float Alpha = static_cast<float>(AlphaByte) / 255.0f;
+			if (Alpha <= 0.0f)
+			{
+				continue;
+			}
+			const float SourceR = static_cast<float>(Red) / 255.0f * Alpha;
+			const float SourceG = static_cast<float>(Green) / 255.0f * Alpha;
+			const float SourceB = static_cast<float>(Blue) / 255.0f * Alpha;
+			const float InverseAlpha = 1.0f - Alpha;
+
+			for (int32_t Y = MinY; Y <= MaxY; ++Y)
+			{
+				const float PixelY = static_cast<float>(Y) + 0.5f;
+				for (int32_t X = MinX; X <= MaxX; ++X)
+				{
+					const float PixelX = static_cast<float>(X) + 0.5f;
+					const float Weight0 =
+						((P1.y - P2.y) * (PixelX - P2.x) + (P2.x - P1.x) * (PixelY - P2.y)) * InvDenom;
+					const float Weight1 =
+						((P2.y - P0.y) * (PixelX - P2.x) + (P0.x - P2.x) * (PixelY - P2.y)) * InvDenom;
+					const float Weight2 = 1.0f - Weight0 - Weight1;
+					if (Weight0 < -1e-5f || Weight1 < -1e-5f || Weight2 < -1e-5f)
+					{
+						continue;
+					}
+
+					float* Pixel = Samples.data() +
+						(static_cast<size_t>(Y) * static_cast<size_t>(RasterSize) + static_cast<size_t>(X)) * 4u;
+					Pixel[0] = SourceR + Pixel[0] * InverseAlpha;
+					Pixel[1] = SourceG + Pixel[1] * InverseAlpha;
+					Pixel[2] = SourceB + Pixel[2] * InverseAlpha;
+					Pixel[3] = Alpha + Pixel[3] * InverseAlpha;
+				}
+			}
+		}
+
+		CellPixels.assign(
+			static_cast<size_t>(CellSize) * static_cast<size_t>(CellSize) * 4u,
+			0u);
+		const float InvSampleCount = 1.0f / static_cast<float>(Supersample * Supersample);
+		for (int32_t Y = 0; Y < CellSize; ++Y)
+		{
+			for (int32_t X = 0; X < CellSize; ++X)
+			{
+				float SumR = 0.0f;
+				float SumG = 0.0f;
+				float SumB = 0.0f;
+				float SumA = 0.0f;
+				for (int32_t SampleY = 0; SampleY < Supersample; ++SampleY)
+				{
+					for (int32_t SampleX = 0; SampleX < Supersample; ++SampleX)
+					{
+						const size_t SampleIndex =
+							(static_cast<size_t>(Y * Supersample + SampleY) * static_cast<size_t>(RasterSize) +
+							static_cast<size_t>(X * Supersample + SampleX)) * 4u;
+						SumR += Samples[SampleIndex + 0u];
+						SumG += Samples[SampleIndex + 1u];
+						SumB += Samples[SampleIndex + 2u];
+						SumA += Samples[SampleIndex + 3u];
+					}
+				}
+
+				const float AverageA = SumA * InvSampleCount;
+				uint8_t* Destination = CellPixels.data() +
+					(static_cast<size_t>(Y) * static_cast<size_t>(CellSize) + static_cast<size_t>(X)) * 4u;
+				if (AverageA > 1e-6f)
+				{
+					const float InvAverageA = 1.0f / AverageA;
+					Destination[0] = static_cast<uint8_t>(std::lround(
+						std::clamp(SumR * InvSampleCount * InvAverageA, 0.0f, 1.0f) * 255.0f));
+					Destination[1] = static_cast<uint8_t>(std::lround(
+						std::clamp(SumG * InvSampleCount * InvAverageA, 0.0f, 1.0f) * 255.0f));
+					Destination[2] = static_cast<uint8_t>(std::lround(
+						std::clamp(SumB * InvSampleCount * InvAverageA, 0.0f, 1.0f) * 255.0f));
+				}
+				Destination[3] = static_cast<uint8_t>(std::lround(
+					std::clamp(AverageA, 0.0f, 1.0f) * 255.0f));
+			}
+		}
+	}
+
 	Math::Color ToColor(const ImVec4& Value)
 	{
 		return Math::Color(Value.x, Value.y, Value.z, Value.w);
@@ -203,6 +352,22 @@ ImGuiEditor::ImGuiEditor(
 	Panels.emplace_back(SceneOutliner);
 }
 
+ImGuiEditor::~ImGuiEditor()
+{
+    for (SvgIconAtlasState* Atlas : { &SvgIcons, &SvgUnrealIcons, &DatIcons })
+    {
+        if (Atlas->Texture)
+        {
+            if (ImGui::GetCurrentContext())
+            {
+                ImGui::UnregisterUserTexture(Atlas->Texture);
+            }
+            delete Atlas->Texture;
+            Atlas->Texture = nullptr;
+        }
+    }
+}
+
 const ImGuiEditorStyle& ImGuiEditor::GetEditorStyle() const
 {
 	static const ImGuiEditorStyle DefaultStyle;
@@ -309,7 +474,18 @@ void ImGuiEditor::Draw()
 
     DrawIconWindow();
     DrawUnrealIconWindow();
+    DrawSvgIconWindow(
+        SvgIcons,
+        "Icon-svg",
+        "##SvgIconGrid",
+        "Icons/icons_svg",
+        "Blender SVGs",
+        BlenderSvgIconColumns,
+        BlenderSvgIconCellSize);
+    DrawSvgIconWindow(SvgUnrealIcons, "Icon-svg-unreal", "##SvgUnrealIconGrid", "Icons/icons_svg_unreal", "Unreal SVGs", 32, 32);
+    DrawDatIconWindow();
     DrawFontTestWindow();
+    DrawCheckBox2TestPopup();
 }
 
 void ImGuiEditor::DrawIconWindow()
@@ -418,6 +594,533 @@ void ImGuiEditor::DrawUnrealIconWindow()
         }
     }
     ImGui::End();
+}
+
+void ImGuiEditor::EnsureSvgIconAtlas(
+    SvgIconAtlasState& Atlas,
+    const char* Directory,
+    const char* Label,
+    int32_t Columns,
+    int32_t CellSize)
+{
+    if (Atlas.Texture || Atlas.Attempted)
+    {
+        return;
+    }
+    Atlas.Attempted = true;
+
+    const std::filesystem::path DirectoryPath = Paths::AssetPath() / Directory;
+    std::error_code Error;
+    std::vector<std::pair<std::string, std::filesystem::path>> Files;
+    for (const auto& Entry : std::filesystem::recursive_directory_iterator(
+             DirectoryPath, std::filesystem::directory_options::skip_permission_denied, Error))
+    {
+        std::error_code EntryError;
+        if (!Entry.is_regular_file(EntryError) || Entry.path().extension() != ".svg")
+        {
+            continue;
+        }
+
+        std::error_code RelativeError;
+        std::filesystem::path Relative = std::filesystem::relative(Entry.path(), DirectoryPath, RelativeError);
+        if (Relative.empty())
+        {
+            Relative = Entry.path().filename();
+        }
+        std::string Name = Relative.generic_string();
+        if (Name.size() >= 4u)
+        {
+            Name.resize(Name.size() - 4u);
+        }
+        Files.emplace_back(std::move(Name), Entry.path());
+    }
+    std::sort(Files.begin(), Files.end(), [](const auto& Left, const auto& Right)
+    {
+        return Left.first < Right.first;
+    });
+    if (Files.empty())
+    {
+        LOG_WARNING(LogDefault, "{}: no .svg files found in \"{}\".", Label, DirectoryPath.generic_string());
+        return;
+    }
+
+    const int32_t AtlasRows = static_cast<int32_t>((Files.size() + static_cast<size_t>(Columns) - 1u) / static_cast<size_t>(Columns));
+    ImTextureData* Texture = IM_NEW(ImTextureData)();
+    Texture->UseColors = false;
+    Texture->Create(ImTextureFormat_RGBA32, Columns * CellSize, AtlasRows * CellSize);
+
+    Atlas.Names.reserve(Files.size());
+    for (const auto& File : Files)
+    {
+        Atlas.Names.push_back(File.first);
+    }
+
+    std::atomic<size_t> NextIndex{ 0u };
+    std::atomic<int32_t> FailedCount{ 0 };
+    std::mutex FailedMutex;
+    std::vector<std::string> FailedNames;
+    auto BuildIcons = [&]()
+    {
+        NSVGrasterizer* Rasterizer = nsvgCreateRasterizer();
+        if (!Rasterizer)
+        {
+            return;
+        }
+
+        std::vector<unsigned char> CellPixels(static_cast<size_t>(CellSize) * CellSize * 4u);
+        for (;;)
+        {
+            const size_t Index = NextIndex.fetch_add(1u);
+            if (Index >= Files.size())
+            {
+                break;
+            }
+
+            const std::filesystem::path& File = Files[Index].second;
+            std::ifstream Input(File, std::ios::binary);
+            std::string Svg((std::istreambuf_iterator<char>(Input)), std::istreambuf_iterator<char>());
+            NSVGimage* Image = Svg.empty() ? nullptr : nsvgParse(Svg.data(), "px", 96.0f);
+            if (!Image || Image->width <= 0.0f || Image->height <= 0.0f)
+            {
+                if (Image)
+                {
+                    nsvgDelete(Image);
+                }
+                ++FailedCount;
+                {
+                    std::lock_guard Locker(FailedMutex);
+                    FailedNames.push_back(Atlas.Names[Index]);
+                }
+                continue;
+            }
+
+            const float Padding = 2.0f;
+            const float FitSize = static_cast<float>(CellSize) - Padding * 2.0f;
+            const float Scale = std::min(FitSize / Image->width, FitSize / Image->height);
+            const float Tx = (static_cast<float>(CellSize) - Image->width * Scale) * 0.5f;
+            const float Ty = (static_cast<float>(CellSize) - Image->height * Scale) * 0.5f;
+            nsvgRasterize(
+                Rasterizer, Image, Tx, Ty, Scale,
+                CellPixels.data(), CellSize, CellSize, CellSize * 4);
+            nsvgDelete(Image);
+
+            /// The atlas is a white coverage mask tinted by the color widget in ImGui.
+            const int32_t CellColumn = static_cast<int32_t>(Index % static_cast<size_t>(Columns));
+            const int32_t CellRow = static_cast<int32_t>(Index / static_cast<size_t>(Columns));
+            unsigned char* Destination =
+                Texture->Pixels +
+                static_cast<size_t>(CellRow * CellSize) * Texture->GetPitch() +
+                static_cast<size_t>(CellColumn * CellSize) * 4u;
+            for (int32_t Y = 0; Y < CellSize; ++Y)
+            {
+                const unsigned char* SourceRow = CellPixels.data() + static_cast<size_t>(Y) * CellSize * 4u;
+                unsigned char* DestinationRow = Destination + static_cast<size_t>(Y) * Texture->GetPitch();
+                for (int32_t X = 0; X < CellSize; ++X)
+                {
+                    DestinationRow[X * 4 + 0] = 255u;
+                    DestinationRow[X * 4 + 1] = 255u;
+                    DestinationRow[X * 4 + 2] = 255u;
+                    DestinationRow[X * 4 + 3] = SourceRow[X * 4 + 3];
+                }
+            }
+        }
+        nsvgDeleteRasterizer(Rasterizer);
+    };
+
+    const unsigned int ThreadCount = std::min(8u, std::max(1u, std::thread::hardware_concurrency()));
+    std::vector<std::thread> Workers;
+    Workers.reserve(ThreadCount - 1u);
+    for (unsigned int ThreadIndex = 1u; ThreadIndex < ThreadCount; ++ThreadIndex)
+    {
+        Workers.emplace_back(BuildIcons);
+    }
+    BuildIcons();
+    for (std::thread& Worker : Workers)
+    {
+        Worker.join();
+    }
+
+    Atlas.Texture = Texture;
+    Atlas.LoadedCount = static_cast<int32_t>(Atlas.Names.size() - static_cast<size_t>(FailedCount.load()));
+    ImGui::RegisterUserTexture(Texture);
+    LOG_INFO(LogDefault, "{}: loaded {} of {} into a {}x{} atlas.",
+        Label, Atlas.Names.size() - static_cast<size_t>(FailedCount.load()), Atlas.Names.size(), Texture->Width, Texture->Height);
+    if (FailedCount.load() > 0)
+    {
+        LOG_WARNING(LogDefault, "{}: {} files could not be parsed.", Label, FailedCount.load());
+        std::sort(FailedNames.begin(), FailedNames.end());
+        for (const std::string& Name : FailedNames)
+        {
+            LOG_WARNING(LogDefault, "{}: failed to parse \"{}.svg\".", Label, Name);
+        }
+    }
+}
+
+void ImGuiEditor::EnsureDatIconAtlas(
+    SvgIconAtlasState& Atlas,
+    const char* Directory,
+    const char* Label,
+    int32_t Columns,
+    int32_t CellSize)
+{
+    if (Atlas.Texture || Atlas.Attempted)
+    {
+        return;
+    }
+    Atlas.Attempted = true;
+
+    const std::filesystem::path DirectoryPath = Paths::AssetPath() / Directory;
+    std::error_code Error;
+    std::vector<std::pair<std::string, std::filesystem::path>> Files;
+    for (const auto& Entry : std::filesystem::recursive_directory_iterator(
+             DirectoryPath, std::filesystem::directory_options::skip_permission_denied, Error))
+    {
+        std::error_code EntryError;
+        if (!Entry.is_regular_file(EntryError) || Entry.path().extension() != ".dat")
+        {
+            continue;
+        }
+
+        std::error_code RelativeError;
+        std::filesystem::path Relative = std::filesystem::relative(Entry.path(), DirectoryPath, RelativeError);
+        if (Relative.empty())
+        {
+            Relative = Entry.path().filename();
+        }
+        std::string Name = Relative.generic_string();
+        if (Name.size() >= 4u)
+        {
+            Name.resize(Name.size() - 4u);
+        }
+        Files.emplace_back(std::move(Name), Entry.path());
+    }
+    std::sort(Files.begin(), Files.end(), [](const auto& Left, const auto& Right)
+    {
+        return Left.first < Right.first;
+    });
+    if (Files.empty())
+    {
+        LOG_WARNING(LogDefault, "{}: no .dat files found in \"{}\".", Label, DirectoryPath.generic_string());
+        return;
+    }
+
+    const int32_t AtlasRows = static_cast<int32_t>(
+        (Files.size() + static_cast<size_t>(Columns) - 1u) / static_cast<size_t>(Columns));
+    ImTextureData* Texture = IM_NEW(ImTextureData)();
+    Texture->UseColors = true;
+    Texture->Create(ImTextureFormat_RGBA32, Columns * CellSize, AtlasRows * CellSize);
+    std::memset(
+        Texture->Pixels,
+        0,
+        static_cast<size_t>(Texture->GetPitch()) * static_cast<size_t>(Texture->Height));
+
+    Atlas.Names.reserve(Files.size());
+    for (const auto& File : Files)
+    {
+        Atlas.Names.push_back(File.first);
+    }
+
+    std::atomic<size_t> NextIndex{ 0u };
+    std::atomic<int32_t> FailedCount{ 0 };
+    std::mutex FailedMutex;
+    std::vector<std::string> FailedNames;
+    auto BuildIcons = [&]()
+    {
+        std::vector<uint8_t> CellPixels(
+            static_cast<size_t>(CellSize) * static_cast<size_t>(CellSize) * 4u);
+        for (;;)
+        {
+            const size_t Index = NextIndex.fetch_add(1u);
+            if (Index >= Files.size())
+            {
+                break;
+            }
+
+            const std::vector<BlenderIconDat::Triangle> Triangles =
+                BlenderIconDat::Load(Files[Index].second);
+            if (Triangles.empty())
+            {
+                ++FailedCount;
+                {
+                    std::lock_guard Locker(FailedMutex);
+                    FailedNames.push_back(Atlas.Names[Index]);
+                }
+                continue;
+            }
+
+            RasterizeDatIcon(Triangles, CellSize, CellPixels);
+
+            const int32_t CellColumn = static_cast<int32_t>(Index % static_cast<size_t>(Columns));
+            const int32_t CellRow = static_cast<int32_t>(Index / static_cast<size_t>(Columns));
+            unsigned char* Destination =
+                Texture->Pixels +
+                static_cast<size_t>(CellRow * CellSize) * Texture->GetPitch() +
+                static_cast<size_t>(CellColumn * CellSize) * 4u;
+            for (int32_t Y = 0; Y < CellSize; ++Y)
+            {
+                std::memcpy(
+                    Destination + static_cast<size_t>(Y) * Texture->GetPitch(),
+                    CellPixels.data() + static_cast<size_t>(Y) * CellSize * 4u,
+                    static_cast<size_t>(CellSize) * 4u);
+            }
+        }
+    };
+
+    const unsigned int ThreadCount = std::min(8u, std::max(1u, std::thread::hardware_concurrency()));
+    std::vector<std::thread> Workers;
+    Workers.reserve(ThreadCount - 1u);
+    for (unsigned int ThreadIndex = 1u; ThreadIndex < ThreadCount; ++ThreadIndex)
+    {
+        Workers.emplace_back(BuildIcons);
+    }
+    BuildIcons();
+    for (std::thread& Worker : Workers)
+    {
+        Worker.join();
+    }
+
+    Atlas.Texture = Texture;
+    Atlas.LoadedCount = static_cast<int32_t>(
+        Atlas.Names.size() - static_cast<size_t>(FailedCount.load()));
+    ImGui::RegisterUserTexture(Texture);
+    LOG_INFO(LogDefault, "{}: loaded {} of {} into a {}x{} atlas.",
+        Label, Atlas.Names.size() - static_cast<size_t>(FailedCount.load()), Atlas.Names.size(),
+        Texture->Width, Texture->Height);
+    if (FailedCount.load() > 0)
+    {
+        LOG_WARNING(LogDefault, "{}: {} files could not be parsed.", Label, FailedCount.load());
+        std::sort(FailedNames.begin(), FailedNames.end());
+        for (const std::string& Name : FailedNames)
+        {
+            LOG_WARNING(LogDefault, "{}: failed to parse \"{}.dat\".", Label, Name);
+        }
+    }
+}
+
+void ImGuiEditor::DrawDatIconWindow()
+{
+    if (!DatIcons.Open)
+    {
+        return;
+    }
+    EnsureDatIconAtlas(
+        DatIcons,
+        "Icons/icons_dat",
+        "Blender DAT icons",
+        DatIconColumns,
+        DatIconCellSize);
+
+    const ImGuiUIStyle& Ui = ImGuiUIStyle::Get();
+    const float UiScale = ImGui::GetFontSize() / Ui.UiScaleReferenceFontSize;
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(
+        ImVec2(Ui.IconWindow.DefaultWidth * UiScale, Ui.IconWindow.DefaultHeight * UiScale),
+        ImGuiCond_FirstUseEver);
+
+    if (ImGui::Begin("Icon-dat", &DatIcons.Open))
+    {
+        DrawIconAtlasGrid(
+            DatIcons,
+            "##DatIconGrid",
+            "Icons/icons_dat",
+            DatIconColumns,
+            DatIconCellSize,
+            ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
+    }
+    ImGui::End();
+}
+
+void ImGuiEditor::DrawSvgIconWindow(
+    SvgIconAtlasState& Atlas,
+    const char* WindowTitle,
+    const char* ChildId,
+    const char* Directory,
+    const char* Label,
+    int32_t Columns,
+    int32_t CellSize)
+{
+    if (!Atlas.Open)
+    {
+        return;
+    }
+    EnsureSvgIconAtlas(Atlas, Directory, Label, Columns, CellSize);
+
+    const ImGuiUIStyle& Ui = ImGuiUIStyle::Get();
+    const float UiScale = ImGui::GetFontSize() / Ui.UiScaleReferenceFontSize;
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(
+        ImVec2(Ui.IconWindow.DefaultWidth * UiScale, Ui.IconWindow.DefaultHeight * UiScale),
+        ImGuiCond_FirstUseEver);
+
+    if (ImGui::Begin(WindowTitle, &Atlas.Open))
+    {
+        ImGui::ColorEdit3("Icon Color", Atlas.Color);
+        DrawIconAtlasGrid(
+            Atlas,
+            ChildId,
+            Directory,
+            Columns,
+            CellSize,
+            ImVec4(Atlas.Color[0], Atlas.Color[1], Atlas.Color[2], 1.0f));
+    }
+    ImGui::End();
+}
+
+void ImGuiEditor::DrawIconAtlasGrid(
+    SvgIconAtlasState& Atlas,
+    const char* ChildId,
+    const char* Directory,
+    int32_t Columns,
+    int32_t CellSize,
+    const ImVec4& TintColor)
+{
+    if (Atlas.LoadedCount == static_cast<int32_t>(Atlas.Names.size()))
+    {
+        ImGui::TextDisabled("%d icons", static_cast<int>(Atlas.Names.size()));
+    }
+    else
+    {
+        ImGui::TextDisabled("%d / %d icons rendered", Atlas.LoadedCount, static_cast<int>(Atlas.Names.size()));
+    }
+    ImGui::Separator();
+
+    if (Atlas.Names.empty() || !Atlas.Texture)
+    {
+        ImGui::TextDisabled("Unable to load icons from Assets/%s.", Directory);
+        return;
+    }
+
+    const ImGuiUIStyle& Ui = ImGuiUIStyle::Get();
+    const float UiScale = ImGui::GetFontSize() / Ui.UiScaleReferenceFontSize;
+    const float ButtonSize = Ui.IconWindow.ButtonSize * UiScale;
+    const float ButtonSpacing = Ui.IconWindow.ButtonSpacing * UiScale;
+    const float AvailableWidth = ImGui::GetContentRegionAvail().x;
+    const int32_t ColumnCount = std::max(
+        1,
+        static_cast<int32_t>((AvailableWidth + ButtonSpacing) / (ButtonSize + ButtonSpacing)));
+    const float AtlasWidth = static_cast<float>(Atlas.Texture->Width);
+    const float AtlasHeight = static_cast<float>(Atlas.Texture->Height);
+
+    if (ImGui::BeginChild(ChildId, ImVec2(0.0f, 0.0f), ImGuiChildFlags_Borders))
+    {
+        for (size_t Index = 0u; Index < Atlas.Names.size(); ++Index)
+        {
+            if (Index % static_cast<size_t>(ColumnCount) != 0u)
+            {
+                ImGui::SameLine(0.0f, ButtonSpacing);
+            }
+            ImGui::PushID(static_cast<int32_t>(Index));
+            const float U0 = static_cast<float>(Index % static_cast<size_t>(Columns)) *
+                static_cast<float>(CellSize) / AtlasWidth;
+            const float V0 = static_cast<float>(Index / static_cast<size_t>(Columns)) *
+                static_cast<float>(CellSize) / AtlasHeight;
+            ImGui::ImageWithBg(
+                Atlas.Texture->GetTexRef(),
+                ImVec2(ButtonSize, ButtonSize),
+                ImVec2(U0, V0),
+                ImVec2(
+                    U0 + static_cast<float>(CellSize) / AtlasWidth,
+                    V0 + static_cast<float>(CellSize) / AtlasHeight),
+                ImVec4(0.0f, 0.0f, 0.0f, 0.0f),
+                TintColor);
+            if (ImGui::IsItemHovered())
+            {
+                ImGui::SetTooltip("%s", Atlas.Names[Index].c_str());
+            }
+            ImGui::PopID();
+        }
+    }
+    ImGui::EndChild();
+}
+
+bool ImGuiEditor::GetBlenderSvgIconUv(const char* Name, ImVec2& UvMin, ImVec2& UvMax) const
+{
+    if (!SvgIcons.Texture)
+    {
+        return false;
+    }
+
+    const auto Iterator = std::find(SvgIcons.Names.begin(), SvgIcons.Names.end(), Name);
+    if (Iterator == SvgIcons.Names.end())
+    {
+        return false;
+    }
+
+    /// The Blender checkbox SVGs share a 1200x1200 viewBox and place their artwork at
+    /// 100..1100. Crop both that artwork margin and the atlas cell padding so the icon maps
+    /// exactly onto the checkbox bounds instead of inheriting transparent margins.
+    constexpr float SourceSize = 1200.0f;
+    constexpr float ArtworkInset = 100.0f;
+    constexpr float CellPadding = 2.0f;
+    const float Scale = (static_cast<float>(BlenderSvgIconCellSize) - CellPadding * 2.0f) / SourceSize;
+    const size_t Index = static_cast<size_t>(std::distance(SvgIcons.Names.cbegin(), Iterator));
+    const int32_t Column = static_cast<int32_t>(Index % static_cast<size_t>(BlenderSvgIconColumns));
+    const int32_t Row = static_cast<int32_t>(Index / static_cast<size_t>(BlenderSvgIconColumns));
+    const float CellLeft = static_cast<float>(Column * BlenderSvgIconCellSize);
+    const float CellTop = static_cast<float>(Row * BlenderSvgIconCellSize);
+    const float ContentOffset = CellPadding + ArtworkInset * Scale;
+    const float ContentSize = (SourceSize - ArtworkInset * 2.0f) * Scale;
+    const float AtlasWidth = static_cast<float>(SvgIcons.Texture->Width);
+    const float AtlasHeight = static_cast<float>(SvgIcons.Texture->Height);
+    UvMin = ImVec2(
+        (CellLeft + ContentOffset) / AtlasWidth,
+        (CellTop + ContentOffset) / AtlasHeight);
+    UvMax = ImVec2(
+        (CellLeft + ContentOffset + ContentSize) / AtlasWidth,
+        (CellTop + ContentOffset + ContentSize) / AtlasHeight);
+    return true;
+}
+
+void ImGuiEditor::DrawCheckBox2TestPopup()
+{
+    constexpr const char* PopupName = "Test";
+    if (RequestTestPopup)
+    {
+        RequestTestPopup = false;
+        ImGui::OpenPopup(PopupName);
+    }
+    if (!ImGui::IsPopupOpen(PopupName))
+    {
+        return;
+    }
+
+    const ImGuiUIStyle& Ui = ImGuiUIStyle::Get();
+    const float UiScale = ImGui::GetFontSize() / Ui.UiScaleReferenceFontSize;
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    if (ImGui::BeginPopupModal(PopupName, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        ImGui::BlenderCheckBox2("BlenderCheckBox2", TestCheckBox2Value);
+        ImGui::Spacing();
+
+        EnsureSvgIconAtlas(
+            SvgIcons,
+            "Icons/icons_svg",
+            "Blender SVGs",
+            BlenderSvgIconColumns,
+            BlenderSvgIconCellSize);
+
+        ImGui::BlenderCheckBoxIcons Icons;
+        const bool HasCheckedIcon = GetBlenderSvgIconUv("checkbox_hlt", Icons.CheckedUvMin, Icons.CheckedUvMax);
+        const bool HasUncheckedIcon = GetBlenderSvgIconUv("checkbox_dehlt", Icons.UncheckedUvMin, Icons.UncheckedUvMax);
+        if (HasCheckedIcon && HasUncheckedIcon)
+        {
+            Icons.Texture = SvgIcons.Texture->GetTexRef();
+            ImGui::BlenderCheckBox2Svg("BlenderCheckBox2Svg", TestCheckBox2SvgValue, Icons);
+        }
+        else
+        {
+            ImGui::TextDisabled("Unable to load checkbox_dehlt.svg / checkbox_hlt.svg.");
+        }
+
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+        if (ImGui::Button("Close", ImVec2(120.0f * UiScale, 0.0f)))
+        {
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
 }
 
 void ImGuiEditor::DrawFontTestWindow()
@@ -669,8 +1372,21 @@ void ImGuiEditor::DrawMenuBar()
             if (ImGui::MenuItem("Icon-Unreal", nullptr, &ShowUnrealIconWindow))
             {
             }
+            if (ImGui::MenuItem("Icon-svg", nullptr, &SvgIcons.Open))
+            {
+            }
+            if (ImGui::MenuItem("Icon-svg-unreal", nullptr, &SvgUnrealIcons.Open))
+            {
+            }
+            if (ImGui::MenuItem("Icon-dat", nullptr, &DatIcons.Open))
+            {
+            }
             if (ImGui::MenuItem("Font Test", nullptr, &ShowFontTestWindow))
             {
+            }
+            if (ImGui::MenuItem("Test"))
+            {
+                RequestTestPopup = true;
             }
 
             ImGui::Separator();

@@ -200,57 +200,6 @@ namespace
 		}
 	}
 
-	bool BlenderCheckbox(const char* Label, bool& Value)
-	{
-		const ImGuiUIStyle& UiStyle = UIStyle();
-		const ImGuiUIPalette& Palette = UiStyle.Palette;
-		const float FrameHeight = ImGui::GetFrameHeight();
-		const float BoxSize = ImGui::GetFontSize() * UiStyle.Checkbox.BoxSizeScale;
-		const float LabelSpacing = ImGui::GetStyle().ItemInnerSpacing.x;
-		const ImVec2 LabelSize = ImGui::CalcTextSize(Label);
-		const ImVec2 Start = ImGui::GetCursorScreenPos();
-		const float Width = BoxSize + LabelSpacing + LabelSize.x;
-
-		const bool Pressed = ImGui::InvisibleButton(Label, ImVec2(Width, FrameHeight));
-		if (Pressed)
-		{
-			Value = !Value;
-		}
-
-		const bool Hovered = ImGui::IsItemHovered();
-		const ImVec2 BoxMin(Start.x, Start.y + (FrameHeight - BoxSize) * 0.5f);
-		const ImVec2 BoxMax(BoxMin.x + BoxSize, BoxMin.y + BoxSize);
-		IImGuiDrawList& DrawList = ImGuiDrawList::Get();
-		const bool Held = ImGui::IsItemActive();
-		const ImU32 BoxColor = ImGui::GetColorU32(
-			Held
-				? (Value ? Palette.AccentActive : Palette.WidgetDark)
-				: (Hovered
-					? (Value ? Palette.AccentHovered : Palette.WidgetHovered)
-					: (Value ? Palette.Accent : Palette.WidgetBackground)));
-		DrawList.FillRect(BoxMin, BoxMax, BoxColor, UiStyle.Checkbox.Rounding);
-		DrawList.StrokeRect(BoxMin, BoxMax, ImGui::GetColorU32(Palette.WidgetDark), UiStyle.Checkbox.Rounding);
-
-		if (Value)
-		{
-			ImFont* Font = ImGui::GetFont();
-			const float CheckSize = BoxSize * UiStyle.Checkbox.CheckScale;
-			const ImVec2 CheckTextSize = Font->CalcTextSizeA(CheckSize, FLT_MAX, 0.0f, ICON_BLENDER_CHECKMARK);
-			DrawList.DrawText(
-				Font,
-				CheckSize,
-				ImVec2(BoxMin.x + (BoxSize - CheckTextSize.x) * 0.5f, BoxMin.y + (BoxSize - CheckTextSize.y) * 0.5f),
-				ImGui::GetColorU32(Palette.White),
-				ICON_BLENDER_CHECKMARK);
-		}
-
-		const ImVec4 UncheckedLabelColor(0.6f, 0.6f, 0.6f, 1.0f);
-		DrawList.DrawText(
-			ImVec2(Start.x + BoxSize + LabelSpacing, Start.y + (FrameHeight - LabelSize.y) * 0.5f),
-			ImGui::GetColorU32(Value ? Palette.White : UncheckedLabelColor),
-			Label);
-		return Pressed;
-	}
 
 	string GetDirectoryName(const std::filesystem::path& Directory)
 	{
@@ -787,9 +736,9 @@ void AssetBrowserPanel::DrawViewOptionsMenu()
 		};
 
 		NextRow("Columns");
-		BlenderCheckbox("Size", ShowSizeColumn);
+		ImGui::BlenderCheckbox("Size", ShowSizeColumn);
 		ImGui::SameLine();
-		BlenderCheckbox("Date", ShowDateColumn);
+		ImGui::BlenderCheckbox("Date", ShowDateColumn);
 
 		NextRow("Recursions");
 		static const char* RecursionLabels[] = { "None", "One Level", "Two Levels", "Three Levels" };
@@ -914,7 +863,7 @@ void AssetBrowserPanel::DrawViewOptionsMenu()
 			1.0f);
 
 		NextRow("", false);
-		BlenderCheckbox("Reverse Sorting", ReverseSorting);
+		ImGui::BlenderCheckbox("Reverse Sorting", ReverseSorting);
 		ImGui::EndTable();
 	}
 }

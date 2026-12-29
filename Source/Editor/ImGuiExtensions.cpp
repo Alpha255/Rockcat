@@ -2,9 +2,51 @@
 #include "Editor/ImGuiConfiguration.h"
 #include "Editor/ImGuiDrawing.h"
 #include "Editor/ImGuiUIStyle.h"
+#include "Editor/Icons/Icons.h"
 
 #include <algorithm>
 #include <cmath>
+
+namespace
+{
+	constexpr float BlenderCheckboxRoundness = 0.2f;
+
+	ImU32 GetBlenderCheckboxFillColor(const ImGuiUIPalette& Palette, bool Value, bool Hovered, bool Held)
+	{
+		return ImGui::GetColorU32(
+			Held
+				? (Value ? Palette.AccentActive : Palette.WidgetDark)
+				: (Hovered
+					? (Value ? Palette.AccentHovered : Palette.WidgetHovered)
+					: (Value ? Palette.Accent : Palette.WidgetBackground)));
+	}
+
+	/// Blender 4.2-5.0's ROUNDBOX_TRIA_CHECK shader (gpu_shader_2D_widget_base_vert.glsl)
+	/// draws the checkmark as two rotated rounded bars using an SDF. These six points are the
+	/// silhouette of the union of those bars, normalized to the checkbox height with the origin
+	/// at the checkbox center and Y pointing down.
+	static constexpr float BlenderCheckMarkVertices[6][2] =
+	{
+		{ 0.24935f, -0.27153f },
+		{ 0.34034f, -0.19520f },
+		{ -0.04681f, 0.26625f },
+		{ -0.30028f, 0.05359f },
+		{ -0.22394f, -0.03740f },
+		{ -0.06146f, 0.09892f },
+	};
+
+	void DrawBlenderCheckMark(IImGuiDrawList& DrawList, const ImVec2& Center, float BoxSize, ImU32 Color)
+	{
+		ImVec2 Points[6];
+		for (int Index = 0; Index < 6; ++Index)
+		{
+			Points[Index] = ImVec2(
+				Center.x + BlenderCheckMarkVertices[Index][0] * BoxSize,
+				Center.y + BlenderCheckMarkVertices[Index][1] * BoxSize);
+		}
+		DrawList.FillConcavePolygon(Points, 6, Color);
+	}
+}
 
 namespace ImGui
 {
@@ -166,5 +208,171 @@ namespace ImGui
 		}
 
 		return Changed;
+	}
+
+	bool BlenderCheckbox(const char* Label, bool& Value)
+	{
+		const ImGuiUIStyle& UiStyle = ImGuiUIStyle::Get();
+		const ImGuiUIPalette& Palette = UiStyle.Palette;
+		const float FrameHeight = ImGui::GetFrameHeight();
+		const float BoxSize = ImGui::GetFontSize() * UiStyle.Checkbox.BoxSizeScale;
+		const float LabelSpacing = ImGui::GetStyle().ItemInnerSpacing.x;
+		const ImVec2 LabelSize = ImGui::CalcTextSize(Label);
+		const ImVec2 Start = ImGui::GetCursorScreenPos();
+		const float Width = BoxSize + LabelSpacing + LabelSize.x;
+
+		const bool Pressed = ImGui::InvisibleButton(Label, ImVec2(Width, FrameHeight));
+		if (Pressed)
+		{
+			Value = !Value;
+		}
+
+		const bool Hovered = ImGui::IsItemHovered();
+		const ImVec2 BoxMin(Start.x, Start.y + (FrameHeight - BoxSize) * 0.5f);
+		const ImVec2 BoxMax(BoxMin.x + BoxSize, BoxMin.y + BoxSize);
+		IImGuiDrawList& DrawList = ImGuiDrawList::Get();
+		const bool Held = ImGui::IsItemActive();
+		const ImU32 BoxColor = GetBlenderCheckboxFillColor(Palette, Value, Hovered, Held);
+		DrawList.FillRect(BoxMin, BoxMax, BoxColor, UiStyle.Checkbox.Rounding);
+		DrawList.StrokeRect(BoxMin, BoxMax, ImGui::GetColorU32(Palette.WidgetDark), UiStyle.Checkbox.Rounding);
+
+		if (Value)
+		{
+			ImFont* Font = ImGui::GetFont();
+			const float CheckSize = BoxSize * UiStyle.Checkbox.CheckScale;
+			const ImVec2 CheckTextSize = Font->CalcTextSizeA(CheckSize, FLT_MAX, 0.0f, ICON_BLENDER_CHECKMARK);
+			DrawList.DrawText(
+				Font,
+				CheckSize,
+				ImVec2(BoxMin.x + (BoxSize - CheckTextSize.x) * 0.5f, BoxMin.y + (BoxSize - CheckTextSize.y) * 0.5f),
+				ImGui::GetColorU32(Palette.White),
+				ICON_BLENDER_CHECKMARK);
+		}
+
+		const ImVec4 UncheckedLabelColor(0.6f, 0.6f, 0.6f, 1.0f);
+		DrawList.DrawText(
+			ImVec2(Start.x + BoxSize + LabelSpacing, Start.y + (FrameHeight - LabelSize.y) * 0.5f),
+			ImGui::GetColorU32(Value ? Palette.White : UncheckedLabelColor),
+			Label);
+		return Pressed;
+	}
+
+	bool BlenderCheckBox2(const char* Label, bool& Value)
+	{
+		const ImGuiUIStyle& UiStyle = ImGuiUIStyle::Get();
+		const ImGuiUIPalette& Palette = UiStyle.Palette;
+		const float FrameHeight = ImGui::GetFrameHeight();
+		const float BoxSize = ImGui::GetFontSize() * UiStyle.Checkbox.BoxSizeScale;
+		const float LabelSpacing = ImGui::GetStyle().ItemInnerSpacing.x;
+		const ImVec2 LabelSize = ImGui::CalcTextSize(Label);
+		const ImVec2 Start = ImGui::GetCursorScreenPos();
+		const float Width = BoxSize + LabelSpacing + LabelSize.x;
+
+		const bool Pressed = ImGui::InvisibleButton(Label, ImVec2(Width, FrameHeight));
+		if (Pressed)
+		{
+			Value = !Value;
+		}
+
+		const bool Hovered = ImGui::IsItemHovered();
+		const ImVec2 BoxMin(Start.x, Start.y + (FrameHeight - BoxSize) * 0.5f);
+		const ImVec2 BoxMax(BoxMin.x + BoxSize, BoxMin.y + BoxSize);
+		IImGuiDrawList& DrawList = ImGuiDrawList::Get();
+		const bool Held = ImGui::IsItemActive();
+		const ImU32 BoxColor = GetBlenderCheckboxFillColor(Palette, Value, Hovered, Held);
+		/// widget_optionbut() uses wcol_option.roundness (0.2 in Blender's default theme)
+		/// relative to the height of the checkbox rectangle.
+		const float Rounding = BoxSize * BlenderCheckboxRoundness;
+
+		DrawList.FillRect(BoxMin, BoxMax, BoxColor, Rounding);
+		DrawList.StrokeRect(BoxMin, BoxMax, ImGui::GetColorU32(Palette.WidgetDark), Rounding);
+		if (Value)
+		{
+			DrawBlenderCheckMark(
+				DrawList,
+				ImVec2(BoxMin.x + BoxSize * 0.5f, BoxMin.y + BoxSize * 0.5f),
+				BoxSize,
+				ImGui::GetColorU32(Palette.White));
+		}
+
+		const ImVec4 UncheckedLabelColor(0.6f, 0.6f, 0.6f, 1.0f);
+		DrawList.DrawText(
+			ImVec2(Start.x + BoxSize + LabelSpacing, Start.y + (FrameHeight - LabelSize.y) * 0.5f),
+			ImGui::GetColorU32(Value ? Palette.White : UncheckedLabelColor),
+			Label);
+		return Pressed;
+	}
+
+	bool BlenderCheckBox2Svg(const char* Label, bool& Value, const BlenderCheckBoxIcons& Icons)
+	{
+		if (!Icons.Texture._TexData && Icons.Texture._TexID == ImTextureID_Invalid)
+		{
+			return BlenderCheckbox(Label, Value);
+		}
+
+		const ImGuiUIStyle& UiStyle = ImGuiUIStyle::Get();
+		const ImGuiUIPalette& Palette = UiStyle.Palette;
+		const float FrameHeight = ImGui::GetFrameHeight();
+		const float BoxSize = ImGui::GetFontSize() * UiStyle.Checkbox.BoxSizeScale;
+		const float LabelSpacing = ImGui::GetStyle().ItemInnerSpacing.x;
+		const ImVec2 LabelSize = ImGui::CalcTextSize(Label);
+		const ImVec2 Start = ImGui::GetCursorScreenPos();
+		const float Width = BoxSize + LabelSpacing + LabelSize.x;
+
+		const bool Pressed = ImGui::InvisibleButton(Label, ImVec2(Width, FrameHeight));
+		if (Pressed)
+		{
+			Value = !Value;
+		}
+
+		const bool Hovered = ImGui::IsItemHovered();
+		const ImVec2 BoxMin(Start.x, Start.y + (FrameHeight - BoxSize) * 0.5f);
+		const ImVec2 BoxMax(BoxMin.x + BoxSize, BoxMin.y + BoxSize);
+		IImGuiDrawList& DrawList = ImGuiDrawList::Get();
+		const bool Held = ImGui::IsItemActive();
+		const ImU32 BoxColor = GetBlenderCheckboxFillColor(Palette, Value, Hovered, Held);
+		const float Rounding = UiStyle.Checkbox.Rounding;
+
+		/// Keep the same themed fill and dark outline as BlenderCheckbox. The white icon atlas
+		/// is tinted with those state colors so both widgets share the same palette.
+		DrawList.FillRect(BoxMin, BoxMax, BoxColor, Rounding);
+		if (Value)
+		{
+			/// checkbox_hlt.svg is a filled rounded square with a transparent checkmark. Paint
+			/// a white inset underlay and then the icon in the state color, so the checkmark
+			/// cutout reveals white while the surrounding box keeps its hover/pressed color.
+			const float UnderlayInset = 0.5f;
+			DrawList.FillRect(
+				ImVec2(BoxMin.x + UnderlayInset, BoxMin.y + UnderlayInset),
+				ImVec2(BoxMax.x - UnderlayInset, BoxMax.y - UnderlayInset),
+				ImGui::GetColorU32(Palette.White),
+				0.0f);
+			DrawList.DrawImage(
+				Icons.Texture,
+				BoxMin,
+				BoxMax,
+				Icons.CheckedUvMin,
+				Icons.CheckedUvMax,
+				BoxColor);
+		}
+		else
+		{
+			/// checkbox_dehlt.svg is the authored 55%-white rounded outline of the unchecked box.
+			DrawList.DrawImage(
+				Icons.Texture,
+				BoxMin,
+				BoxMax,
+				Icons.UncheckedUvMin,
+				Icons.UncheckedUvMax,
+				ImGui::GetColorU32(Palette.White));
+		}
+		DrawList.StrokeRect(BoxMin, BoxMax, ImGui::GetColorU32(Palette.WidgetDark), Rounding);
+
+		const ImVec4 UncheckedLabelColor(0.6f, 0.6f, 0.6f, 1.0f);
+		DrawList.DrawText(
+			ImVec2(Start.x + BoxSize + LabelSpacing, Start.y + (FrameHeight - LabelSize.y) * 0.5f),
+			ImGui::GetColorU32(Value ? Palette.White : UncheckedLabelColor),
+			Label);
+		return Pressed;
 	}
 }

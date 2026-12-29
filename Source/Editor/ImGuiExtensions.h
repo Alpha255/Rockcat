@@ -99,6 +99,27 @@ namespace ImGui
 
     bool SearchInputWithIcon(const char* Id, const char* Hint, const char* Icon, char* Buffer, int BufferSize, float Width);
 
+    bool BlenderCheckbox(const char* Label, bool& Value);
+
+    /// Draws a checkbox with the same procedural rounded rectangle and six-vertex check mark
+    /// as Blender's checkbox widget.
+    bool BlenderCheckBox2(const char* Label, bool& Value);
+
+    /// Texture and source UVs for the two SVG checkbox states. The UVs must bound the icon
+    /// artwork itself (without the atlas cell padding), and the texture must use a white alpha
+    /// mask so the widget can tint it with the themed checkbox colors.
+    struct BlenderCheckBoxIcons
+    {
+        ImTextureRef Texture;
+        ImVec2 CheckedUvMin = ImVec2(0.0f, 0.0f);
+        ImVec2 CheckedUvMax = ImVec2(0.0f, 0.0f);
+        ImVec2 UncheckedUvMin = ImVec2(0.0f, 0.0f);
+        ImVec2 UncheckedUvMax = ImVec2(0.0f, 0.0f);
+    };
+
+    /// Optional icon-based variant using the checkbox_hlt/checkbox_dehlt SVGs.
+    bool BlenderCheckBox2Svg(const char* Label, bool& Value, const BlenderCheckBoxIcons& Icons);
+
     bool BeginMenuWithStress(const char* Label, bool Enabled = true);
 
     bool MenuItemWithStress(const char* Label, const char* Shortcut = nullptr, bool Selected = false, bool Enabled = true);
