@@ -85,7 +85,15 @@ private:
 		int32_t Columns,
 		int32_t CellSize,
 		const ImVec4& TintColor);
-	bool GetBlenderSvgIconUv(const char* Name, ImVec2& UvMin, ImVec2& UvMax) const;
+	bool GetSvgIconUv(
+		const SvgIconAtlasState& Atlas,
+		const char* Name,
+		float SourceSize,
+		float ArtworkInset,
+		int32_t Columns,
+		int32_t CellSize,
+		ImVec2& UvMin,
+		ImVec2& UvMax) const;
 	void DrawCheckBox2TestPopup();
 	void DrawFontTestWindow();
 	const ImGuiEditorStyle& GetEditorStyle() const;
@@ -104,6 +112,7 @@ private:
 	bool TestCheckBox2SvgValue = true;
 	SvgIconAtlasState SvgIcons;
 	SvgIconAtlasState SvgUnrealIcons;
+	SvgIconAtlasState GeneratedSvgIcons;
 	SvgIconAtlasState DatIcons;
 	int32_t ActiveWorkspace = 0;
 };

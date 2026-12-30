@@ -46,6 +46,28 @@ namespace
 		}
 		DrawList.FillConcavePolygon(Points, 6, Color);
 	}
+
+	void DrawBlenderCheckboxBox(
+		IImGuiDrawList& DrawList,
+		const ImVec2& BoxMin,
+		const ImVec2& BoxMax,
+		float Rounding,
+		ImU32 FillColor,
+		ImU32 OutlineColor)
+	{
+		/// Draw the outline as a filled rounded box and place the fill inside it. A separate
+		/// stroked rectangle adds a second anti-aliased edge at the corners, which makes them
+		/// look thicker and uneven at checkbox sizes.
+		constexpr float Border = 1.0f;
+		DrawList.FillRect(BoxMin, BoxMax, OutlineColor, Rounding);
+		const float InnerRounding =
+			std::max(0.0f, Rounding - Border * 2.0f * BlenderCheckboxRoundness);
+		DrawList.FillRect(
+			ImVec2(BoxMin.x + Border, BoxMin.y + Border),
+			ImVec2(BoxMax.x - Border, BoxMax.y - Border),
+			FillColor,
+			InnerRounding);
+	}
 }
 
 namespace ImGui
@@ -233,8 +255,16 @@ namespace ImGui
 		IImGuiDrawList& DrawList = ImGuiDrawList::Get();
 		const bool Held = ImGui::IsItemActive();
 		const ImU32 BoxColor = GetBlenderCheckboxFillColor(Palette, Value, Hovered, Held);
-		DrawList.FillRect(BoxMin, BoxMax, BoxColor, UiStyle.Checkbox.Rounding);
-		DrawList.StrokeRect(BoxMin, BoxMax, ImGui::GetColorU32(Palette.WidgetDark), UiStyle.Checkbox.Rounding);
+		/// Blender uses a corner radius proportional to the checkbox height. A fixed radius
+		/// becomes almost square at larger sizes.
+		const float Rounding = BoxSize * BlenderCheckboxRoundness;
+		DrawBlenderCheckboxBox(
+			DrawList,
+			BoxMin,
+			BoxMax,
+			Rounding,
+			BoxColor,
+			ImGui::GetColorU32(Palette.WidgetDark));
 
 		if (Value)
 		{
@@ -284,8 +314,13 @@ namespace ImGui
 		/// relative to the height of the checkbox rectangle.
 		const float Rounding = BoxSize * BlenderCheckboxRoundness;
 
-		DrawList.FillRect(BoxMin, BoxMax, BoxColor, Rounding);
-		DrawList.StrokeRect(BoxMin, BoxMax, ImGui::GetColorU32(Palette.WidgetDark), Rounding);
+		DrawBlenderCheckboxBox(
+			DrawList,
+			BoxMin,
+			BoxMax,
+			Rounding,
+			BoxColor,
+			ImGui::GetColorU32(Palette.WidgetDark));
 		if (Value)
 		{
 			DrawBlenderCheckMark(
@@ -331,42 +366,45 @@ namespace ImGui
 		IImGuiDrawList& DrawList = ImGuiDrawList::Get();
 		const bool Held = ImGui::IsItemActive();
 		const ImU32 BoxColor = GetBlenderCheckboxFillColor(Palette, Value, Hovered, Held);
-		const float Rounding = UiStyle.Checkbox.Rounding;
-
-		/// Keep the same themed fill and dark outline as BlenderCheckbox. The white icon atlas
-		/// is tinted with those state colors so both widgets share the same palette.
-		DrawList.FillRect(BoxMin, BoxMax, BoxColor, Rounding);
+		/// Layer the generated masks: a dark outer box, the state-colored inner box (with a
+		/// check cutout when checked), and a white checkmark on top. This avoids drawing a
+		/// separate stroked outline and its extra anti-aliased edge at the corners.
+		const ImVec2 InnerMin(BoxMin.x + 1.0f, BoxMin.y + 1.0f);
+		const ImVec2 InnerMax(BoxMax.x - 1.0f, BoxMax.y - 1.0f);
+		DrawList.DrawImage(
+			Icons.Texture,
+			BoxMin,
+			BoxMax,
+			Icons.UncheckedUvMin,
+			Icons.UncheckedUvMax,
+			ImGui::GetColorU32(Palette.WidgetDark));
 		if (Value)
 		{
-			/// checkbox_hlt.svg is a filled rounded square with a transparent checkmark. Paint
-			/// a white inset underlay and then the icon in the state color, so the checkmark
-			/// cutout reveals white while the surrounding box keeps its hover/pressed color.
-			const float UnderlayInset = 0.5f;
-			DrawList.FillRect(
-				ImVec2(BoxMin.x + UnderlayInset, BoxMin.y + UnderlayInset),
-				ImVec2(BoxMax.x - UnderlayInset, BoxMax.y - UnderlayInset),
-				ImGui::GetColorU32(Palette.White),
-				0.0f);
 			DrawList.DrawImage(
 				Icons.Texture,
-				BoxMin,
-				BoxMax,
+				InnerMin,
+				InnerMax,
 				Icons.CheckedUvMin,
 				Icons.CheckedUvMax,
 				BoxColor);
-		}
-		else
-		{
-			/// checkbox_dehlt.svg is the authored 55%-white rounded outline of the unchecked box.
 			DrawList.DrawImage(
 				Icons.Texture,
 				BoxMin,
 				BoxMax,
-				Icons.UncheckedUvMin,
-				Icons.UncheckedUvMax,
+				Icons.CheckmarkUvMin,
+				Icons.CheckmarkUvMax,
 				ImGui::GetColorU32(Palette.White));
 		}
-		DrawList.StrokeRect(BoxMin, BoxMax, ImGui::GetColorU32(Palette.WidgetDark), Rounding);
+		else
+		{
+			DrawList.DrawImage(
+				Icons.Texture,
+				InnerMin,
+				InnerMax,
+				Icons.UncheckedUvMin,
+				Icons.UncheckedUvMax,
+				BoxColor);
+		}
 
 		const ImVec4 UncheckedLabelColor(0.6f, 0.6f, 0.6f, 1.0f);
 		DrawList.DrawText(

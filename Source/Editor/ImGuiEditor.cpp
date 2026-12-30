@@ -34,6 +34,10 @@ namespace
 {
 	constexpr int32_t BlenderSvgIconColumns = 16;
 	constexpr int32_t BlenderSvgIconCellSize = 64;
+	constexpr int32_t GeneratedSvgIconColumns = 16;
+	constexpr int32_t GeneratedSvgIconCellSize = 64;
+	constexpr float GeneratedSvgIconSourceSize = 64.0f;
+	constexpr float GeneratedSvgIconArtworkInset = 2.0f;
 	constexpr int32_t DatIconColumns = 16;
 	constexpr int32_t DatIconCellSize = 64;
 
@@ -354,7 +358,7 @@ ImGuiEditor::ImGuiEditor(
 
 ImGuiEditor::~ImGuiEditor()
 {
-    for (SvgIconAtlasState* Atlas : { &SvgIcons, &SvgUnrealIcons, &DatIcons })
+    for (SvgIconAtlasState* Atlas : { &SvgIcons, &SvgUnrealIcons, &GeneratedSvgIcons, &DatIcons })
     {
         if (Atlas->Texture)
         {
@@ -1033,35 +1037,41 @@ void ImGuiEditor::DrawIconAtlasGrid(
     ImGui::EndChild();
 }
 
-bool ImGuiEditor::GetBlenderSvgIconUv(const char* Name, ImVec2& UvMin, ImVec2& UvMax) const
+bool ImGuiEditor::GetSvgIconUv(
+    const SvgIconAtlasState& Atlas,
+    const char* Name,
+    float SourceSize,
+    float ArtworkInset,
+    int32_t Columns,
+    int32_t CellSize,
+    ImVec2& UvMin,
+    ImVec2& UvMax) const
 {
-    if (!SvgIcons.Texture)
+    if (!Atlas.Texture)
     {
         return false;
     }
 
-    const auto Iterator = std::find(SvgIcons.Names.begin(), SvgIcons.Names.end(), Name);
-    if (Iterator == SvgIcons.Names.end())
+    const auto Iterator = std::find(Atlas.Names.begin(), Atlas.Names.end(), Name);
+    if (Iterator == Atlas.Names.end())
     {
         return false;
     }
 
-    /// The Blender checkbox SVGs share a 1200x1200 viewBox and place their artwork at
-    /// 100..1100. Crop both that artwork margin and the atlas cell padding so the icon maps
-    /// exactly onto the checkbox bounds instead of inheriting transparent margins.
-    constexpr float SourceSize = 1200.0f;
-    constexpr float ArtworkInset = 100.0f;
+    /// The SVG rasterizer maps the whole source into a cell inset by two pixels. Crop both the
+    /// artwork margin and that atlas padding so the artwork fills the checkbox bounds instead
+    /// of inheriting transparent margins. The source is expected to be square.
     constexpr float CellPadding = 2.0f;
-    const float Scale = (static_cast<float>(BlenderSvgIconCellSize) - CellPadding * 2.0f) / SourceSize;
-    const size_t Index = static_cast<size_t>(std::distance(SvgIcons.Names.cbegin(), Iterator));
-    const int32_t Column = static_cast<int32_t>(Index % static_cast<size_t>(BlenderSvgIconColumns));
-    const int32_t Row = static_cast<int32_t>(Index / static_cast<size_t>(BlenderSvgIconColumns));
-    const float CellLeft = static_cast<float>(Column * BlenderSvgIconCellSize);
-    const float CellTop = static_cast<float>(Row * BlenderSvgIconCellSize);
+    const float Scale = (static_cast<float>(CellSize) - CellPadding * 2.0f) / SourceSize;
+    const size_t Index = static_cast<size_t>(std::distance(Atlas.Names.cbegin(), Iterator));
+    const int32_t Column = static_cast<int32_t>(Index % static_cast<size_t>(Columns));
+    const int32_t Row = static_cast<int32_t>(Index / static_cast<size_t>(Columns));
+    const float CellLeft = static_cast<float>(Column * CellSize);
+    const float CellTop = static_cast<float>(Row * CellSize);
     const float ContentOffset = CellPadding + ArtworkInset * Scale;
     const float ContentSize = (SourceSize - ArtworkInset * 2.0f) * Scale;
-    const float AtlasWidth = static_cast<float>(SvgIcons.Texture->Width);
-    const float AtlasHeight = static_cast<float>(SvgIcons.Texture->Height);
+    const float AtlasWidth = static_cast<float>(Atlas.Texture->Width);
+    const float AtlasHeight = static_cast<float>(Atlas.Texture->Height);
     UvMin = ImVec2(
         (CellLeft + ContentOffset) / AtlasWidth,
         (CellTop + ContentOffset) / AtlasHeight);
@@ -1093,23 +1103,50 @@ void ImGuiEditor::DrawCheckBox2TestPopup()
         ImGui::Spacing();
 
         EnsureSvgIconAtlas(
-            SvgIcons,
-            "Icons/icons_svg",
-            "Blender SVGs",
-            BlenderSvgIconColumns,
-            BlenderSvgIconCellSize);
+            GeneratedSvgIcons,
+            "Icons/generated_svg",
+            "Generated SVGs",
+            GeneratedSvgIconColumns,
+            GeneratedSvgIconCellSize);
 
         ImGui::BlenderCheckBoxIcons Icons;
-        const bool HasCheckedIcon = GetBlenderSvgIconUv("checkbox_hlt", Icons.CheckedUvMin, Icons.CheckedUvMax);
-        const bool HasUncheckedIcon = GetBlenderSvgIconUv("checkbox_dehlt", Icons.UncheckedUvMin, Icons.UncheckedUvMax);
-        if (HasCheckedIcon && HasUncheckedIcon)
+        const bool HasCheckedIcon = GetSvgIconUv(
+            GeneratedSvgIcons,
+            "BlenderCheckBox2_checked",
+            GeneratedSvgIconSourceSize,
+            GeneratedSvgIconArtworkInset,
+            GeneratedSvgIconColumns,
+            GeneratedSvgIconCellSize,
+            Icons.CheckedUvMin,
+            Icons.CheckedUvMax);
+        const bool HasUncheckedIcon = GetSvgIconUv(
+            GeneratedSvgIcons,
+            "BlenderCheckBox2_unchecked",
+            GeneratedSvgIconSourceSize,
+            GeneratedSvgIconArtworkInset,
+            GeneratedSvgIconColumns,
+            GeneratedSvgIconCellSize,
+            Icons.UncheckedUvMin,
+            Icons.UncheckedUvMax);
+        const bool HasCheckmarkIcon = GetSvgIconUv(
+            GeneratedSvgIcons,
+            "BlenderCheckBox2_checkmark",
+            GeneratedSvgIconSourceSize,
+            GeneratedSvgIconArtworkInset,
+            GeneratedSvgIconColumns,
+            GeneratedSvgIconCellSize,
+            Icons.CheckmarkUvMin,
+            Icons.CheckmarkUvMax);
+        if (HasCheckedIcon && HasUncheckedIcon && HasCheckmarkIcon)
         {
-            Icons.Texture = SvgIcons.Texture->GetTexRef();
+            Icons.Texture = GeneratedSvgIcons.Texture->GetTexRef();
             ImGui::BlenderCheckBox2Svg("BlenderCheckBox2Svg", TestCheckBox2SvgValue, Icons);
         }
         else
         {
-            ImGui::TextDisabled("Unable to load checkbox_dehlt.svg / checkbox_hlt.svg.");
+            ImGui::TextDisabled(
+                "Unable to load BlenderCheckBox2_checked.svg / BlenderCheckBox2_unchecked.svg / "
+                "BlenderCheckBox2_checkmark.svg.");
         }
 
         ImGui::Spacing();

@@ -105,7 +105,7 @@ namespace ImGui
     /// as Blender's checkbox widget.
     bool BlenderCheckBox2(const char* Label, bool& Value);
 
-    /// Texture and source UVs for the two SVG checkbox states. The UVs must bound the icon
+    /// Texture and source UVs for the three SVG checkbox masks. The UVs must bound the icon
     /// artwork itself (without the atlas cell padding), and the texture must use a white alpha
     /// mask so the widget can tint it with the themed checkbox colors.
     struct BlenderCheckBoxIcons
@@ -115,9 +115,11 @@ namespace ImGui
         ImVec2 CheckedUvMax = ImVec2(0.0f, 0.0f);
         ImVec2 UncheckedUvMin = ImVec2(0.0f, 0.0f);
         ImVec2 UncheckedUvMax = ImVec2(0.0f, 0.0f);
+        ImVec2 CheckmarkUvMin = ImVec2(0.0f, 0.0f);
+        ImVec2 CheckmarkUvMax = ImVec2(0.0f, 0.0f);
     };
 
-    /// Optional icon-based variant using the checkbox_hlt/checkbox_dehlt SVGs.
+    /// Optional mask-based variant using the generated BlenderCheckBox2 SVGs.
     bool BlenderCheckBox2Svg(const char* Label, bool& Value, const BlenderCheckBoxIcons& Icons);
 
     bool BeginMenuWithStress(const char* Label, bool Enabled = true);

@@ -86,7 +86,7 @@ struct ImGuiUIPalette
 
 struct ImGuiCheckboxStyle
 {
-	float BoxSizeScale = 0.85f;
+	float BoxSizeScale = 1.0f;
 	float CheckScale = 0.9f;
 	float Rounding = 2.0f;
 

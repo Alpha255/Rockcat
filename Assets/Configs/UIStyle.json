@@ -308,7 +308,7 @@
             }
         },
         "Checkbox": {
-            "BoxSizeScale": 0.85,
+            "BoxSizeScale": 1.0,
             "CheckScale": 0.9,
             "Rounding": 2.0
         },
