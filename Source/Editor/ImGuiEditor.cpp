@@ -8,7 +8,7 @@
 #include "Editor/ImGuiDrawing.h"
 #include "Editor/ImGuiExtensions.h"
 #include "Editor/BlfPrototypeText.h"
-#include "Editor/ImGuiUIStyle.h"
+#include "Editor/Theme/ImTheme.h"
 #include "Core/SpdLogging.h"
 #include "Paths.h"
 
@@ -372,13 +372,6 @@ ImGuiEditor::~ImGuiEditor()
     }
 }
 
-const ImGuiEditorStyle& ImGuiEditor::GetEditorStyle() const
-{
-	static const ImGuiEditorStyle DefaultStyle;
-	const ImGuiTheme* Theme = Configs ? Configs->GetTheme() : nullptr;
-	return Theme ? Theme->EditorStyle : DefaultStyle;
-}
-
 bool ImGuiEditor::SetDisplayScale(float DisplayScale)
 {
 	return Configs ? Configs->SetDisplayScale(DisplayScale) : false;
@@ -386,17 +379,16 @@ bool ImGuiEditor::SetDisplayScale(float DisplayScale)
 
 void ImGuiEditor::Draw()
 {
-    const ImGuiEditorStyle& EditorStyle = GetEditorStyle();
-    const ImGuiUIStyle& UiStyle = ImGuiUIStyle::Get();
-    const ImGuiUIPalette& Palette = UiStyle.Palette;
+    const ImTheme& Theme = ImTheme::Get();
+    const ImPalette& Palette = Theme.Palette;
     DrawMenuBar();
     
     ImGui::PushStyleColor(ImGuiCol_TitleBg, Palette.FieldBackground);
     ImGui::PushStyleColor(ImGuiCol_TitleBgActive, Palette.FieldBackground);
     ImGui::PushStyleVar(ImGuiStyleVar_TabBarBorderSize, 0.0f);
     {
-        ScopedDockSpace DockPanels("ImGuiEditorPanels", Panels, EditorStyle);
-        IMGUI_SCOPED_STYLE(ImGuiStyleVar_WindowPadding, Math::Vector2(EditorStyle.PanelWindowPadding.x, EditorStyle.PanelWindowPadding.y));
+        ScopedDockSpace DockPanels("ImGuiEditorPanels", Panels, Theme.Dock);
+        IMGUI_SCOPED_STYLE(ImGuiStyleVar_WindowPadding, Math::Vector2(Theme.Dock.PanelWindowPadding.x, Theme.Dock.PanelWindowPadding.y));
         for (auto& Panel : Panels)
         {
             if (!Panel)
@@ -463,11 +455,16 @@ void ImGuiEditor::Draw()
 
     if (ShowThemeEditor)
     {
-        auto CurrentTheme = Configs->GetTheme();
-        if (ImGui::Begin(CurrentTheme->Name.c_str()))
+        if (ImTheme* CurrentTheme = Configs ? Configs->GetTheme() : nullptr)
         {
-            ImGui::ShowStyleEditor(CurrentTheme);
-            ImGui::End();
+            if (ThemeEditor.Draw(*CurrentTheme, &ShowThemeEditor))
+            {
+                Configs->ApplyTheme();
+            }
+        }
+        else
+        {
+            ShowThemeEditor = false;
         }
     }
 
@@ -499,7 +496,7 @@ void ImGuiEditor::DrawIconWindow()
         return;
     }
 
-    const ImGuiUIStyle& Ui = ImGuiUIStyle::Get();
+    const ImTheme& Ui = ImTheme::Get();
     const float UiScale = ImGui::GetFontSize() / Ui.UiScaleReferenceFontSize;
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(
@@ -553,7 +550,7 @@ void ImGuiEditor::DrawUnrealIconWindow()
         return;
     }
 
-    const ImGuiUIStyle& Ui = ImGuiUIStyle::Get();
+    const ImTheme& Ui = ImTheme::Get();
     const float UiScale = ImGui::GetFontSize() / Ui.UiScaleReferenceFontSize;
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(
@@ -914,7 +911,7 @@ void ImGuiEditor::DrawDatIconWindow()
         DatIconColumns,
         DatIconCellSize);
 
-    const ImGuiUIStyle& Ui = ImGuiUIStyle::Get();
+    const ImTheme& Ui = ImTheme::Get();
     const float UiScale = ImGui::GetFontSize() / Ui.UiScaleReferenceFontSize;
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(
@@ -949,7 +946,7 @@ void ImGuiEditor::DrawSvgIconWindow(
     }
     EnsureSvgIconAtlas(Atlas, Directory, Label, Columns, CellSize);
 
-    const ImGuiUIStyle& Ui = ImGuiUIStyle::Get();
+    const ImTheme& Ui = ImTheme::Get();
     const float UiScale = ImGui::GetFontSize() / Ui.UiScaleReferenceFontSize;
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(
@@ -994,7 +991,7 @@ void ImGuiEditor::DrawIconAtlasGrid(
         return;
     }
 
-    const ImGuiUIStyle& Ui = ImGuiUIStyle::Get();
+    const ImTheme& Ui = ImTheme::Get();
     const float UiScale = ImGui::GetFontSize() / Ui.UiScaleReferenceFontSize;
     const float ButtonSize = Ui.IconWindow.ButtonSize * UiScale;
     const float ButtonSpacing = Ui.IconWindow.ButtonSpacing * UiScale;
@@ -1094,7 +1091,7 @@ void ImGuiEditor::DrawCheckBox2TestPopup()
         return;
     }
 
-    const ImGuiUIStyle& Ui = ImGuiUIStyle::Get();
+    const ImTheme& Ui = ImTheme::Get();
     const float UiScale = ImGui::GetFontSize() / Ui.UiScaleReferenceFontSize;
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
     if (ImGui::BeginPopupModal(PopupName, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
@@ -1167,7 +1164,7 @@ void ImGuiEditor::DrawFontTestWindow()
         return;
     }
 
-    const ImGuiUIStyle& Ui = ImGuiUIStyle::Get();
+    const ImTheme& Ui = ImTheme::Get();
     const float UiScale = ImGui::GetFontSize() / Ui.UiScaleReferenceFontSize;
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2(560.0f * UiScale, 520.0f * UiScale), ImGuiCond_FirstUseEver);
@@ -1230,19 +1227,20 @@ void ImGuiEditor::DrawFontTestWindow()
 
 void ImGuiEditor::DrawMenuBar()
 {
-    const ImGuiEditorStyle& EditorStyle = GetEditorStyle();
-    IMGUI_SCOPED_COLOR(ImGuiCol_MenuBarBg, ToColor(EditorStyle.MenuBarBackground));
-    IMGUI_SCOPED_COLOR(ImGuiCol_Text, ToColor(EditorStyle.MenuBarText));
-    IMGUI_SCOPED_COLOR(ImGuiCol_TextDisabled, ToColor(EditorStyle.MenuBarTextDisabled));
-    IMGUI_SCOPED_COLOR(ImGuiCol_Header, ToColor(EditorStyle.MenuHeader));
-    IMGUI_SCOPED_COLOR(ImGuiCol_HeaderHovered, ToColor(EditorStyle.MenuHeaderHovered));
-    IMGUI_SCOPED_COLOR(ImGuiCol_HeaderActive, ToColor(EditorStyle.MenuHeaderActive));
-    IMGUI_SCOPED_COLOR(ImGuiCol_PopupBg, ToColor(EditorStyle.MenuPopupBackground));
-    IMGUI_SCOPED_COLOR(ImGuiCol_FrameBg, ToColor(EditorStyle.MenuFrameBackground));
-    IMGUI_SCOPED_COLOR(ImGuiCol_FrameBgHovered, ToColor(EditorStyle.MenuFrameBackgroundHovered));
-    IMGUI_SCOPED_COLOR(ImGuiCol_FrameBgActive, ToColor(EditorStyle.MenuFrameBackgroundActive));
-    IMGUI_SCOPED_COLOR(ImGuiCol_Border, ToColor(EditorStyle.MenuBorder));
-    IMGUI_SCOPED_COLOR(ImGuiCol_Separator, ToColor(EditorStyle.MenuSeparator));
+    const ImTheme& EditorTheme = ImTheme::Get();
+    const ImMenubarStyle& Menubar = EditorTheme.Menubar;
+    IMGUI_SCOPED_COLOR(ImGuiCol_MenuBarBg, ToColor(Menubar.MenuBarBackground));
+    IMGUI_SCOPED_COLOR(ImGuiCol_Text, ToColor(Menubar.MenuBarText));
+    IMGUI_SCOPED_COLOR(ImGuiCol_TextDisabled, ToColor(Menubar.MenuBarTextDisabled));
+    IMGUI_SCOPED_COLOR(ImGuiCol_Header, ToColor(Menubar.MenuHeader));
+    IMGUI_SCOPED_COLOR(ImGuiCol_HeaderHovered, ToColor(Menubar.MenuHeaderHovered));
+    IMGUI_SCOPED_COLOR(ImGuiCol_HeaderActive, ToColor(Menubar.MenuHeaderActive));
+    IMGUI_SCOPED_COLOR(ImGuiCol_PopupBg, ToColor(Menubar.MenuPopupBackground));
+    IMGUI_SCOPED_COLOR(ImGuiCol_FrameBg, ToColor(Menubar.MenuFrameBackground));
+    IMGUI_SCOPED_COLOR(ImGuiCol_FrameBgHovered, ToColor(Menubar.MenuFrameBackgroundHovered));
+    IMGUI_SCOPED_COLOR(ImGuiCol_FrameBgActive, ToColor(Menubar.MenuFrameBackgroundActive));
+    IMGUI_SCOPED_COLOR(ImGuiCol_Border, ToColor(Menubar.MenuBorder));
+    IMGUI_SCOPED_COLOR(ImGuiCol_Separator, ToColor(Menubar.MenuSeparator));
 
     if (ImGui::BeginMainMenuBar())
     {
@@ -1387,8 +1385,9 @@ void ImGuiEditor::DrawMenuBar()
             {
                 auto CurrentTheme = Configs->GetTheme();
 
-                for (auto& [Name, Theme] : Configs->GetThemes())
+                for (auto& Entry : Configs->GetThemes())
                 {
+                    const std::string& Name = Entry.first;
                     if (ImGui::MenuItem(Name.c_str(), nullptr, CurrentTheme && CurrentTheme->Name == Name))
                     {
                         Configs->SetTheme(Name);
@@ -1451,24 +1450,25 @@ void ImGuiEditor::DrawMenuBar()
             ImGui::EndMenu();
         }
 
-        const float UiScale = ImGui::GetFontSize() / EditorStyle.UiScaleReferenceFontSize;
+        const ImTopbarStyle& Topbar = EditorTheme.Topbar;
+        const float UiScale = ImGui::GetFontSize() / EditorTheme.UiScaleReferenceFontSize;
         const float WindowWidth = ImGui::GetWindowWidth();
         const float TabsMaxScreenX =
             ImGui::GetWindowPos().x +
             WindowWidth -
             ImGui::GetStyle().WindowPadding.x -
-            EditorStyle.TopbarTabsEndGap * UiScale;
+            Topbar.TopbarTabsEndGap * UiScale;
 
-        ImGui::SameLine(0.0f, EditorStyle.TopbarSectionSpacing * UiScale);
+        ImGui::SameLine(0.0f, Topbar.TopbarSectionSpacing * UiScale);
         const ImVec2 SeparatorPos = ImGui::GetCursorScreenPos();
         const float HeaderHeight = ImGui::GetFrameHeight();
-        ImGui::Dummy(ImVec2(EditorStyle.TopbarSeparatorWidth, HeaderHeight));
+        ImGui::Dummy(ImVec2(Topbar.TopbarSeparatorWidth, HeaderHeight));
         ImGuiDrawList::Get().DrawLine(
-            ImVec2(SeparatorPos.x, SeparatorPos.y + EditorStyle.TopbarSeparatorInset * UiScale),
-            ImVec2(SeparatorPos.x, SeparatorPos.y + HeaderHeight - EditorStyle.TopbarSeparatorInset * UiScale),
-            ImGui::GetColorU32(EditorStyle.TopbarSeparatorColor),
-            EditorStyle.TopbarSeparatorThickness);
-        ImGui::SameLine(0.0f, EditorStyle.TopbarTabsSpacing * UiScale);
+            ImVec2(SeparatorPos.x, SeparatorPos.y + Topbar.TopbarSeparatorInset * UiScale),
+            ImVec2(SeparatorPos.x, SeparatorPos.y + HeaderHeight - Topbar.TopbarSeparatorInset * UiScale),
+            ImGui::GetColorU32(Topbar.TopbarSeparatorColor),
+            Topbar.TopbarSeparatorThickness);
+        ImGui::SameLine(0.0f, Topbar.TopbarTabsSpacing * UiScale);
 
         DrawWorkspaceTabs(TabsMaxScreenX);
 
@@ -1478,7 +1478,8 @@ void ImGuiEditor::DrawMenuBar()
 
 void ImGuiEditor::DrawWorkspaceTabs(float MaxScreenX)
 {
-    const ImGuiEditorStyle& EditorStyle = GetEditorStyle();
+    const ImTheme& Theme = ImTheme::Get();
+    const ImTabStyle& TabStyle = Theme.Tab;
     static const char* const Workspaces[] =
     {
         "Layout",
@@ -1487,10 +1488,10 @@ void ImGuiEditor::DrawWorkspaceTabs(float MaxScreenX)
         "Shading",
     };
 
-    const float UiScale = ImGui::GetFontSize() / EditorStyle.UiScaleReferenceFontSize;
+    const float UiScale = ImGui::GetFontSize() / Theme.UiScaleReferenceFontSize;
     const float TabHeight = ImGui::GetFrameHeight();
-    const float TabPaddingX = EditorStyle.WorkspaceTabPaddingX * UiScale;
-    const float TabSpacing = EditorStyle.WorkspaceTabSpacing * UiScale;
+    const float TabPaddingX = TabStyle.WorkspaceTabPaddingX * UiScale;
+    const float TabSpacing = TabStyle.WorkspaceTabSpacing * UiScale;
     IImGuiDrawList& DrawList = ImGuiDrawList::Get();
 
     for (int32_t Index = 0; Index < static_cast<int32_t>(sizeof(Workspaces) / sizeof(Workspaces[0])); ++Index)
@@ -1512,16 +1513,16 @@ void ImGuiEditor::DrawWorkspaceTabs(float MaxScreenX)
 
         if (Active)
         {
-            DrawList.FillRect(TabPos, TabPos + TabSize, ImGui::GetColorU32(EditorStyle.WorkspaceTabActiveBackground), EditorStyle.WorkspaceTabRounding * UiScale);
+            DrawList.FillRect(TabPos, TabPos + TabSize, ImGui::GetColorU32(TabStyle.WorkspaceTabActiveBackground), TabStyle.WorkspaceTabRounding * UiScale);
         }
         else if (Hovered)
         {
-            DrawList.FillRect(TabPos, TabPos + TabSize, ImGui::GetColorU32(EditorStyle.WorkspaceTabHoveredBackground), EditorStyle.WorkspaceTabRounding * UiScale);
+            DrawList.FillRect(TabPos, TabPos + TabSize, ImGui::GetColorU32(TabStyle.WorkspaceTabHoveredBackground), TabStyle.WorkspaceTabRounding * UiScale);
         }
 
         const ImU32 TextColor = Active
-            ? ImGui::GetColorU32(EditorStyle.WorkspaceTabActiveText)
-            : (Hovered ? ImGui::GetColorU32(EditorStyle.WorkspaceTabHoveredText) : ImGui::GetColorU32(EditorStyle.WorkspaceTabText));
+            ? ImGui::GetColorU32(TabStyle.WorkspaceTabActiveText)
+            : (Hovered ? ImGui::GetColorU32(TabStyle.WorkspaceTabHoveredText) : ImGui::GetColorU32(TabStyle.WorkspaceTabText));
         DrawList.DrawText(
             ImVec2(TabPos.x + TabPaddingX, TabPos.y + (TabHeight - TextSize.y) * 0.5f),
             TextColor,
@@ -1536,7 +1537,7 @@ void ImGuiEditor::DrawWorkspaceTabs(float MaxScreenX)
     }
 }
 
-ImGuiEditor::ScopedDockSpace::ScopedDockSpace(const char* const DockSpaceName, const std::vector<std::shared_ptr<class ImGuiPanel>>& Panels, const ImGuiEditorStyle& InEditorStyle)
+ImGuiEditor::ScopedDockSpace::ScopedDockSpace(const char* const DockSpaceName, const std::vector<std::shared_ptr<class ImGuiPanel>>& Panels, const ImDockStyle& InDockStyle)
     : Open(true)
     , DockNodeFlags(ImGuiDockNodeFlags_NoWindowMenuButton | ImGuiDockNodeFlags_NoCloseButton)
     , WindowFlags(ImGuiWindowFlags_NoDocking |
@@ -1565,9 +1566,9 @@ ImGuiEditor::ScopedDockSpace::ScopedDockSpace(const char* const DockSpaceName, c
     ImGui::SetNextWindowSize(Size);
     ImGui::SetNextWindowViewport(Viewport->ID);
 
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, InEditorStyle.DockSpaceWindowRounding);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, InEditorStyle.DockSpaceWindowBorderSize);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, InEditorStyle.DockSpaceWindowPadding);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, InDockStyle.DockSpaceWindowRounding);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, InDockStyle.DockSpaceWindowBorderSize);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, InDockStyle.DockSpaceWindowPadding);
 
     ImGui::Begin(Name, &Open, WindowFlags);
     ImGuiIO& IO = ImGui::GetIO();
@@ -1575,15 +1576,15 @@ ImGuiEditor::ScopedDockSpace::ScopedDockSpace(const char* const DockSpaceName, c
     {
         const ImGuiID DockSpaceId = ImGui::GetID(Name);
         const ImVec2 InnerSpacing = ImGui::GetStyle().ItemInnerSpacing;
-        const ImGuiUIStyle& UiStyle = ImGuiUIStyle::Get();
-        const float UiScale = ImGui::GetFontSize() / UiStyle.UiScaleReferenceFontSize;
-        const float TabHeight = UiStyle.PanelHeaderHeight * UiScale;
+        const ImTheme& Theme = ImTheme::Get();
+        const float UiScale = ImGui::GetFontSize() / Theme.UiScaleReferenceFontSize;
+        const float TabHeight = Theme.PanelHeaderHeight * UiScale;
         const float TabPaddingY = std::max(0.0f, (TabHeight - ImGui::GetFontSize()) * 0.5f);
         /// DockNodeUpdateTabBar reads these stock style values during DockSpace(); restore the
         /// regular widget padding immediately afterwards so only dock tabs use the custom layout.
         ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, TabPaddingY));
-        ImGui::PushStyleVar(ImGuiStyleVar_TabMinWidthBase, UiStyle.BottomTabWidth * UiScale);
-        ImGui::PushStyleVar(ImGuiStyleVar_ItemInnerSpacing, ImVec2(ImGuiUIStyle::Get().BottomTabSpacing, InnerSpacing.y));
+        ImGui::PushStyleVar(ImGuiStyleVar_TabMinWidthBase, Theme.BottomTabWidth * UiScale);
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemInnerSpacing, ImVec2(Theme.BottomTabSpacing, InnerSpacing.y));
         ImGui::DockSpace(DockSpaceId, ImVec2(0.0f, 0.0f), DockNodeFlags);
         ImGui::PopStyleVar(3);
 
@@ -1593,7 +1594,7 @@ ImGuiEditor::ScopedDockSpace::ScopedDockSpace(const char* const DockSpaceName, c
         ImGuiDockNode* RootNode = ImGui::DockBuilderGetNode(DockSpaceId);
         if (RootNode && !RootNode->ChildNodes[0] && !RootNode->ChildNodes[1])
         {
-            RebuildDefaultLayout(Panels, Size, InEditorStyle);
+            RebuildDefaultLayout(Panels, Size, InDockStyle);
         }
     }
 }
@@ -1604,7 +1605,7 @@ ImGuiEditor::ScopedDockSpace::~ScopedDockSpace()
     ImGui::End();
 }
 
-void ImGuiEditor::ScopedDockSpace::RebuildDefaultLayout(const std::vector<std::shared_ptr<class ImGuiPanel>>& Panels, const ImVec2& DockSpaceSize, const ImGuiEditorStyle& InEditorStyle)
+void ImGuiEditor::ScopedDockSpace::RebuildDefaultLayout(const std::vector<std::shared_ptr<class ImGuiPanel>>& Panels, const ImVec2& DockSpaceSize, const ImDockStyle& InDockStyle)
 {
     const char* LogWindow = nullptr;
     const char* SceneWindow = nullptr;
@@ -1645,9 +1646,9 @@ void ImGuiEditor::ScopedDockSpace::RebuildDefaultLayout(const std::vector<std::s
     /// Scene stays as the central node. Scene Outliner takes the right edge and the bottom is shared
     /// between the asset browser on the left and the log console on the right.
     ImGuiID CenterId = DockSpaceId;
-    const ImGuiID SceneOutlinerId = ImGui::DockBuilderSplitNode(CenterId, ImGuiDir_Right, InEditorStyle.InspectorSplit, nullptr, &CenterId);
-    ImGuiID BottomId = ImGui::DockBuilderSplitNode(CenterId, ImGuiDir_Down, InEditorStyle.BottomSplit, nullptr, &CenterId);
-    const ImGuiID AssetBrowserId = ImGui::DockBuilderSplitNode(BottomId, ImGuiDir_Left, InEditorStyle.AssetBrowserSplit, nullptr, &BottomId);
+    const ImGuiID SceneOutlinerId = ImGui::DockBuilderSplitNode(CenterId, ImGuiDir_Right, InDockStyle.InspectorSplit, nullptr, &CenterId);
+    ImGuiID BottomId = ImGui::DockBuilderSplitNode(CenterId, ImGuiDir_Down, InDockStyle.BottomSplit, nullptr, &CenterId);
+    const ImGuiID AssetBrowserId = ImGui::DockBuilderSplitNode(BottomId, ImGuiDir_Left, InDockStyle.AssetBrowserSplit, nullptr, &BottomId);
     const ImGuiID LogId = BottomId;
 
     if (LogWindow)

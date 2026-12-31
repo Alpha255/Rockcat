@@ -3,7 +3,7 @@
         "class JsonAsset<struct ImTheme>": {
             "class Asset": {
                 "class File": {
-                    "LastWriteTime": 1798689381
+                    "LastWriteTime": 1798690569
                 }
             }
         },
@@ -99,7 +99,7 @@
         "AntiAliasedLines": true,
         "AntiAliasedLinesUseTex": true,
         "AntiAliasedFill": true,
-        "CurveTessellationTol": 0.1899999976158142,
+        "CurveTessellationTol": 0.0,
         "CircleTessellationMaxError": 0.30000001192092898,
         "Colors": {
             "value0": {
@@ -487,14 +487,14 @@
         "HoverFlagsForTooltipMouse": 41984,
         "HoverFlagsForTooltipNav": 197632,
         "UiScaleReferenceFontSize": 18.0,
-        "PanelHeaderHeight": 30.0,
-        "BottomTabWidth": 167.0,
-        "BottomTabSpacing": 0.0,
+        "PanelHeaderHeight": 34.0,
+        "BottomTabWidth": 160.0,
+        "BottomTabSpacing": 2.0,
         "Palette": {
             "Accent": {
-                "Vec4.x": 0.2769397795200348,
-                "Vec4.y": 0.4118250608444214,
-                "Vec4.z": 0.6157205104827881,
+                "Vec4.x": 0.2784309983253479,
+                "Vec4.y": 0.4470590054988861,
+                "Vec4.z": 0.7019609808921814,
                 "Vec4.w": 1.0
             },
             "AccentHovered": {
@@ -787,16 +787,16 @@
             }
         },
         "Topbar": {
-            "TopbarSectionSpacing": 17.0,
-            "TopbarSeparatorInset": 21.0,
-            "TopbarSeparatorWidth": 15.5,
-            "TopbarSeparatorThickness": 2.700000047683716,
-            "TopbarTabsSpacing": 0.0,
+            "TopbarSectionSpacing": 24.0,
+            "TopbarSeparatorInset": 4.0,
+            "TopbarSeparatorWidth": 1.0,
+            "TopbarSeparatorThickness": 1.0,
+            "TopbarTabsSpacing": 8.0,
             "TopbarTabsEndGap": 8.0,
             "TopbarSeparatorColor": {
-                "Vec4.x": 0.41484713554382326,
-                "Vec4.y": 0.4057893455028534,
-                "Vec4.z": 0.4057893455028534,
+                "Vec4.x": 0.27450981736183169,
+                "Vec4.y": 0.27450981736183169,
+                "Vec4.z": 0.27450981736183169,
                 "Vec4.w": 1.0
             }
         },
@@ -890,7 +890,7 @@
             }
         },
         "Tab": {
-            "WorkspaceTabPaddingX": 6.5,
+            "WorkspaceTabPaddingX": 8.0,
             "WorkspaceTabSpacing": 3.0,
             "WorkspaceTabRounding": 4.0,
             "WorkspaceTabActiveBackground": {
@@ -925,23 +925,23 @@
             }
         },
         "Checkbox": {
-            "BoxSizeScale": 1.7100000381469727,
+            "BoxSizeScale": 1.0,
             "CheckScale": 0.8999999761581421,
             "Rounding": 2.0
         },
         "AssetBrowser": {
-            "ScrollbarWidthFactor": 2.0,
+            "ScrollbarWidthFactor": 0.5,
             "SplitterWidthScale": 0.44999998807907107,
             "MinTreeWidthScale": 6.0,
             "MinContentWidthScale": 8.0,
             "DefaultTreeWidthScale": 10.0,
-            "DefaultTreeWidthFraction": 0.546999990940094,
+            "DefaultTreeWidthFraction": 0.44999998807907107,
             "SplitterActiveLineWidth": 2.0,
             "SplitterLineWidth": 1.0,
             "SearchMinWidthScale": 6.0,
-            "SearchWidthFraction": 0.28600001335144045,
-            "ViewControlButtonSize": 29.5,
-            "TextBarHeight": 30.0,
+            "SearchWidthFraction": 0.23999999463558198,
+            "ViewControlButtonSize": 28.0,
+            "TextBarHeight": 28.0,
             "ViewControlIconSizeScale": 1.0499999523162842,
             "ViewControlRoundingFactor": 0.125,
             "ViewControlDividerInset": 1.0,
@@ -1002,13 +1002,13 @@
             "ThumbnailCellPaddingFactor": 0.5
         },
         "Log": {
-            "SearchMinWidthScale": 15.0,
-            "PopupRoundingScale": 13.100000381469727,
-            "FilterFramePaddingYScale": 1.5499999523162842,
+            "SearchMinWidthScale": 5.0,
+            "PopupRoundingScale": 4.0,
+            "FilterFramePaddingYScale": 1.25,
             "ItemSpacingYScale": 0.0,
-            "WindowPaddingXScale": 13.5,
-            "WindowPaddingYScale": 23.700000762939454,
-            "ActivityOutlineRounding": 16.299999237060548
+            "WindowPaddingXScale": 12.0,
+            "WindowPaddingYScale": 4.0,
+            "ActivityOutlineRounding": 2.0
         },
         "SceneView": {
             "HeaderExtraHeightScale": 4.0,
@@ -1046,13 +1046,13 @@
             "PropertyColumnWidthScale": 6.0
         },
         "IconWindow": {
-            "ButtonSize": 28.0,
+            "ButtonSize": 32.0,
             "ButtonSpacing": 4.0,
             "DefaultWidth": 480.0,
             "DefaultHeight": 420.0
         },
         "Chrome": {
-            "OutlineExpand": 1.2000000476837159,
+            "OutlineExpand": 1.0,
             "OutlineThickness": 1.5,
             "TooltipPadding": 5.0,
             "StressLineWidthFactor": 0.6000000238418579,
