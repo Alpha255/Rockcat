@@ -1,6 +1,6 @@
 #include "Editor/Panels/LogConsolePanel.h"
 #include "Editor/ImGuiDrawing.h"
-#include "Editor/ImGuiUIStyle.h"
+#include "Editor/Theme/ImTheme.h"
 #include "Editor/Icons/Icons.h"
 
 #include <algorithm>
@@ -10,9 +10,9 @@ namespace
 	/// Keeps the console bounded when logging outpaces the UI thread.
 	constexpr size_t MaxLogMessages = 10000u;
 
-	const ImGuiUIStyle& UIStyle()
+	const ImTheme& UIStyle()
 	{
-		return ImGuiUIStyle::Get();
+		return ImTheme::Get();
 	}
 
 }

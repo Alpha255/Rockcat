@@ -1,6 +1,6 @@
 #include "Editor/Panels/SceneOutlinerPanel.h"
 #include "Editor/Icons/Icons.h"
-#include "Editor/ImGuiUIStyle.h"
+#include "Editor/Theme/ImTheme.h"
 #include "Core/Definitions.h"
 #include "Paths.h"
 
@@ -111,7 +111,7 @@ void SceneOutlinerPanel::OnDraw()
 		ImGuiTableFlags_RowBg |
 		ImGuiTableFlags_SizingStretchProp))
 	{
-		ImGui::TableSetupColumn("Property", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * ImGuiUIStyle::Get().SceneOutliner.PropertyColumnWidthScale);
+		ImGui::TableSetupColumn("Property", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * ImTheme::Get().SceneOutliner.PropertyColumnWidthScale);
 		ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch);
 
 		const std::string Name = PathToUtf8(AssetPath.filename());

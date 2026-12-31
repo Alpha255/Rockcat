@@ -1,7 +1,7 @@
 #include "Editor/ImGuiExtensions.h"
 #include "Editor/ImGuiConfiguration.h"
 #include "Editor/ImGuiDrawing.h"
-#include "Editor/ImGuiUIStyle.h"
+#include "Editor/Theme/ImTheme.h"
 #include "Editor/Icons/Icons.h"
 
 #include <algorithm>
@@ -11,7 +11,7 @@ namespace
 {
 	constexpr float BlenderCheckboxRoundness = 0.2f;
 
-	ImU32 GetBlenderCheckboxFillColor(const ImGuiUIPalette& Palette, bool Value, bool Hovered, bool Held)
+	ImU32 GetBlenderCheckboxFillColor(const ImPalette& Palette, bool Value, bool Hovered, bool Held)
 	{
 		return ImGui::GetColorU32(
 			Held
@@ -74,7 +74,7 @@ namespace ImGui
 {
 	void DrawItemActivityOutline(float Rounding, bool DrawWhenInactive)
 	{
-		const ImGuiUIStyle& Ui = ImGuiUIStyle::Get();
+		const ImTheme& Ui = ImTheme::Get();
 		IImGuiDrawList& DrawList = ImGuiDrawList::Get();
 		const ImRect ExpandedRect(
 			ImGui::GetItemRectMin() - Ui.Chrome.OutlineExpand,
@@ -106,7 +106,7 @@ namespace ImGui
 
 	void DrawToolTip(const char* Tip)
 	{
-		const float Padding = ImGuiUIStyle::Get().Chrome.TooltipPadding;
+		const float Padding = ImTheme::Get().Chrome.TooltipPadding;
 		IMGUI_SCOPED_STYLE(ImGuiStyleVar_WindowPadding, Math::Vector2(Padding, Padding));
 
 		if (ImGui::IsItemHovered())
@@ -143,7 +143,7 @@ namespace ImGui
 
 					const ImVec4& LineColor = ImGui::IsItemActivated() ? Context.Style.Colors[ImGuiCol_Text] : Context.Style.Colors[ImGuiCol_TextDisabled];
 					float LineY = TextSize.y + Pos.y;
-					const ImGuiChromeStyle& Chrome = ImGuiUIStyle::Get().Chrome;
+					const ImChromeStyle& Chrome = ImTheme::Get().Chrome;
 					ImGuiDrawList::Get().DrawLine(
 						ImVec2(Pos.x + TextSize.x, LineY),
 						ImVec2(Pos.x + TextSize.x + CharSize.x * Chrome.StressLineWidthFactor, LineY),
@@ -177,7 +177,7 @@ namespace ImGui
 	bool SearchInputWithIcon(const char* Id, const char* Hint, const char* Icon, char* Buffer, int BufferSize, float Width)
 	{
 		const ImGuiStyle& Style = ImGui::GetStyle();
-		const ImGuiUIStyle& Ui = ImGuiUIStyle::Get();
+		const ImTheme& Ui = ImTheme::Get();
 		const float FontSize = ImGui::GetFontSize();
 		const float UiScale = FontSize / Ui.UiScaleReferenceFontSize;
 		const float SearchHeight = std::max(Ui.AssetBrowser.ViewControlButtonSize, Ui.AssetBrowser.TextBarHeight) * UiScale;
@@ -234,8 +234,8 @@ namespace ImGui
 
 	bool BlenderCheckbox(const char* Label, bool& Value)
 	{
-		const ImGuiUIStyle& UiStyle = ImGuiUIStyle::Get();
-		const ImGuiUIPalette& Palette = UiStyle.Palette;
+		const ImTheme& UiStyle = ImTheme::Get();
+		const ImPalette& Palette = UiStyle.Palette;
 		const float FrameHeight = ImGui::GetFrameHeight();
 		const float BoxSize = ImGui::GetFontSize() * UiStyle.Checkbox.BoxSizeScale;
 		const float LabelSpacing = ImGui::GetStyle().ItemInnerSpacing.x;
@@ -289,8 +289,8 @@ namespace ImGui
 
 	bool BlenderCheckBox2(const char* Label, bool& Value)
 	{
-		const ImGuiUIStyle& UiStyle = ImGuiUIStyle::Get();
-		const ImGuiUIPalette& Palette = UiStyle.Palette;
+		const ImTheme& UiStyle = ImTheme::Get();
+		const ImPalette& Palette = UiStyle.Palette;
 		const float FrameHeight = ImGui::GetFrameHeight();
 		const float BoxSize = ImGui::GetFontSize() * UiStyle.Checkbox.BoxSizeScale;
 		const float LabelSpacing = ImGui::GetStyle().ItemInnerSpacing.x;
@@ -345,8 +345,8 @@ namespace ImGui
 			return BlenderCheckbox(Label, Value);
 		}
 
-		const ImGuiUIStyle& UiStyle = ImGuiUIStyle::Get();
-		const ImGuiUIPalette& Palette = UiStyle.Palette;
+		const ImTheme& UiStyle = ImTheme::Get();
+		const ImPalette& Palette = UiStyle.Palette;
 		const float FrameHeight = ImGui::GetFrameHeight();
 		const float BoxSize = ImGui::GetFontSize() * UiStyle.Checkbox.BoxSizeScale;
 		const float LabelSpacing = ImGui::GetStyle().ItemInnerSpacing.x;

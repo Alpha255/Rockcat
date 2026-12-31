@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Editor/ImGuiConfiguration.h"
+#include "Editor/Theme/ImThemeEditor.h"
 #include "Editor/AssetThumbnailProvider.h"
 
 #include <cstdint>
@@ -32,10 +33,10 @@ protected:
 private:
 	struct ScopedDockSpace
 	{
-		ScopedDockSpace(const char* const DockSpaceName, const std::vector<std::shared_ptr<class ImGuiPanel>>& Panels, const ImGuiEditorStyle& InEditorStyle);
+		ScopedDockSpace(const char* const DockSpaceName, const std::vector<std::shared_ptr<class ImGuiPanel>>& Panels, const ImDockStyle& InDockStyle);
 		~ScopedDockSpace();
 
-		void RebuildDefaultLayout(const std::vector<std::shared_ptr<class ImGuiPanel>>& Panels, const ImVec2& DockSpaceSize, const ImGuiEditorStyle& InEditorStyle);
+		void RebuildDefaultLayout(const std::vector<std::shared_ptr<class ImGuiPanel>>& Panels, const ImVec2& DockSpaceSize, const ImDockStyle& InDockStyle);
 
 		bool Open;
 		ImGuiDockNodeFlags DockNodeFlags;
@@ -96,12 +97,12 @@ private:
 		ImVec2& UvMax) const;
 	void DrawCheckBox2TestPopup();
 	void DrawFontTestWindow();
-	const ImGuiEditorStyle& GetEditorStyle() const;
 
 	std::shared_ptr<ImGuiConfiguration> Configs;
 	std::vector<std::shared_ptr<class ImGuiPanel>> Panels;
 	FAssetThumbnailProvider FontTestThumbnailProvider;
 	std::vector<std::string> RecentScenes;
+	ImThemeEditor ThemeEditor;
 	bool ShowThemeEditor = false;
 	bool ShowAboutWindow = false;
 	bool ShowIconWindow = false;

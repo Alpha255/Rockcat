@@ -1,13 +1,9 @@
 #pragma once
 
-#include "Asset/JsonAsset.h"
 #include "Editor/ImGuiExtensions.h"
-#include "Paths.h"
-
-#include <memory>
 
 /// Colors shared by the custom-drawn editor panels.
-struct ImGuiUIPalette
+struct ImPalette
 {
 	ImVec4 Accent = ImVec4(0.278431f, 0.447059f, 0.701961f, 1.0f);
 	ImVec4 AccentHovered = ImVec4(0.337255f, 0.521569f, 0.768627f, 1.0f);
@@ -84,7 +80,120 @@ struct ImGuiUIPalette
 	}
 };
 
-struct ImGuiCheckboxStyle
+/// Metrics of the topbar that sits to the right of the main menu bar.
+struct ImTopbarStyle
+{
+	float TopbarSectionSpacing = 24.0f;
+	float TopbarSeparatorInset = 4.0f;
+	float TopbarSeparatorWidth = 1.0f;
+	float TopbarSeparatorThickness = 1.0f;
+	float TopbarTabsSpacing = 8.0f;
+	float TopbarTabsEndGap = 8.0f;
+	ImVec4 TopbarSeparatorColor = ImVec4(0.2745098f, 0.2745098f, 0.2745098f, 1.0f);
+
+	template<class Archive>
+	void serialize(Archive& Ar)
+	{
+		Ar(
+			CEREAL_NVP(TopbarSectionSpacing),
+			CEREAL_NVP(TopbarSeparatorInset),
+			CEREAL_NVP(TopbarSeparatorWidth),
+			CEREAL_NVP(TopbarSeparatorThickness),
+			CEREAL_NVP(TopbarTabsSpacing),
+			CEREAL_NVP(TopbarTabsEndGap),
+			CEREAL_NVP(TopbarSeparatorColor));
+	}
+};
+
+/// Colors and metrics of the main menu bar and its popup menus.
+struct ImMenubarStyle
+{
+	ImVec4 MenuBarBackground = ImVec4(0.0941176f, 0.0941176f, 0.0941176f, 1.0f);
+	ImVec4 MenuBarText = ImVec4(0.9019608f, 0.9019608f, 0.9019608f, 1.0f);
+	ImVec4 MenuBarTextDisabled = ImVec4(0.5019608f, 0.5019608f, 0.5019608f, 1.0f);
+	ImVec4 MenuHeader = ImVec4(0.1882353f, 0.1882353f, 0.1882353f, 1.0f);
+	ImVec4 MenuHeaderHovered = ImVec4(0.2784314f, 0.4470588f, 0.7019608f, 1.0f);
+	ImVec4 MenuHeaderActive = ImVec4(0.2156863f, 0.3529412f, 0.5529412f, 1.0f);
+	ImVec4 MenuPopupBackground = ImVec4(0.1372549f, 0.1372549f, 0.1372549f, 0.9803922f);
+	ImVec4 MenuFrameBackground = ImVec4(0.1450980f, 0.1450980f, 0.1450980f, 1.0f);
+	ImVec4 MenuFrameBackgroundHovered = ImVec4(0.1882353f, 0.1882353f, 0.1882353f, 1.0f);
+	ImVec4 MenuFrameBackgroundActive = ImVec4(0.2392157f, 0.2392157f, 0.2392157f, 1.0f);
+	ImVec4 MenuBorder = ImVec4(0.0705882f, 0.0705882f, 0.0705882f, 1.0f);
+	ImVec4 MenuSeparator = ImVec4(0.2392157f, 0.2392157f, 0.2392157f, 1.0f);
+
+	template<class Archive>
+	void serialize(Archive& Ar)
+	{
+		Ar(
+			CEREAL_NVP(MenuBarBackground),
+			CEREAL_NVP(MenuBarText),
+			CEREAL_NVP(MenuBarTextDisabled),
+			CEREAL_NVP(MenuHeader),
+			CEREAL_NVP(MenuHeaderHovered),
+			CEREAL_NVP(MenuHeaderActive),
+			CEREAL_NVP(MenuPopupBackground),
+			CEREAL_NVP(MenuFrameBackground),
+			CEREAL_NVP(MenuFrameBackgroundHovered),
+			CEREAL_NVP(MenuFrameBackgroundActive),
+			CEREAL_NVP(MenuBorder),
+			CEREAL_NVP(MenuSeparator));
+	}
+};
+
+/// Metrics of the editor dock space and its default layout.
+struct ImDockStyle
+{
+	ImVec2 PanelWindowPadding = ImVec2(0.0f, 2.0f);
+	/// Kept under its former name for existing theme files; width fraction of the Scene Outliner pane.
+	float InspectorSplit = 0.24f;
+	float BottomSplit = 0.30f;
+	float AssetBrowserSplit = 0.45f;
+	float DockSpaceWindowRounding = 0.0f;
+	float DockSpaceWindowBorderSize = 0.0f;
+	ImVec2 DockSpaceWindowPadding = ImVec2(0.0f, 0.0f);
+
+	template<class Archive>
+	void serialize(Archive& Ar)
+	{
+		Ar(
+			CEREAL_NVP(PanelWindowPadding),
+			CEREAL_NVP(InspectorSplit),
+			CEREAL_NVP(BottomSplit),
+			CEREAL_NVP(AssetBrowserSplit),
+			CEREAL_NVP(DockSpaceWindowRounding),
+			CEREAL_NVP(DockSpaceWindowBorderSize),
+			CEREAL_NVP(DockSpaceWindowPadding));
+	}
+};
+
+/// Colors and metrics of the workspace tabs in the topbar.
+struct ImTabStyle
+{
+	float WorkspaceTabPaddingX = 8.0f;
+	float WorkspaceTabSpacing = 3.0f;
+	float WorkspaceTabRounding = 4.0f;
+	ImVec4 WorkspaceTabActiveBackground = ImVec4(0.2392157f, 0.2392157f, 0.2392157f, 1.0f);
+	ImVec4 WorkspaceTabHoveredBackground = ImVec4(0.1686275f, 0.1686275f, 0.1686275f, 1.0f);
+	ImVec4 WorkspaceTabActiveText = ImVec4(1.0f, 1.0f, 1.0f, 1.0f);
+	ImVec4 WorkspaceTabHoveredText = ImVec4(0.9019608f, 0.9019608f, 0.9019608f, 1.0f);
+	ImVec4 WorkspaceTabText = ImVec4(0.7215686f, 0.7215686f, 0.7215686f, 1.0f);
+
+	template<class Archive>
+	void serialize(Archive& Ar)
+	{
+		Ar(
+			CEREAL_NVP(WorkspaceTabPaddingX),
+			CEREAL_NVP(WorkspaceTabSpacing),
+			CEREAL_NVP(WorkspaceTabRounding),
+			CEREAL_NVP(WorkspaceTabActiveBackground),
+			CEREAL_NVP(WorkspaceTabHoveredBackground),
+			CEREAL_NVP(WorkspaceTabActiveText),
+			CEREAL_NVP(WorkspaceTabHoveredText),
+			CEREAL_NVP(WorkspaceTabText));
+	}
+};
+
+struct ImCheckboxStyle
 {
 	float BoxSizeScale = 1.0f;
 	float CheckScale = 0.9f;
@@ -97,7 +206,7 @@ struct ImGuiCheckboxStyle
 	}
 };
 
-struct ImGuiAssetBrowserStyle
+struct ImAssetBrowserStyle
 {
 	float ScrollbarWidthFactor = 0.5f;
 	float SplitterWidthScale = 0.45f;
@@ -213,7 +322,7 @@ struct ImGuiAssetBrowserStyle
 	}
 };
 
-struct ImGuiLogStyle
+struct ImLogStyle
 {
 	float SearchMinWidthScale = 5.0f;
 	float PopupRoundingScale = 4.0f;
@@ -234,7 +343,7 @@ struct ImGuiLogStyle
 	}
 };
 
-struct ImGuiSceneViewStyle
+struct ImSceneViewStyle
 {
 	float HeaderExtraHeightScale = 4.0f;
 	float HeaderBorderThickness = 1.0f;
@@ -289,7 +398,7 @@ struct ImGuiSceneViewStyle
 	}
 };
 
-struct ImGuiSceneOutlinerStyle
+struct ImSceneOutlinerStyle
 {
 	float PropertyColumnWidthScale = 6.0f;
 
@@ -300,7 +409,7 @@ struct ImGuiSceneOutlinerStyle
 	}
 };
 
-struct ImGuiIconWindowStyle
+struct ImIconWindowStyle
 {
 	float ButtonSize = 32.0f;
 	float ButtonSpacing = 4.0f;
@@ -315,7 +424,7 @@ struct ImGuiIconWindowStyle
 	}
 };
 
-struct ImGuiChromeStyle
+struct ImChromeStyle
 {
 	float OutlineExpand = 1.0f;
 	float OutlineThickness = 1.5f;
@@ -328,51 +437,5 @@ struct ImGuiChromeStyle
 	{
 		Ar(CEREAL_NVP(OutlineExpand), CEREAL_NVP(OutlineThickness), CEREAL_NVP(TooltipPadding),
 			CEREAL_NVP(StressLineWidthFactor), CEREAL_NVP(StressLineThickness));
-	}
-};
-
-/// Shared custom-drawn UI metrics, loaded from Configs/UIStyle.json. Defaults mirror the values the
-/// editor used before these knobs became configurable.
-struct ImGuiUIStyle : public JsonAsset<ImGuiUIStyle>
-{
-	using BaseClass = JsonAsset<ImGuiUIStyle>;
-	using BaseClass::BaseClass;
-
-	float UiScaleReferenceFontSize = 18.0f;
-	float PanelHeaderHeight = 34.0f;
-	float BottomTabWidth = 160.0f;
-	float BottomTabSpacing = 2.0f;
-	ImGuiUIPalette Palette;
-	ImGuiCheckboxStyle Checkbox;
-	ImGuiAssetBrowserStyle AssetBrowser;
-	ImGuiLogStyle Log;
-	ImGuiSceneViewStyle SceneView;
-	ImGuiSceneOutlinerStyle SceneOutliner;
-	ImGuiIconWindowStyle IconWindow;
-	ImGuiChromeStyle Chrome;
-
-	template<class Archive>
-	void serialize(Archive& Ar)
-	{
-		Ar(
-			CEREAL_BASE(BaseClass),
-			CEREAL_NVP(UiScaleReferenceFontSize),
-			CEREAL_NVP(PanelHeaderHeight),
-			CEREAL_NVP(BottomTabWidth),
-			CEREAL_NVP(BottomTabSpacing),
-			CEREAL_NVP(Palette),
-			CEREAL_NVP(Checkbox),
-			CEREAL_NVP(AssetBrowser),
-			CEREAL_NVP(Log),
-			CEREAL_NVP(SceneView),
-			CEREAL_NVP(SceneOutliner),
-			CEREAL_NVP(IconWindow),
-			CEREAL_NVP(Chrome));
-	}
-
-	static const ImGuiUIStyle& Get()
-	{
-		static std::shared_ptr<ImGuiUIStyle> Loaded = JsonAsset<ImGuiUIStyle>::Load(Paths::ConfigPath() / "UIStyle.json");
-		return *Loaded;
 	}
 };

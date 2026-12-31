@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Editor/ImGuiTheme.h"
+#include "Editor/Theme/ImTheme.h"
 #include "Core/Math/Color.h"
 
 struct ImGuiFontConfigs : public ImFontConfig
@@ -164,7 +164,9 @@ public:
 
 	void SetTheme(const std::string& ThemeName, bool Force = false);
 	void SetTheme(const char* const ThemeName, bool Force = false);
-	ImGuiTheme* GetTheme() const { return Theme; }
+	ImTheme* GetTheme() const { return Theme; }
+	/// Re-applies the active theme to the live ImGui style after it has been edited in place.
+	void ApplyTheme();
 
 	/// Device pixels per logical pixel the editor is drawn at. Everything is authored at 1.0 and
 	/// stretched from there, so the UI keeps the same physical size on every monitor.
@@ -194,14 +196,9 @@ protected:
 private:
 	friend class ImGuiEditor;
 
-	std::unordered_map<std::string, std::shared_ptr<ImGuiTheme>>& GetThemes() { return Themes; }
+	std::unordered_map<std::string, std::shared_ptr<ImTheme>>& GetThemes() { return Themes; }
 
-	/// Re-assigns the selected theme and stretches it to the current density afterwards. The style
-	/// object is replaced wholesale by the assignment, so this has to run after every one of them,
-	/// including theme switches at runtime.
-	void ApplyTheme();
-
-	ImGuiTheme* Theme = nullptr;
+	ImTheme* Theme = nullptr;
 	std::string DefaultTheme;
 	std::string DefaultFont = "Inter";
 
@@ -214,7 +211,7 @@ private:
 	/// automatic: derive the initial width from the current font metrics and available space.
 	float AssetBrowserTreeWidthFraction = 0.0f;
 
-	std::unordered_map<std::string, std::shared_ptr<ImGuiTheme>> Themes;
+	std::unordered_map<std::string, std::shared_ptr<ImTheme>> Themes;
 	std::map<std::string, ImGuiFont> Fonts;
 
 	void LoadDefaultFonts();

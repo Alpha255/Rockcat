@@ -3,7 +3,7 @@
 #include "Editor/Icons/Icons.h"
 #include "Editor/Icons/ViewportToolAtlas.h"
 #include "Editor/ImGuiDrawing.h"
-#include "Editor/ImGuiUIStyle.h"
+#include "Editor/Theme/ImTheme.h"
 #include "Paths.h"
 
 #include <algorithm>
@@ -20,9 +20,9 @@ namespace
 {
 	constexpr int32_t ViewportToolCount = 4;
 
-	const ImGuiUIStyle& UIStyle()
+	const ImTheme& UIStyle()
 	{
-		return ImGuiUIStyle::Get();
+		return ImTheme::Get();
 	}
 
 	Math::Color ToColor(const ImVec4& Color)
@@ -47,7 +47,7 @@ namespace
 	/// 1.25x the icon size, a tool button is UI_UNIT_Y * 1.75 high, and the region is 56 units wide.
 	ViewportToolLayout GetViewportToolLayout(const ImVec2& ViewportMin)
 	{
-		const ImGuiSceneViewStyle& ToolStyle = UIStyle().SceneView;
+		const ImSceneViewStyle& ToolStyle = UIStyle().SceneView;
 		ViewportToolLayout Layout;
 		Layout.UiScale = ImGui::GetFontSize() / UIStyle().UiScaleReferenceFontSize;
 		Layout.IconSize = ToolStyle.ToolIconSizeScale * Layout.UiScale;
@@ -505,7 +505,7 @@ void SceneViewPanel::DrawViewport()
 			{ 0.0f, 0.0f, 1.0f },
 		};
 		const char* const AxisLabels[3] = { "X", "Y", "Z" };
-		const ImGuiUIPalette& Palette = UIStyle().Palette;
+		const ImPalette& Palette = UIStyle().Palette;
 		const ImU32 AxisColors[3] =
 		{
 			ImGui::GetColorU32(Palette.GizmoAxisX),

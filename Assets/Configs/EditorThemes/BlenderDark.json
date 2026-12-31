@@ -1,0 +1,1062 @@
+{
+    "struct ImTheme": {
+        "class JsonAsset<struct ImTheme>": {
+            "class Asset": {
+                "class File": {
+                    "LastWriteTime": 1798689381
+                }
+            }
+        },
+        "Alpha": 1.0,
+        "DisabledAlpha": 0.6000000238418579,
+        "WindowPadding": {
+            "Vec2.x": 8.0,
+            "Vec2.y": 8.0
+        },
+        "WindowRounding": 0.0,
+        "WindowBorderSize": 1.0,
+        "WindowMinSize": {
+            "Vec2.x": 32.0,
+            "Vec2.y": 32.0
+        },
+        "WindowTitleAlign": {
+            "Vec2.x": 0.0,
+            "Vec2.y": 0.5
+        },
+        "WindowMenuButtonPosition": 0,
+        "ChildRounding": 0.0,
+        "ChildBorderSize": 1.0,
+        "PopupRounding": 4.0,
+        "PopupBorderSize": 1.0,
+        "FramePadding": {
+            "Vec2.x": 4.0,
+            "Vec2.y": 3.0
+        },
+        "FrameRounding": 0.0,
+        "FrameBorderSize": 0.0,
+        "ItemSpacing": {
+            "Vec2.x": 8.0,
+            "Vec2.y": 4.0
+        },
+        "ItemInnerSpacing": {
+            "Vec2.x": 4.0,
+            "Vec2.y": 4.0
+        },
+        "CellPadding": {
+            "Vec2.x": 4.0,
+            "Vec2.y": 2.0
+        },
+        "TouchExtraPadding": {
+            "Vec2.x": 0.0,
+            "Vec2.y": 0.0
+        },
+        "IndentSpacing": 21.0,
+        "ColumnsMinSpacing": 6.0,
+        "ScrollbarSize": 14.0,
+        "ScrollbarRounding": 9.0,
+        "GrabMinSize": 12.0,
+        "GrabRounding": 0.0,
+        "LogSliderDeadzone": 4.0,
+        "TabRounding": 5.0,
+        "TabBorderSize": 0.0,
+        "TabCloseButtonMinWidthSelected": -1.0,
+        "TabCloseButtonMinWidthUnselected": 0.0,
+        "TabBarBorderSize": 1.0,
+        "TabBarOverlineSize": 1.0,
+        "TableAngledHeadersAngle": 0.6108652353286743,
+        "TableAngledHeadersTextAlign": {
+            "Vec2.x": 0.5,
+            "Vec2.y": 0.0
+        },
+        "ColorButtonPosition": 1,
+        "ButtonTextAlign": {
+            "Vec2.x": 0.5,
+            "Vec2.y": 0.5
+        },
+        "SelectableTextAlign": {
+            "Vec2.x": 0.0,
+            "Vec2.y": 0.0
+        },
+        "SeparatorTextBorderSize": 3.0,
+        "SeparatorTextAlign": {
+            "Vec2.x": 0.0,
+            "Vec2.y": 0.5
+        },
+        "SeparatorTextPadding": {
+            "Vec2.x": 20.0,
+            "Vec2.y": 3.0
+        },
+        "DisplayWindowPadding": {
+            "Vec2.x": 19.0,
+            "Vec2.y": 19.0
+        },
+        "DisplaySafeAreaPadding": {
+            "Vec2.x": 3.0,
+            "Vec2.y": 3.0
+        },
+        "DockingSeparatorSize": 2.0,
+        "MouseCursorScale": 1.0,
+        "AntiAliasedLines": true,
+        "AntiAliasedLinesUseTex": true,
+        "AntiAliasedFill": true,
+        "CurveTessellationTol": 0.1899999976158142,
+        "CircleTessellationMaxError": 0.30000001192092898,
+        "Colors": {
+            "value0": {
+                "Vec4.x": 1.0,
+                "Vec4.y": 1.0,
+                "Vec4.z": 1.0,
+                "Vec4.w": 1.0
+            },
+            "value1": {
+                "Vec4.x": 0.5,
+                "Vec4.y": 0.5,
+                "Vec4.z": 0.5,
+                "Vec4.w": 1.0
+            },
+            "value2": {
+                "Vec4.x": 0.05999999865889549,
+                "Vec4.y": 0.05999999865889549,
+                "Vec4.z": 0.05999999865889549,
+                "Vec4.w": 0.9399999976158142
+            },
+            "value3": {
+                "Vec4.x": 0.0,
+                "Vec4.y": 0.0,
+                "Vec4.z": 0.0,
+                "Vec4.w": 0.0
+            },
+            "value4": {
+                "Vec4.x": 0.07999999821186066,
+                "Vec4.y": 0.07999999821186066,
+                "Vec4.z": 0.07999999821186066,
+                "Vec4.w": 0.9399999976158142
+            },
+            "value5": {
+                "Vec4.x": 0.4300000071525574,
+                "Vec4.y": 0.4300000071525574,
+                "Vec4.z": 0.5,
+                "Vec4.w": 0.5
+            },
+            "value6": {
+                "Vec4.x": 0.0,
+                "Vec4.y": 0.0,
+                "Vec4.z": 0.0,
+                "Vec4.w": 0.0
+            },
+            "value7": {
+                "Vec4.x": 0.1599999964237213,
+                "Vec4.y": 0.28999999165534975,
+                "Vec4.z": 0.47999998927116396,
+                "Vec4.w": 0.5400000214576721
+            },
+            "value8": {
+                "Vec4.x": 0.25999999046325686,
+                "Vec4.y": 0.5899999737739563,
+                "Vec4.z": 0.9800000190734863,
+                "Vec4.w": 0.4000000059604645
+            },
+            "value9": {
+                "Vec4.x": 0.25999999046325686,
+                "Vec4.y": 0.5899999737739563,
+                "Vec4.z": 0.9800000190734863,
+                "Vec4.w": 0.6700000166893005
+            },
+            "value10": {
+                "Vec4.x": 0.03999999910593033,
+                "Vec4.y": 0.03999999910593033,
+                "Vec4.z": 0.03999999910593033,
+                "Vec4.w": 1.0
+            },
+            "value11": {
+                "Vec4.x": 0.1599999964237213,
+                "Vec4.y": 0.28999999165534975,
+                "Vec4.z": 0.47999998927116396,
+                "Vec4.w": 1.0
+            },
+            "value12": {
+                "Vec4.x": 0.0,
+                "Vec4.y": 0.0,
+                "Vec4.z": 0.0,
+                "Vec4.w": 0.5099999904632568
+            },
+            "value13": {
+                "Vec4.x": 0.14000000059604646,
+                "Vec4.y": 0.14000000059604646,
+                "Vec4.z": 0.14000000059604646,
+                "Vec4.w": 1.0
+            },
+            "value14": {
+                "Vec4.x": 0.019999999552965165,
+                "Vec4.y": 0.019999999552965165,
+                "Vec4.z": 0.019999999552965165,
+                "Vec4.w": 0.5299999713897705
+            },
+            "value15": {
+                "Vec4.x": 0.3100000023841858,
+                "Vec4.y": 0.3100000023841858,
+                "Vec4.z": 0.3100000023841858,
+                "Vec4.w": 1.0
+            },
+            "value16": {
+                "Vec4.x": 0.4099999964237213,
+                "Vec4.y": 0.4099999964237213,
+                "Vec4.z": 0.4099999964237213,
+                "Vec4.w": 1.0
+            },
+            "value17": {
+                "Vec4.x": 0.5099999904632568,
+                "Vec4.y": 0.5099999904632568,
+                "Vec4.z": 0.5099999904632568,
+                "Vec4.w": 1.0
+            },
+            "value18": {
+                "Vec4.x": 0.25999999046325686,
+                "Vec4.y": 0.5899999737739563,
+                "Vec4.z": 0.9800000190734863,
+                "Vec4.w": 1.0
+            },
+            "value19": {
+                "Vec4.x": 0.22499999403953553,
+                "Vec4.y": 0.48499995470046999,
+                "Vec4.z": 0.8049999475479126,
+                "Vec4.w": 0.4490000009536743
+            },
+            "value20": {
+                "Vec4.x": 0.23999999463558198,
+                "Vec4.y": 0.5199999809265137,
+                "Vec4.z": 0.8799999952316284,
+                "Vec4.w": 1.0
+            },
+            "value21": {
+                "Vec4.x": 0.25999999046325686,
+                "Vec4.y": 0.5899999737739563,
+                "Vec4.z": 0.9800000190734863,
+                "Vec4.w": 1.0
+            },
+            "value22": {
+                "Vec4.x": 0.25999999046325686,
+                "Vec4.y": 0.5899999737739563,
+                "Vec4.z": 0.9800000190734863,
+                "Vec4.w": 0.4000000059604645
+            },
+            "value23": {
+                "Vec4.x": 0.25999999046325686,
+                "Vec4.y": 0.5899999737739563,
+                "Vec4.z": 0.9800000190734863,
+                "Vec4.w": 1.0
+            },
+            "value24": {
+                "Vec4.x": 0.05999999865889549,
+                "Vec4.y": 0.5299999713897705,
+                "Vec4.z": 0.9800000190734863,
+                "Vec4.w": 1.0
+            },
+            "value25": {
+                "Vec4.x": 0.25999999046325686,
+                "Vec4.y": 0.5899999737739563,
+                "Vec4.z": 0.9800000190734863,
+                "Vec4.w": 0.3100000023841858
+            },
+            "value26": {
+                "Vec4.x": 0.25999999046325686,
+                "Vec4.y": 0.5899999737739563,
+                "Vec4.z": 0.9800000190734863,
+                "Vec4.w": 0.800000011920929
+            },
+            "value27": {
+                "Vec4.x": 0.25999999046325686,
+                "Vec4.y": 0.5899999737739563,
+                "Vec4.z": 0.9800000190734863,
+                "Vec4.w": 1.0
+            },
+            "value28": {
+                "Vec4.x": 0.4300000071525574,
+                "Vec4.y": 0.4300000071525574,
+                "Vec4.z": 0.5,
+                "Vec4.w": 0.5
+            },
+            "value29": {
+                "Vec4.x": 0.10000000149011612,
+                "Vec4.y": 0.4000000059604645,
+                "Vec4.z": 0.75,
+                "Vec4.w": 0.7799999713897705
+            },
+            "value30": {
+                "Vec4.x": 0.10000000149011612,
+                "Vec4.y": 0.4000000059604645,
+                "Vec4.z": 0.75,
+                "Vec4.w": 1.0
+            },
+            "value31": {
+                "Vec4.x": 0.25999999046325686,
+                "Vec4.y": 0.5899999737739563,
+                "Vec4.z": 0.9800000190734863,
+                "Vec4.w": 0.20000000298023225
+            },
+            "value32": {
+                "Vec4.x": 0.25999999046325686,
+                "Vec4.y": 0.5899999737739563,
+                "Vec4.z": 0.9800000190734863,
+                "Vec4.w": 0.6700000166893005
+            },
+            "value33": {
+                "Vec4.x": 0.25999999046325686,
+                "Vec4.y": 0.5899999737739563,
+                "Vec4.z": 0.9800000190734863,
+                "Vec4.w": 0.949999988079071
+            },
+            "value34": {
+                "Vec4.x": 1.0,
+                "Vec4.y": 1.0,
+                "Vec4.z": 1.0,
+                "Vec4.w": 1.0
+            },
+            "value35": {
+                "Vec4.x": 0.25999999046325686,
+                "Vec4.y": 0.5899999737739563,
+                "Vec4.z": 0.9800000190734863,
+                "Vec4.w": 0.800000011920929
+            },
+            "value36": {
+                "Vec4.x": 0.17999999225139619,
+                "Vec4.y": 0.34999996423721316,
+                "Vec4.z": 0.5800000429153442,
+                "Vec4.w": 0.8619999885559082
+            },
+            "value37": {
+                "Vec4.x": 0.19999998807907105,
+                "Vec4.y": 0.4099999666213989,
+                "Vec4.z": 0.6800000071525574,
+                "Vec4.w": 1.0
+            },
+            "value38": {
+                "Vec4.x": 0.25999999046325686,
+                "Vec4.y": 0.5899999737739563,
+                "Vec4.z": 0.9800000190734863,
+                "Vec4.w": 1.0
+            },
+            "value39": {
+                "Vec4.x": 0.06800000369548798,
+                "Vec4.y": 0.10199998319149018,
+                "Vec4.z": 0.14800003170967103,
+                "Vec4.w": 0.9724000096321106
+            },
+            "value40": {
+                "Vec4.x": 0.13599997758865357,
+                "Vec4.y": 0.2619999647140503,
+                "Vec4.z": 0.42399999499320986,
+                "Vec4.w": 1.0
+            },
+            "value41": {
+                "Vec4.x": 0.5,
+                "Vec4.y": 0.5,
+                "Vec4.z": 0.5,
+                "Vec4.w": 0.0
+            },
+            "value42": {
+                "Vec4.x": 0.25999999046325686,
+                "Vec4.y": 0.5899999737739563,
+                "Vec4.z": 0.9800000190734863,
+                "Vec4.w": 0.699999988079071
+            },
+            "value43": {
+                "Vec4.x": 0.20000000298023225,
+                "Vec4.y": 0.20000000298023225,
+                "Vec4.z": 0.20000000298023225,
+                "Vec4.w": 1.0
+            },
+            "value44": {
+                "Vec4.x": 0.6100000143051148,
+                "Vec4.y": 0.6100000143051148,
+                "Vec4.z": 0.6100000143051148,
+                "Vec4.w": 1.0
+            },
+            "value45": {
+                "Vec4.x": 1.0,
+                "Vec4.y": 0.4300000071525574,
+                "Vec4.z": 0.3499999940395355,
+                "Vec4.w": 1.0
+            },
+            "value46": {
+                "Vec4.x": 0.8999999761581421,
+                "Vec4.y": 0.699999988079071,
+                "Vec4.z": 0.0,
+                "Vec4.w": 1.0
+            },
+            "value47": {
+                "Vec4.x": 1.0,
+                "Vec4.y": 0.6000000238418579,
+                "Vec4.z": 0.0,
+                "Vec4.w": 1.0
+            },
+            "value48": {
+                "Vec4.x": 0.1899999976158142,
+                "Vec4.y": 0.1899999976158142,
+                "Vec4.z": 0.20000000298023225,
+                "Vec4.w": 1.0
+            },
+            "value49": {
+                "Vec4.x": 0.3100000023841858,
+                "Vec4.y": 0.3100000023841858,
+                "Vec4.z": 0.3499999940395355,
+                "Vec4.w": 1.0
+            },
+            "value50": {
+                "Vec4.x": 0.23000000417232514,
+                "Vec4.y": 0.23000000417232514,
+                "Vec4.z": 0.25,
+                "Vec4.w": 1.0
+            },
+            "value51": {
+                "Vec4.x": 0.0,
+                "Vec4.y": 0.0,
+                "Vec4.z": 0.0,
+                "Vec4.w": 0.0
+            },
+            "value52": {
+                "Vec4.x": 1.0,
+                "Vec4.y": 1.0,
+                "Vec4.z": 1.0,
+                "Vec4.w": 0.05999999865889549
+            },
+            "value53": {
+                "Vec4.x": 0.25999999046325686,
+                "Vec4.y": 0.5899999737739563,
+                "Vec4.z": 0.9800000190734863,
+                "Vec4.w": 1.0
+            },
+            "value54": {
+                "Vec4.x": 0.25999999046325686,
+                "Vec4.y": 0.5899999737739563,
+                "Vec4.z": 0.9800000190734863,
+                "Vec4.w": 0.3499999940395355
+            },
+            "value55": {
+                "Vec4.x": 0.4300000071525574,
+                "Vec4.y": 0.4300000071525574,
+                "Vec4.z": 0.5,
+                "Vec4.w": 0.5
+            },
+            "value56": {
+                "Vec4.x": 1.0,
+                "Vec4.y": 1.0,
+                "Vec4.z": 0.0,
+                "Vec4.w": 0.8999999761581421
+            },
+            "value57": {
+                "Vec4.x": 0.0,
+                "Vec4.y": 0.0,
+                "Vec4.z": 0.0,
+                "Vec4.w": 0.0
+            },
+            "value58": {
+                "Vec4.x": 1.0,
+                "Vec4.y": 1.0,
+                "Vec4.z": 1.0,
+                "Vec4.w": 1.0
+            },
+            "value59": {
+                "Vec4.x": 0.25999999046325686,
+                "Vec4.y": 0.5899999737739563,
+                "Vec4.z": 0.9800000190734863,
+                "Vec4.w": 1.0
+            },
+            "value60": {
+                "Vec4.x": 1.0,
+                "Vec4.y": 1.0,
+                "Vec4.z": 1.0,
+                "Vec4.w": 0.699999988079071
+            },
+            "value61": {
+                "Vec4.x": 0.800000011920929,
+                "Vec4.y": 0.800000011920929,
+                "Vec4.z": 0.800000011920929,
+                "Vec4.w": 0.20000000298023225
+            },
+            "value62": {
+                "Vec4.x": 0.800000011920929,
+                "Vec4.y": 0.800000011920929,
+                "Vec4.z": 0.800000011920929,
+                "Vec4.w": 0.3499999940395355
+            }
+        },
+        "HoverStationaryDelay": 0.15000000596046449,
+        "HoverDelayShort": 0.15000000596046449,
+        "HoverDelayNormal": 0.4000000059604645,
+        "HoverFlagsForTooltipMouse": 41984,
+        "HoverFlagsForTooltipNav": 197632,
+        "UiScaleReferenceFontSize": 18.0,
+        "PanelHeaderHeight": 30.0,
+        "BottomTabWidth": 167.0,
+        "BottomTabSpacing": 0.0,
+        "Palette": {
+            "Accent": {
+                "Vec4.x": 0.2769397795200348,
+                "Vec4.y": 0.4118250608444214,
+                "Vec4.z": 0.6157205104827881,
+                "Vec4.w": 1.0
+            },
+            "AccentHovered": {
+                "Vec4.x": 0.33725500106811526,
+                "Vec4.y": 0.521569013595581,
+                "Vec4.z": 0.7686269879341126,
+                "Vec4.w": 1.0
+            },
+            "AccentActive": {
+                "Vec4.x": 0.2509799897670746,
+                "Vec4.y": 0.36862701177597048,
+                "Vec4.z": 0.549019992351532,
+                "Vec4.w": 1.0
+            },
+            "PanelHeaderBackground": {
+                "Vec4.x": 0.1882352977991104,
+                "Vec4.y": 0.1882352977991104,
+                "Vec4.z": 0.1882352977991104,
+                "Vec4.w": 1.0
+            },
+            "MenuBackground": {
+                "Vec4.x": 0.09411799907684326,
+                "Vec4.y": 0.09411799907684326,
+                "Vec4.z": 0.09411799907684326,
+                "Vec4.w": 1.0
+            },
+            "WidgetBackground": {
+                "Vec4.x": 0.3294120132923126,
+                "Vec4.y": 0.3294120132923126,
+                "Vec4.z": 0.3294120132923126,
+                "Vec4.w": 1.0
+            },
+            "WidgetHovered": {
+                "Vec4.x": 0.4117650091648102,
+                "Vec4.y": 0.4117650091648102,
+                "Vec4.z": 0.4117650091648102,
+                "Vec4.w": 1.0
+            },
+            "WidgetDark": {
+                "Vec4.x": 0.23921599984169007,
+                "Vec4.y": 0.23921599984169007,
+                "Vec4.z": 0.23921599984169007,
+                "Vec4.w": 1.0
+            },
+            "Text": {
+                "Vec4.x": 0.9019610285758972,
+                "Vec4.y": 0.9019610285758972,
+                "Vec4.z": 0.9019610285758972,
+                "Vec4.w": 1.0
+            },
+            "TextMuted": {
+                "Vec4.x": 0.7058820128440857,
+                "Vec4.y": 0.7058820128440857,
+                "Vec4.z": 0.7058820128440857,
+                "Vec4.w": 1.0
+            },
+            "TextDisabled": {
+                "Vec4.x": 0.5019609928131104,
+                "Vec4.y": 0.5019609928131104,
+                "Vec4.z": 0.5019609928131104,
+                "Vec4.w": 1.0
+            },
+            "NavigationDisabled": {
+                "Vec4.x": 0.41999998688697817,
+                "Vec4.y": 0.41999998688697817,
+                "Vec4.z": 0.41999998688697817,
+                "Vec4.w": 1.0
+            },
+            "Border": {
+                "Vec4.x": 0.06274499744176865,
+                "Vec4.y": 0.06274499744176865,
+                "Vec4.z": 0.06274499744176865,
+                "Vec4.w": 1.0
+            },
+            "Separator": {
+                "Vec4.x": 0.23529399931430818,
+                "Vec4.y": 0.23529399931430818,
+                "Vec4.z": 0.23529399931430818,
+                "Vec4.w": 1.0
+            },
+            "ListBackground": {
+                "Vec4.x": 0.1568630039691925,
+                "Vec4.y": 0.1568630039691925,
+                "Vec4.z": 0.1568630039691925,
+                "Vec4.w": 1.0
+            },
+            "ListRowA": {
+                "Vec4.x": 0.1568630039691925,
+                "Vec4.y": 0.1568630039691925,
+                "Vec4.z": 0.1568630039691925,
+                "Vec4.w": 1.0
+            },
+            "ListRowB": {
+                "Vec4.x": 0.16862699389457704,
+                "Vec4.y": 0.16862699389457704,
+                "Vec4.z": 0.16862699389457704,
+                "Vec4.w": 1.0
+            },
+            "TableHeader": {
+                "Vec4.x": 0.20000000298023225,
+                "Vec4.y": 0.20000000298023225,
+                "Vec4.z": 0.20000000298023225,
+                "Vec4.w": 1.0
+            },
+            "FolderTint": {
+                "Vec4.x": 0.800000011920929,
+                "Vec4.y": 0.67843097448349,
+                "Vec4.z": 0.3882350027561188,
+                "Vec4.w": 1.0
+            },
+            "FieldBackground": {
+                "Vec4.x": 0.11372499912977219,
+                "Vec4.y": 0.11372499912977219,
+                "Vec4.z": 0.11372499912977219,
+                "Vec4.w": 1.0
+            },
+            "LogBackground": {
+                "Vec4.x": 0.11764699965715409,
+                "Vec4.y": 0.11764699965715409,
+                "Vec4.z": 0.11764699965715409,
+                "Vec4.w": 1.0
+            },
+            "White": {
+                "Vec4.x": 1.0,
+                "Vec4.y": 1.0,
+                "Vec4.z": 1.0,
+                "Vec4.w": 1.0
+            },
+            "ScrollbarBackground": {
+                "Vec4.x": 0.0,
+                "Vec4.y": 0.0,
+                "Vec4.z": 0.0,
+                "Vec4.w": 0.0
+            },
+            "ViewportBackground": {
+                "Vec4.x": 0.2392157018184662,
+                "Vec4.y": 0.2392157018184662,
+                "Vec4.z": 0.2392157018184662,
+                "Vec4.w": 1.0
+            },
+            "SceneHeaderBackground": {
+                "Vec4.x": 0.1882352977991104,
+                "Vec4.y": 0.1882352977991104,
+                "Vec4.z": 0.1882352977991104,
+                "Vec4.w": 0.7019608020782471
+            },
+            "SceneHeaderBorder": {
+                "Vec4.x": 0.09411759674549103,
+                "Vec4.y": 0.09411759674549103,
+                "Vec4.z": 0.09411759674549103,
+                "Vec4.w": 1.0
+            },
+            "SceneBorder": {
+                "Vec4.x": 0.07058820128440857,
+                "Vec4.y": 0.07058820128440857,
+                "Vec4.z": 0.07058820128440857,
+                "Vec4.w": 1.0
+            },
+            "SceneButton": {
+                "Vec4.x": 0.1450980007648468,
+                "Vec4.y": 0.1450980007648468,
+                "Vec4.z": 0.1450980007648468,
+                "Vec4.w": 1.0
+            },
+            "SceneButtonHovered": {
+                "Vec4.x": 0.1882352977991104,
+                "Vec4.y": 0.1882352977991104,
+                "Vec4.z": 0.1882352977991104,
+                "Vec4.w": 1.0
+            },
+            "SceneButtonActive": {
+                "Vec4.x": 0.2392157018184662,
+                "Vec4.y": 0.2392157018184662,
+                "Vec4.z": 0.2392157018184662,
+                "Vec4.w": 1.0
+            },
+            "SceneHeader": {
+                "Vec4.x": 0.1882352977991104,
+                "Vec4.y": 0.1882352977991104,
+                "Vec4.z": 0.1882352977991104,
+                "Vec4.w": 1.0
+            },
+            "ScenePopup": {
+                "Vec4.x": 0.13725489377975465,
+                "Vec4.y": 0.13725489377975465,
+                "Vec4.z": 0.13725489377975465,
+                "Vec4.w": 0.9803922176361084
+            },
+            "SceneFrame": {
+                "Vec4.x": 0.1450980007648468,
+                "Vec4.y": 0.1450980007648468,
+                "Vec4.z": 0.1450980007648468,
+                "Vec4.w": 1.0
+            },
+            "SceneFrameHovered": {
+                "Vec4.x": 0.1882352977991104,
+                "Vec4.y": 0.1882352977991104,
+                "Vec4.z": 0.1882352977991104,
+                "Vec4.w": 1.0
+            },
+            "SceneFrameActive": {
+                "Vec4.x": 0.2392157018184662,
+                "Vec4.y": 0.2392157018184662,
+                "Vec4.z": 0.2392157018184662,
+                "Vec4.w": 1.0
+            },
+            "SceneSeparator": {
+                "Vec4.x": 0.2392157018184662,
+                "Vec4.y": 0.2392157018184662,
+                "Vec4.z": 0.2392157018184662,
+                "Vec4.w": 1.0
+            },
+            "SceneSecondaryText": {
+                "Vec4.x": 0.7843136787414551,
+                "Vec4.y": 0.7843136787414551,
+                "Vec4.z": 0.7843136787414551,
+                "Vec4.w": 1.0
+            },
+            "ViewLabelShadow": {
+                "Vec4.x": 0.0,
+                "Vec4.y": 0.0,
+                "Vec4.z": 0.0,
+                "Vec4.w": 0.7058823704719544
+            },
+            "ToolStripBackground": {
+                "Vec4.x": 0.16470590233802796,
+                "Vec4.y": 0.16470590233802796,
+                "Vec4.z": 0.16470590233802796,
+                "Vec4.w": 0.8431373238563538
+            },
+            "ToolHover": {
+                "Vec4.x": 0.27843138575553896,
+                "Vec4.y": 0.4470587968826294,
+                "Vec4.z": 0.7019608020782471,
+                "Vec4.w": 1.0
+            },
+            "ToolActive": {
+                "Vec4.x": 0.21568630635738374,
+                "Vec4.y": 0.3529411852359772,
+                "Vec4.z": 0.5529412031173706,
+                "Vec4.w": 1.0
+            },
+            "NavigatorHoverFill": {
+                "Vec4.x": 0.501960813999176,
+                "Vec4.y": 0.501960813999176,
+                "Vec4.z": 0.501960813999176,
+                "Vec4.w": 0.501960813999176
+            },
+            "GizmoAxisX": {
+                "Vec4.x": 1.0,
+                "Vec4.y": 0.20000000298023225,
+                "Vec4.z": 0.3215686082839966,
+                "Vec4.w": 1.0
+            },
+            "GizmoAxisY": {
+                "Vec4.x": 0.5450980067253113,
+                "Vec4.y": 0.8627451062202454,
+                "Vec4.z": 0.0,
+                "Vec4.w": 1.0
+            },
+            "GizmoAxisZ": {
+                "Vec4.x": 0.15686270594596864,
+                "Vec4.y": 0.5647059082984924,
+                "Vec4.z": 1.0,
+                "Vec4.w": 1.0
+            },
+            "GizmoLabelShadow": {
+                "Vec4.x": 0.0,
+                "Vec4.y": 0.0,
+                "Vec4.z": 0.0,
+                "Vec4.w": 0.9019607901573181
+            },
+            "OutlineHover": {
+                "Vec4.x": 0.23529410362243653,
+                "Vec4.y": 0.23529410362243653,
+                "Vec4.z": 0.23529410362243653,
+                "Vec4.w": 1.0
+            },
+            "OutlineInactive": {
+                "Vec4.x": 0.19607840478420258,
+                "Vec4.y": 0.19607840478420258,
+                "Vec4.z": 0.19607840478420258,
+                "Vec4.w": 1.0
+            },
+            "OutlineActive": {
+                "Vec4.x": 0.3137255012989044,
+                "Vec4.y": 0.3137255012989044,
+                "Vec4.z": 0.3137255012989044,
+                "Vec4.w": 1.0
+            }
+        },
+        "Topbar": {
+            "TopbarSectionSpacing": 17.0,
+            "TopbarSeparatorInset": 21.0,
+            "TopbarSeparatorWidth": 15.5,
+            "TopbarSeparatorThickness": 2.700000047683716,
+            "TopbarTabsSpacing": 0.0,
+            "TopbarTabsEndGap": 8.0,
+            "TopbarSeparatorColor": {
+                "Vec4.x": 0.41484713554382326,
+                "Vec4.y": 0.4057893455028534,
+                "Vec4.z": 0.4057893455028534,
+                "Vec4.w": 1.0
+            }
+        },
+        "Menubar": {
+            "MenuBarBackground": {
+                "Vec4.x": 0.0941176488995552,
+                "Vec4.y": 0.0941176488995552,
+                "Vec4.z": 0.0941176488995552,
+                "Vec4.w": 1.0
+            },
+            "MenuBarText": {
+                "Vec4.x": 0.9019607901573181,
+                "Vec4.y": 0.9019607901573181,
+                "Vec4.z": 0.9019607901573181,
+                "Vec4.w": 1.0
+            },
+            "MenuBarTextDisabled": {
+                "Vec4.x": 0.501960813999176,
+                "Vec4.y": 0.501960813999176,
+                "Vec4.z": 0.501960813999176,
+                "Vec4.w": 1.0
+            },
+            "MenuHeader": {
+                "Vec4.x": 0.1882352977991104,
+                "Vec4.y": 0.1882352977991104,
+                "Vec4.z": 0.1882352977991104,
+                "Vec4.w": 1.0
+            },
+            "MenuHeaderHovered": {
+                "Vec4.x": 0.27843138575553896,
+                "Vec4.y": 0.4470588266849518,
+                "Vec4.z": 0.7019608020782471,
+                "Vec4.w": 1.0
+            },
+            "MenuHeaderActive": {
+                "Vec4.x": 0.21568627655506135,
+                "Vec4.y": 0.3529411852359772,
+                "Vec4.z": 0.5529412031173706,
+                "Vec4.w": 1.0
+            },
+            "MenuPopupBackground": {
+                "Vec4.x": 0.13725490868091584,
+                "Vec4.y": 0.13725490868091584,
+                "Vec4.z": 0.13725490868091584,
+                "Vec4.w": 0.9803921580314636
+            },
+            "MenuFrameBackground": {
+                "Vec4.x": 0.14509804546833039,
+                "Vec4.y": 0.14509804546833039,
+                "Vec4.z": 0.14509804546833039,
+                "Vec4.w": 1.0
+            },
+            "MenuFrameBackgroundHovered": {
+                "Vec4.x": 0.1882352977991104,
+                "Vec4.y": 0.1882352977991104,
+                "Vec4.z": 0.1882352977991104,
+                "Vec4.w": 1.0
+            },
+            "MenuFrameBackgroundActive": {
+                "Vec4.x": 0.239215686917305,
+                "Vec4.y": 0.239215686917305,
+                "Vec4.z": 0.239215686917305,
+                "Vec4.w": 1.0
+            },
+            "MenuBorder": {
+                "Vec4.x": 0.07058823853731156,
+                "Vec4.y": 0.07058823853731156,
+                "Vec4.z": 0.07058823853731156,
+                "Vec4.w": 1.0
+            },
+            "MenuSeparator": {
+                "Vec4.x": 0.239215686917305,
+                "Vec4.y": 0.239215686917305,
+                "Vec4.z": 0.239215686917305,
+                "Vec4.w": 1.0
+            }
+        },
+        "Dock": {
+            "PanelWindowPadding": {
+                "Vec2.x": 0.0,
+                "Vec2.y": 2.0
+            },
+            "InspectorSplit": 0.23999999463558198,
+            "BottomSplit": 0.30000001192092898,
+            "AssetBrowserSplit": 0.44999998807907107,
+            "DockSpaceWindowRounding": 0.0,
+            "DockSpaceWindowBorderSize": 0.0,
+            "DockSpaceWindowPadding": {
+                "Vec2.x": 0.0,
+                "Vec2.y": 0.0
+            }
+        },
+        "Tab": {
+            "WorkspaceTabPaddingX": 6.5,
+            "WorkspaceTabSpacing": 3.0,
+            "WorkspaceTabRounding": 4.0,
+            "WorkspaceTabActiveBackground": {
+                "Vec4.x": 0.239215686917305,
+                "Vec4.y": 0.239215686917305,
+                "Vec4.z": 0.239215686917305,
+                "Vec4.w": 1.0
+            },
+            "WorkspaceTabHoveredBackground": {
+                "Vec4.x": 0.16862745583057404,
+                "Vec4.y": 0.16862745583057404,
+                "Vec4.z": 0.16862745583057404,
+                "Vec4.w": 1.0
+            },
+            "WorkspaceTabActiveText": {
+                "Vec4.x": 1.0,
+                "Vec4.y": 1.0,
+                "Vec4.z": 1.0,
+                "Vec4.w": 1.0
+            },
+            "WorkspaceTabHoveredText": {
+                "Vec4.x": 0.9019607901573181,
+                "Vec4.y": 0.9019607901573181,
+                "Vec4.z": 0.9019607901573181,
+                "Vec4.w": 1.0
+            },
+            "WorkspaceTabText": {
+                "Vec4.x": 0.7215686440467835,
+                "Vec4.y": 0.7215686440467835,
+                "Vec4.z": 0.7215686440467835,
+                "Vec4.w": 1.0
+            }
+        },
+        "Checkbox": {
+            "BoxSizeScale": 1.7100000381469727,
+            "CheckScale": 0.8999999761581421,
+            "Rounding": 2.0
+        },
+        "AssetBrowser": {
+            "ScrollbarWidthFactor": 2.0,
+            "SplitterWidthScale": 0.44999998807907107,
+            "MinTreeWidthScale": 6.0,
+            "MinContentWidthScale": 8.0,
+            "DefaultTreeWidthScale": 10.0,
+            "DefaultTreeWidthFraction": 0.546999990940094,
+            "SplitterActiveLineWidth": 2.0,
+            "SplitterLineWidth": 1.0,
+            "SearchMinWidthScale": 6.0,
+            "SearchWidthFraction": 0.28600001335144045,
+            "ViewControlButtonSize": 29.5,
+            "TextBarHeight": 30.0,
+            "ViewControlIconSizeScale": 1.0499999523162842,
+            "ViewControlRoundingFactor": 0.125,
+            "ViewControlDividerInset": 1.0,
+            "ViewControlBorderThickness": 1.0,
+            "PopupRoundingScale": 4.0,
+            "ViewOptionsLabelWidthScale": 6.0,
+            "ViewOptionsItemSpacingY": 1.0,
+            "ViewOptionsPadding": 8.0,
+            "ViewOptionsWidth": 280.0,
+            "ViewOptionsPopupGap": 4.0,
+            "SelectionRoundingScale": 2.0,
+            "SearchRoundingScale": 5.0,
+            "PathRoundingScale": 5.0,
+            "NavigationGapScale": 4.0,
+            "NavigationGlyphScale": 0.7799999713897705,
+            "PathTextPaddingXScale": 8.0,
+            "PathClipInsetScale": 3.0,
+            "PathSegmentPaddingXScale": 3.0,
+            "PathSegmentPaddingYScale": 2.0,
+            "PathSegmentRoundingScale": 2.0,
+            "PathSeparatorWidthScale": 0.550000011920929,
+            "PathSeparatorGapScale": 4.0,
+            "PathSeparatorHalfWidthScale": 0.1599999964237213,
+            "PathSeparatorHalfHeightScale": 0.2199999988079071,
+            "PathSeparatorThicknessScale": 0.07999999821186066,
+            "PathHistoryItemSpacingScale": 2.0,
+            "PathBorderThickness": 1.0,
+            "ListItemHeightScale": 1.350000023841858,
+            "ListIconSlotWidthScale": 1.100000023841858,
+            "ListIconGapScale": 4.0,
+            "ListRowPaddingXScale": 2.0,
+            "ListDateWidthScale": 8.5,
+            "ListSizeWidthScale": 4.5,
+            "ListNameRightPaddingScale": 4.0,
+            "VerticalOuterPaddingX": 7.0,
+            "VerticalOuterPaddingTop": 0.0,
+            "ContentIndent": 8.0,
+            "VerticalHeaderPaddingYScale": 3.75,
+            "HorizontalCellPaddingYScale": 2.0,
+            "HorizontalTileWidth": 500.0,
+            "HorizontalColumnPaddingXScale": 8.0,
+            "HorizontalSizeWidthScale": 4.0,
+            "HorizontalDateGapScale": 4.0,
+            "HorizontalRightPaddingScale": 1.5,
+            "HorizontalOuterPaddingXScale": 0.375,
+            "HorizontalOuterPaddingTopScale": 0.25,
+            "HorizontalMinOuterPadding": 2.0,
+            "HorizontalNameClipGapScale": 3.0,
+            "ThumbnailGapScale": 1.0,
+            "ThumbnailTargetWidthScale": 8.100000381469727,
+            "ThumbnailOuterPaddingXScale": 0.5,
+            "ThumbnailOuterPaddingTopScale": 0.10000000149011612,
+            "ThumbnailTextLines": 2.0,
+            "ThumbnailPreviewPaddingFraction": 0.05000000074505806,
+            "ThumbnailLabelInsetScale": 4.0,
+            "ThumbnailFolderFallbackScale": 0.800000011920929,
+            "ThumbnailFileFallbackScale": 0.550000011920929,
+            "ThumbnailCellPaddingFactor": 0.5
+        },
+        "Log": {
+            "SearchMinWidthScale": 15.0,
+            "PopupRoundingScale": 13.100000381469727,
+            "FilterFramePaddingYScale": 1.5499999523162842,
+            "ItemSpacingYScale": 0.0,
+            "WindowPaddingXScale": 13.5,
+            "WindowPaddingYScale": 23.700000762939454,
+            "ActivityOutlineRounding": 16.299999237060548
+        },
+        "SceneView": {
+            "HeaderExtraHeightScale": 4.0,
+            "HeaderBorderThickness": 1.0,
+            "HeaderPaddingXScale": 4.0,
+            "HeaderModeGapScale": 6.0,
+            "ModelWidthScale": 10.0,
+            "ModelMinGapScale": 6.0,
+            "FrameRoundingScale": 4.0,
+            "ToolIconSizeScale": 32.0,
+            "ToolButtonWidthScale": 40.0,
+            "ToolButtonHeightScale": 35.0,
+            "ToolStripOffsetXScale": 6.0,
+            "ToolStripOffsetYScale": 8.0,
+            "ToolStripPaddingXScale": 1.0,
+            "ToolStripPaddingYScale": 1.0,
+            "ToolStripRoundingScale": 4.0,
+            "ToolButtonRoundingScale": 4.0,
+            "ToolButtonSpacingScale": 0.0,
+            "ViewLabelOffsetXScale": 10.0,
+            "ViewLabelOffsetYScale": 12.0,
+            "ViewLabelShadowOffset": 1.0,
+            "ViewLabelLineGapScale": 3.0,
+            "GizmoWidgetRadiusScale": 40.0,
+            "GizmoAxisHandleSize": 0.20000000298023225,
+            "GizmoCornerInsetScale": 50.0,
+            "GizmoLineThicknessScale": 2.0,
+            "GizmoDepthScaleMin": 0.9200000166893005,
+            "GizmoDepthScaleRange": 0.07999999821186066,
+            "GizmoNegativeRingThicknessScale": 1.3329999446868897,
+            "GizmoAxisRingAlpha": 0.9019607901573181,
+            "GizmoAxisFillAlpha": 0.250980406999588
+        },
+        "SceneOutliner": {
+            "PropertyColumnWidthScale": 6.0
+        },
+        "IconWindow": {
+            "ButtonSize": 28.0,
+            "ButtonSpacing": 4.0,
+            "DefaultWidth": 480.0,
+            "DefaultHeight": 420.0
+        },
+        "Chrome": {
+            "OutlineExpand": 1.2000000476837159,
+            "OutlineThickness": 1.5,
+            "TooltipPadding": 5.0,
+            "StressLineWidthFactor": 0.6000000238418579,
+            "StressLineThickness": 1.0
+        }
+    }
+}

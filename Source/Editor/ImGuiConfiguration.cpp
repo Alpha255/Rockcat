@@ -123,21 +123,21 @@ void ImGuiConfiguration::LoadDefaultThemes()
 	{
 		ImGui::StyleColorsDark();
 		auto& Style = ImGui::GetStyle();
-		ImGuiTheme Dark(Paths::EditorThemePath() / "Dark.json", Style);
+		ImTheme Dark(Paths::EditorThemePath() / "Dark.json", Style);
 		Dark.Save(true);
 	}
 
 	{
 		ImGui::StyleColorsLight();
 		auto& Style = ImGui::GetStyle();
-		ImGuiTheme Light(Paths::EditorThemePath() / "Light.json", Style);
+		ImTheme Light(Paths::EditorThemePath() / "Light.json", Style);
 		Light.Save(true);
 	}
 
 	{
 		ImGui::StyleColorsClassic();
 		auto& Style = ImGui::GetStyle();
-		ImGuiTheme Classic(Paths::EditorThemePath() / "Classic.json", Style);
+		ImTheme Classic(Paths::EditorThemePath() / "Classic.json", Style);
 		Classic.Save(true);
 	}
 #endif
@@ -148,7 +148,7 @@ void ImGuiConfiguration::LoadDefaultThemes()
 		auto ThemeName = ThemePath.stem().string();
 		if (!Themes.contains(ThemeName))
 		{
-			auto LoadedTheme = ImGuiTheme::Load(ThemePath);
+			auto LoadedTheme = ImTheme::Load(ThemePath);
 			LoadedTheme->Name = ThemeName;
 			Themes.insert(std::make_pair(ThemeName, std::move(LoadedTheme)));
 		}
@@ -170,6 +170,9 @@ void ImGuiConfiguration::ApplyTheme()
 {
 	if (Theme)
 	{
+		/// Re-assigns the selected theme and stretches it to the current density afterwards. The
+		/// style object is replaced wholesale by the assignment, so this has to run after every
+		/// theme switch and after in-place edits from the theme editor.
 		/// Themes carry paddings, radii and indents authored in logical units, so they have to be
 		/// stretched once the whole UI moves to another density.
 		ImGui::GetStyle() = static_cast<const ImGuiStyle&>(*Theme);
@@ -189,6 +192,7 @@ void ImGuiConfiguration::SetTheme(const std::string& ThemeName, bool Force)
 		{
 			DefaultTheme = ThemeName;
 			Theme = ThemeIt->second.get();
+			ImTheme::SetCurrent(Theme);
 			ApplyTheme();
 		}
 	}

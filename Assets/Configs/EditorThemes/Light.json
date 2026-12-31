@@ -1,9 +1,9 @@
 {
-    "struct ImGuiTheme": {
-        "class JsonAsset<struct ImGuiTheme>": {
+    "struct ImTheme": {
+        "class JsonAsset<struct ImTheme>": {
             "class Asset": {
                 "class File": {
-                    "LastWriteTime": 1798306580
+                    "LastWriteTime": 1798689381
                 }
             }
         },
@@ -486,27 +486,321 @@
         "HoverDelayNormal": 0.4000000059604645,
         "HoverFlagsForTooltipMouse": 41984,
         "HoverFlagsForTooltipNav": 197632,
-        "EditorStyle": {
-            "PanelWindowPadding": {
-                "Vec2.x": 0.0,
-                "Vec2.y": 2.0
+        "UiScaleReferenceFontSize": 18.0,
+        "PanelHeaderHeight": 34.0,
+        "BottomTabWidth": 160.0,
+        "BottomTabSpacing": 2.0,
+        "Palette": {
+            "Accent": {
+                "Vec4.x": 0.2784309983253479,
+                "Vec4.y": 0.4470590054988861,
+                "Vec4.z": 0.7019609808921814,
+                "Vec4.w": 1.0
             },
-            "InspectorSplit": 0.23999999463558198,
-            "BottomSplit": 0.30000001192092898,
-            "AssetBrowserSplit": 0.44999998807907107,
-            "DockSpaceWindowRounding": 0.0,
-            "DockSpaceWindowBorderSize": 0.0,
-            "DockSpaceWindowPadding": {
-                "Vec2.x": 0.0,
-                "Vec2.y": 0.0
+            "AccentHovered": {
+                "Vec4.x": 0.33725500106811526,
+                "Vec4.y": 0.521569013595581,
+                "Vec4.z": 0.7686269879341126,
+                "Vec4.w": 1.0
             },
-            "UiScaleReferenceFontSize": 18.0,
+            "AccentActive": {
+                "Vec4.x": 0.2509799897670746,
+                "Vec4.y": 0.36862701177597048,
+                "Vec4.z": 0.549019992351532,
+                "Vec4.w": 1.0
+            },
+            "PanelHeaderBackground": {
+                "Vec4.x": 0.1882352977991104,
+                "Vec4.y": 0.1882352977991104,
+                "Vec4.z": 0.1882352977991104,
+                "Vec4.w": 1.0
+            },
+            "MenuBackground": {
+                "Vec4.x": 0.09411799907684326,
+                "Vec4.y": 0.09411799907684326,
+                "Vec4.z": 0.09411799907684326,
+                "Vec4.w": 1.0
+            },
+            "WidgetBackground": {
+                "Vec4.x": 0.3294120132923126,
+                "Vec4.y": 0.3294120132923126,
+                "Vec4.z": 0.3294120132923126,
+                "Vec4.w": 1.0
+            },
+            "WidgetHovered": {
+                "Vec4.x": 0.4117650091648102,
+                "Vec4.y": 0.4117650091648102,
+                "Vec4.z": 0.4117650091648102,
+                "Vec4.w": 1.0
+            },
+            "WidgetDark": {
+                "Vec4.x": 0.23921599984169007,
+                "Vec4.y": 0.23921599984169007,
+                "Vec4.z": 0.23921599984169007,
+                "Vec4.w": 1.0
+            },
+            "Text": {
+                "Vec4.x": 0.9019610285758972,
+                "Vec4.y": 0.9019610285758972,
+                "Vec4.z": 0.9019610285758972,
+                "Vec4.w": 1.0
+            },
+            "TextMuted": {
+                "Vec4.x": 0.7058820128440857,
+                "Vec4.y": 0.7058820128440857,
+                "Vec4.z": 0.7058820128440857,
+                "Vec4.w": 1.0
+            },
+            "TextDisabled": {
+                "Vec4.x": 0.5019609928131104,
+                "Vec4.y": 0.5019609928131104,
+                "Vec4.z": 0.5019609928131104,
+                "Vec4.w": 1.0
+            },
+            "NavigationDisabled": {
+                "Vec4.x": 0.41999998688697817,
+                "Vec4.y": 0.41999998688697817,
+                "Vec4.z": 0.41999998688697817,
+                "Vec4.w": 1.0
+            },
+            "Border": {
+                "Vec4.x": 0.06274499744176865,
+                "Vec4.y": 0.06274499744176865,
+                "Vec4.z": 0.06274499744176865,
+                "Vec4.w": 1.0
+            },
+            "Separator": {
+                "Vec4.x": 0.23529399931430818,
+                "Vec4.y": 0.23529399931430818,
+                "Vec4.z": 0.23529399931430818,
+                "Vec4.w": 1.0
+            },
+            "ListBackground": {
+                "Vec4.x": 0.1568630039691925,
+                "Vec4.y": 0.1568630039691925,
+                "Vec4.z": 0.1568630039691925,
+                "Vec4.w": 1.0
+            },
+            "ListRowA": {
+                "Vec4.x": 0.1568630039691925,
+                "Vec4.y": 0.1568630039691925,
+                "Vec4.z": 0.1568630039691925,
+                "Vec4.w": 1.0
+            },
+            "ListRowB": {
+                "Vec4.x": 0.16862699389457704,
+                "Vec4.y": 0.16862699389457704,
+                "Vec4.z": 0.16862699389457704,
+                "Vec4.w": 1.0
+            },
+            "TableHeader": {
+                "Vec4.x": 0.20000000298023225,
+                "Vec4.y": 0.20000000298023225,
+                "Vec4.z": 0.20000000298023225,
+                "Vec4.w": 1.0
+            },
+            "FolderTint": {
+                "Vec4.x": 0.800000011920929,
+                "Vec4.y": 0.67843097448349,
+                "Vec4.z": 0.3882350027561188,
+                "Vec4.w": 1.0
+            },
+            "FieldBackground": {
+                "Vec4.x": 0.11372499912977219,
+                "Vec4.y": 0.11372499912977219,
+                "Vec4.z": 0.11372499912977219,
+                "Vec4.w": 1.0
+            },
+            "LogBackground": {
+                "Vec4.x": 0.11764699965715409,
+                "Vec4.y": 0.11764699965715409,
+                "Vec4.z": 0.11764699965715409,
+                "Vec4.w": 1.0
+            },
+            "White": {
+                "Vec4.x": 1.0,
+                "Vec4.y": 1.0,
+                "Vec4.z": 1.0,
+                "Vec4.w": 1.0
+            },
+            "ScrollbarBackground": {
+                "Vec4.x": 0.0,
+                "Vec4.y": 0.0,
+                "Vec4.z": 0.0,
+                "Vec4.w": 0.0
+            },
+            "ViewportBackground": {
+                "Vec4.x": 0.2392157018184662,
+                "Vec4.y": 0.2392157018184662,
+                "Vec4.z": 0.2392157018184662,
+                "Vec4.w": 1.0
+            },
+            "SceneHeaderBackground": {
+                "Vec4.x": 0.1882352977991104,
+                "Vec4.y": 0.1882352977991104,
+                "Vec4.z": 0.1882352977991104,
+                "Vec4.w": 0.7019608020782471
+            },
+            "SceneHeaderBorder": {
+                "Vec4.x": 0.09411759674549103,
+                "Vec4.y": 0.09411759674549103,
+                "Vec4.z": 0.09411759674549103,
+                "Vec4.w": 1.0
+            },
+            "SceneBorder": {
+                "Vec4.x": 0.07058820128440857,
+                "Vec4.y": 0.07058820128440857,
+                "Vec4.z": 0.07058820128440857,
+                "Vec4.w": 1.0
+            },
+            "SceneButton": {
+                "Vec4.x": 0.1450980007648468,
+                "Vec4.y": 0.1450980007648468,
+                "Vec4.z": 0.1450980007648468,
+                "Vec4.w": 1.0
+            },
+            "SceneButtonHovered": {
+                "Vec4.x": 0.1882352977991104,
+                "Vec4.y": 0.1882352977991104,
+                "Vec4.z": 0.1882352977991104,
+                "Vec4.w": 1.0
+            },
+            "SceneButtonActive": {
+                "Vec4.x": 0.2392157018184662,
+                "Vec4.y": 0.2392157018184662,
+                "Vec4.z": 0.2392157018184662,
+                "Vec4.w": 1.0
+            },
+            "SceneHeader": {
+                "Vec4.x": 0.1882352977991104,
+                "Vec4.y": 0.1882352977991104,
+                "Vec4.z": 0.1882352977991104,
+                "Vec4.w": 1.0
+            },
+            "ScenePopup": {
+                "Vec4.x": 0.13725489377975465,
+                "Vec4.y": 0.13725489377975465,
+                "Vec4.z": 0.13725489377975465,
+                "Vec4.w": 0.9803922176361084
+            },
+            "SceneFrame": {
+                "Vec4.x": 0.1450980007648468,
+                "Vec4.y": 0.1450980007648468,
+                "Vec4.z": 0.1450980007648468,
+                "Vec4.w": 1.0
+            },
+            "SceneFrameHovered": {
+                "Vec4.x": 0.1882352977991104,
+                "Vec4.y": 0.1882352977991104,
+                "Vec4.z": 0.1882352977991104,
+                "Vec4.w": 1.0
+            },
+            "SceneFrameActive": {
+                "Vec4.x": 0.2392157018184662,
+                "Vec4.y": 0.2392157018184662,
+                "Vec4.z": 0.2392157018184662,
+                "Vec4.w": 1.0
+            },
+            "SceneSeparator": {
+                "Vec4.x": 0.2392157018184662,
+                "Vec4.y": 0.2392157018184662,
+                "Vec4.z": 0.2392157018184662,
+                "Vec4.w": 1.0
+            },
+            "SceneSecondaryText": {
+                "Vec4.x": 0.7843136787414551,
+                "Vec4.y": 0.7843136787414551,
+                "Vec4.z": 0.7843136787414551,
+                "Vec4.w": 1.0
+            },
+            "ViewLabelShadow": {
+                "Vec4.x": 0.0,
+                "Vec4.y": 0.0,
+                "Vec4.z": 0.0,
+                "Vec4.w": 0.7058823704719544
+            },
+            "ToolStripBackground": {
+                "Vec4.x": 0.16470590233802796,
+                "Vec4.y": 0.16470590233802796,
+                "Vec4.z": 0.16470590233802796,
+                "Vec4.w": 0.8431373238563538
+            },
+            "ToolHover": {
+                "Vec4.x": 0.27843138575553896,
+                "Vec4.y": 0.4470587968826294,
+                "Vec4.z": 0.7019608020782471,
+                "Vec4.w": 1.0
+            },
+            "ToolActive": {
+                "Vec4.x": 0.21568630635738374,
+                "Vec4.y": 0.3529411852359772,
+                "Vec4.z": 0.5529412031173706,
+                "Vec4.w": 1.0
+            },
+            "NavigatorHoverFill": {
+                "Vec4.x": 0.501960813999176,
+                "Vec4.y": 0.501960813999176,
+                "Vec4.z": 0.501960813999176,
+                "Vec4.w": 0.501960813999176
+            },
+            "GizmoAxisX": {
+                "Vec4.x": 1.0,
+                "Vec4.y": 0.20000000298023225,
+                "Vec4.z": 0.3215686082839966,
+                "Vec4.w": 1.0
+            },
+            "GizmoAxisY": {
+                "Vec4.x": 0.5450980067253113,
+                "Vec4.y": 0.8627451062202454,
+                "Vec4.z": 0.0,
+                "Vec4.w": 1.0
+            },
+            "GizmoAxisZ": {
+                "Vec4.x": 0.15686270594596864,
+                "Vec4.y": 0.5647059082984924,
+                "Vec4.z": 1.0,
+                "Vec4.w": 1.0
+            },
+            "GizmoLabelShadow": {
+                "Vec4.x": 0.0,
+                "Vec4.y": 0.0,
+                "Vec4.z": 0.0,
+                "Vec4.w": 0.9019607901573181
+            },
+            "OutlineHover": {
+                "Vec4.x": 0.23529410362243653,
+                "Vec4.y": 0.23529410362243653,
+                "Vec4.z": 0.23529410362243653,
+                "Vec4.w": 1.0
+            },
+            "OutlineInactive": {
+                "Vec4.x": 0.19607840478420258,
+                "Vec4.y": 0.19607840478420258,
+                "Vec4.z": 0.19607840478420258,
+                "Vec4.w": 1.0
+            },
+            "OutlineActive": {
+                "Vec4.x": 0.3137255012989044,
+                "Vec4.y": 0.3137255012989044,
+                "Vec4.z": 0.3137255012989044,
+                "Vec4.w": 1.0
+            }
+        },
+        "Topbar": {
             "TopbarSectionSpacing": 24.0,
             "TopbarSeparatorInset": 4.0,
             "TopbarSeparatorWidth": 1.0,
             "TopbarSeparatorThickness": 1.0,
             "TopbarTabsSpacing": 8.0,
             "TopbarTabsEndGap": 8.0,
+            "TopbarSeparatorColor": {
+                "Vec4.x": 0.27450981736183169,
+                "Vec4.y": 0.27450981736183169,
+                "Vec4.z": 0.27450981736183169,
+                "Vec4.w": 1.0
+            }
+        },
+        "Menubar": {
             "MenuBarBackground": {
                 "Vec4.x": 0.0941176488995552,
                 "Vec4.y": 0.0941176488995552,
@@ -578,13 +872,24 @@
                 "Vec4.y": 0.239215686917305,
                 "Vec4.z": 0.239215686917305,
                 "Vec4.w": 1.0
+            }
+        },
+        "Dock": {
+            "PanelWindowPadding": {
+                "Vec2.x": 0.0,
+                "Vec2.y": 2.0
             },
-            "TopbarSeparatorColor": {
-                "Vec4.x": 0.27450981736183169,
-                "Vec4.y": 0.27450981736183169,
-                "Vec4.z": 0.27450981736183169,
-                "Vec4.w": 1.0
-            },
+            "InspectorSplit": 0.23999999463558198,
+            "BottomSplit": 0.30000001192092898,
+            "AssetBrowserSplit": 0.44999998807907107,
+            "DockSpaceWindowRounding": 0.0,
+            "DockSpaceWindowBorderSize": 0.0,
+            "DockSpaceWindowPadding": {
+                "Vec2.x": 0.0,
+                "Vec2.y": 0.0
+            }
+        },
+        "Tab": {
             "WorkspaceTabPaddingX": 8.0,
             "WorkspaceTabSpacing": 3.0,
             "WorkspaceTabRounding": 4.0,
@@ -618,6 +923,140 @@
                 "Vec4.z": 0.7215686440467835,
                 "Vec4.w": 1.0
             }
+        },
+        "Checkbox": {
+            "BoxSizeScale": 1.0,
+            "CheckScale": 0.8999999761581421,
+            "Rounding": 2.0
+        },
+        "AssetBrowser": {
+            "ScrollbarWidthFactor": 0.5,
+            "SplitterWidthScale": 0.44999998807907107,
+            "MinTreeWidthScale": 6.0,
+            "MinContentWidthScale": 8.0,
+            "DefaultTreeWidthScale": 10.0,
+            "DefaultTreeWidthFraction": 0.44999998807907107,
+            "SplitterActiveLineWidth": 2.0,
+            "SplitterLineWidth": 1.0,
+            "SearchMinWidthScale": 6.0,
+            "SearchWidthFraction": 0.23999999463558198,
+            "ViewControlButtonSize": 28.0,
+            "TextBarHeight": 28.0,
+            "ViewControlIconSizeScale": 1.0499999523162842,
+            "ViewControlRoundingFactor": 0.125,
+            "ViewControlDividerInset": 1.0,
+            "ViewControlBorderThickness": 1.0,
+            "PopupRoundingScale": 4.0,
+            "ViewOptionsLabelWidthScale": 6.0,
+            "ViewOptionsItemSpacingY": 1.0,
+            "ViewOptionsPadding": 8.0,
+            "ViewOptionsWidth": 280.0,
+            "ViewOptionsPopupGap": 4.0,
+            "SelectionRoundingScale": 2.0,
+            "SearchRoundingScale": 5.0,
+            "PathRoundingScale": 5.0,
+            "NavigationGapScale": 4.0,
+            "NavigationGlyphScale": 0.7799999713897705,
+            "PathTextPaddingXScale": 8.0,
+            "PathClipInsetScale": 3.0,
+            "PathSegmentPaddingXScale": 3.0,
+            "PathSegmentPaddingYScale": 2.0,
+            "PathSegmentRoundingScale": 2.0,
+            "PathSeparatorWidthScale": 0.550000011920929,
+            "PathSeparatorGapScale": 4.0,
+            "PathSeparatorHalfWidthScale": 0.1599999964237213,
+            "PathSeparatorHalfHeightScale": 0.2199999988079071,
+            "PathSeparatorThicknessScale": 0.07999999821186066,
+            "PathHistoryItemSpacingScale": 2.0,
+            "PathBorderThickness": 1.0,
+            "ListItemHeightScale": 1.350000023841858,
+            "ListIconSlotWidthScale": 1.100000023841858,
+            "ListIconGapScale": 4.0,
+            "ListRowPaddingXScale": 2.0,
+            "ListDateWidthScale": 8.5,
+            "ListSizeWidthScale": 4.5,
+            "ListNameRightPaddingScale": 4.0,
+            "VerticalOuterPaddingX": 7.0,
+            "VerticalOuterPaddingTop": 0.0,
+            "ContentIndent": 8.0,
+            "VerticalHeaderPaddingYScale": 3.75,
+            "HorizontalCellPaddingYScale": 2.0,
+            "HorizontalTileWidth": 500.0,
+            "HorizontalColumnPaddingXScale": 8.0,
+            "HorizontalSizeWidthScale": 4.0,
+            "HorizontalDateGapScale": 4.0,
+            "HorizontalRightPaddingScale": 1.5,
+            "HorizontalOuterPaddingXScale": 0.375,
+            "HorizontalOuterPaddingTopScale": 0.25,
+            "HorizontalMinOuterPadding": 2.0,
+            "HorizontalNameClipGapScale": 3.0,
+            "ThumbnailGapScale": 1.0,
+            "ThumbnailTargetWidthScale": 8.100000381469727,
+            "ThumbnailOuterPaddingXScale": 0.5,
+            "ThumbnailOuterPaddingTopScale": 0.10000000149011612,
+            "ThumbnailTextLines": 2.0,
+            "ThumbnailPreviewPaddingFraction": 0.05000000074505806,
+            "ThumbnailLabelInsetScale": 4.0,
+            "ThumbnailFolderFallbackScale": 0.800000011920929,
+            "ThumbnailFileFallbackScale": 0.550000011920929,
+            "ThumbnailCellPaddingFactor": 0.5
+        },
+        "Log": {
+            "SearchMinWidthScale": 5.0,
+            "PopupRoundingScale": 4.0,
+            "FilterFramePaddingYScale": 1.25,
+            "ItemSpacingYScale": 0.0,
+            "WindowPaddingXScale": 12.0,
+            "WindowPaddingYScale": 4.0,
+            "ActivityOutlineRounding": 2.0
+        },
+        "SceneView": {
+            "HeaderExtraHeightScale": 4.0,
+            "HeaderBorderThickness": 1.0,
+            "HeaderPaddingXScale": 4.0,
+            "HeaderModeGapScale": 6.0,
+            "ModelWidthScale": 10.0,
+            "ModelMinGapScale": 6.0,
+            "FrameRoundingScale": 4.0,
+            "ToolIconSizeScale": 32.0,
+            "ToolButtonWidthScale": 40.0,
+            "ToolButtonHeightScale": 35.0,
+            "ToolStripOffsetXScale": 6.0,
+            "ToolStripOffsetYScale": 8.0,
+            "ToolStripPaddingXScale": 1.0,
+            "ToolStripPaddingYScale": 1.0,
+            "ToolStripRoundingScale": 4.0,
+            "ToolButtonRoundingScale": 4.0,
+            "ToolButtonSpacingScale": 0.0,
+            "ViewLabelOffsetXScale": 10.0,
+            "ViewLabelOffsetYScale": 12.0,
+            "ViewLabelShadowOffset": 1.0,
+            "ViewLabelLineGapScale": 3.0,
+            "GizmoWidgetRadiusScale": 40.0,
+            "GizmoAxisHandleSize": 0.20000000298023225,
+            "GizmoCornerInsetScale": 50.0,
+            "GizmoLineThicknessScale": 2.0,
+            "GizmoDepthScaleMin": 0.9200000166893005,
+            "GizmoDepthScaleRange": 0.07999999821186066,
+            "GizmoNegativeRingThicknessScale": 1.3329999446868897,
+            "GizmoAxisRingAlpha": 0.9019607901573181,
+            "GizmoAxisFillAlpha": 0.250980406999588
+        },
+        "SceneOutliner": {
+            "PropertyColumnWidthScale": 6.0
+        },
+        "IconWindow": {
+            "ButtonSize": 32.0,
+            "ButtonSpacing": 4.0,
+            "DefaultWidth": 480.0,
+            "DefaultHeight": 420.0
+        },
+        "Chrome": {
+            "OutlineExpand": 1.0,
+            "OutlineThickness": 1.5,
+            "TooltipPadding": 5.0,
+            "StressLineWidthFactor": 0.6000000238418579,
+            "StressLineThickness": 1.0
         }
     }
 }

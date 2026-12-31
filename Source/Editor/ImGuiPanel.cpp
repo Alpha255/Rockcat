@@ -1,5 +1,5 @@
 #include "Editor/ImGuiPanel.h"
-#include "Editor/ImGuiUIStyle.h"
+#include "Editor/Theme/ImTheme.h"
 #include <imgui/imgui.h>
 #include <algorithm>
 
@@ -29,9 +29,9 @@ ImGuiPanel::ImGuiPanel(const char* Title, const char* Icon, const ImGuiWidget* P
 
 void ImGuiPanel::Draw()
 {
-	const ImGuiUIStyle& UiStyle = ImGuiUIStyle::Get();
-	const float UiScale = ImGui::GetFontSize() / UiStyle.UiScaleReferenceFontSize;
-	const float TabPaddingY = std::max(0.0f, (UiStyle.PanelHeaderHeight * UiScale - ImGui::GetFontSize()) * 0.5f);
+	const ImTheme& Theme = ImTheme::Get();
+	const float UiScale = ImGui::GetFontSize() / Theme.UiScaleReferenceFontSize;
+	const float TabPaddingY = std::max(0.0f, (Theme.PanelHeaderHeight * UiScale - ImGui::GetFontSize()) * 0.5f);
 	/// Begin() computes the window's reserved title-bar height separately from the tab bar.
 	/// Use the same temporary padding here so the panel content starts below the taller tabs,
 	/// then restore normal widget padding before drawing the panel body.

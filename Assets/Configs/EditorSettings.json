@@ -3,11 +3,11 @@
         "class JsonAsset<class ImGuiConfiguration>": {
             "class Asset": {
                 "class File": {
-                    "LastWriteTime": 1798390078
+                    "LastWriteTime": 1798689381
                 }
             }
         },
-        "DefaultTheme": "Classic",
+        "DefaultTheme": "BlenderDark",
         "DefaultFont": "Inter",
         "AssetBrowserTreeWidthFraction": 0.2001820206642151,
         "Fonts": [

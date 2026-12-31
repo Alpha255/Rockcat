@@ -1,6 +1,6 @@
 #include "Editor/Panels/AssetBrowserPanel.h"
 #include "Editor/ImGuiDrawing.h"
-#include "Editor/ImGuiUIStyle.h"
+#include "Editor/Theme/ImTheme.h"
 #include "Editor/Icons/Icons.h"
 #include "Core/Definitions.h"
 #include "Paths.h"
@@ -49,9 +49,9 @@ namespace
 		return Text.substr(Begin, End - Begin);
 	}
 
-	const ImGuiUIStyle& UIStyle()
+	const ImTheme& UIStyle()
 	{
-		return ImGuiUIStyle::Get();
+		return ImTheme::Get();
 	}
 
 	constexpr int32_t AssetViewControlCount = 4;
